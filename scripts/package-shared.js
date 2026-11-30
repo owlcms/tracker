@@ -24,9 +24,31 @@ export function promptConfirmation(message) {
   });
 }
 
-function getTrackerCoreDirtyStatus() {
+export function resolveTrackerCoreDir() {
+  return '../tracker-core';
+}
+
+export function linkLocalTrackerCore() {
+  const coreDir = resolveTrackerCoreDir();
+  if (!fs.existsSync(coreDir)) {
+    throw new Error(`tracker-core directory not found at ${coreDir}`);
+  }
+
+  const scopeDir = path.join('node_modules', '@owlcms');
+  const linkPath = path.join(scopeDir, 'tracker-core');
+  fs.mkdirSync(scopeDir, { recursive: true });
+  fs.rmSync(linkPath, { recursive: true, force: true });
+
+  const relativeTarget = path.relative(scopeDir, coreDir);
+  const linkType = process.platform === 'win32' ? 'junction' : 'dir';
+  fs.symlinkSync(relativeTarget, linkPath, linkType);
+  console.log(`✓ Linked ${linkPath} -> ${relativeTarget}`);
+  return relativeTarget;
+}
+
+function getTrackerCoreDirtyStatus(coreDir = resolveTrackerCoreDir()) {
   const result = spawnSync('git', ['status', '--porcelain'], {
-    cwd: '../tracker-core',
+    cwd: coreDir,
     encoding: 'utf8',
     shell: false
   });
@@ -69,11 +91,11 @@ function githubApiHeaders() {
   return headers;
 }
 
-export function fetchLatestGitHubTag(owner, repo) {
+export function fetchLatestGitHubTag(owner, repo, { majorVersion = null } = {}) {
   return new Promise((resolve, reject) => {
     const options = {
       hostname: 'api.github.com',
-      path: `/repos/${owner}/${repo}/tags`,
+      path: `/repos/${owner}/${repo}/tags?per_page=100`,
       method: 'GET',
       headers: githubApiHeaders()
     };
@@ -103,10 +125,13 @@ export function fetchLatestGitHubTag(owner, repo) {
             .map(tag => tag.name)
             .map(name => name.replace(/^v/, ''))
             .filter(version => valid(version))
+            .filter(version => majorVersion == null || version.startsWith(`${majorVersion}.`))
             .sort((a, b) => (gt(a, b) ? -1 : gt(b, a) ? 1 : 0));
 
           if (validTags.length === 0) {
-            reject(new Error('No valid semver tags found'));
+            reject(new Error(majorVersion == null
+              ? 'No valid semver tags found'
+              : `No valid ${majorVersion}.x semver tags found`));
             return;
           }
 
@@ -163,13 +188,17 @@ export async function resolveTrackerCoreVersion({
   let trackerCoreVersion = requestedVersion;
 
   if (!trackerCoreVersion) {
-    trackerCoreVersion = await fetchLatestGitHubTag('owlcms', 'tracker-core');
+    trackerCoreVersion = await fetchLatestGitHubTag('owlcms', 'tracker-core', { majorVersion: 2 });
     if (promptOnAuto) {
       const confirmed = await promptConfirmation(`Use tracker-core@${trackerCoreVersion}?`);
       if (!confirmed) {
         throw new Error('User cancelled version selection');
       }
     }
+  }
+
+  if (!/^2\./.test(trackerCoreVersion)) {
+    throw new Error(`tracker v3 (main) requires a tracker-core 2.x version (got '${trackerCoreVersion}')`);
   }
 
   const exists = await checkTagExists('owlcms', 'tracker-core', trackerCoreVersion);

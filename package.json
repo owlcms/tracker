@@ -23,7 +23,7 @@
     "clean": "node scripts/clean-plugin.js",
     "init": "node scripts/init-submodule.js",
     "deinit": "node scripts/deinit-submodule.js",
-    "relink": "npm --prefix ../tracker-core link && npm link @owlcms/tracker-core"
+    "relink": "node scripts/relink-tracker-core.js"
   },
   "devDependencies": {
     "@sveltejs/adapter-auto": "^3.2.5",

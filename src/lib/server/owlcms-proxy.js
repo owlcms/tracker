@@ -1,33 +1,38 @@
 /**
  * OWLCMS Reverse Proxy
  *
- * Proxies requests to the configured OWLCMS server (OWLCMS_URL / setOwlcmsTarget),
- * enabling:
- * - Vaadin pages to be embedded in iframes of tracker pages (same-origin)
+ * Proxies OWLCMS display routes (/displays/...) and their Vaadin runtime assets
+ * to the configured OWLCMS server (OWLCMS_URL / setOwlcmsTarget), enabling:
+ * - Direct top-level access (e.g., vMix, OBS, browser tabs) via /proxy/displays/...
+ * - Same-origin iframe embedding inside Tracker pages (e.g., Celebrations)
  * - Vaadin PUSH (WebSocket) to work through the proxy
  *
- * Only the tracker's own pages may use the proxy (see isAllowedProxyRequest).
- * OWLCMS response headers are forwarded unchanged.
- * 
+ * Non-display OWLCMS routes (officials/admin pages) and cross-site requests are
+ * refused (see isAllowedProxyRequest). OWLCMS response headers are forwarded unchanged.
+ *
  * Usage:
  * - Dev: attachProxyToViteServer(server)
  * - Prod: createOwlcmsProxyMiddleware() with middleware.upgrade() for WebSocket upgrades
  */
 
+import fs from 'fs';
+import path from 'path';
 import { createProxyMiddleware } from 'http-proxy-middleware';
 
 // Default OWLCMS target - can be overridden via environment variable
 const DEFAULT_OWLCMS_URL = 'http://localhost:8080';
 const CONFIGURED_OWLCMS_URL = String(process.env.OWLCMS_URL || '').trim();
+const TARGET_STATE_KEY = '__owlcmsTrackerTarget';
 
-// Current target (mutable at runtime)
-let currentTarget = CONFIGURED_OWLCMS_URL || DEFAULT_OWLCMS_URL;
+if (!globalThis[TARGET_STATE_KEY]) {
+  globalThis[TARGET_STATE_KEY] = CONFIGURED_OWLCMS_URL || DEFAULT_OWLCMS_URL;
+}
 
 /**
  * Get the OWLCMS target URL from environment or default
  */
 export function getOwlcmsTarget() {
-  return currentTarget;
+  return globalThis[TARGET_STATE_KEY] || DEFAULT_OWLCMS_URL;
 }
 
 /**
@@ -36,7 +41,7 @@ export function getOwlcmsTarget() {
  */
 export function setOwlcmsTarget(target) {
   if (!target) return;
-  currentTarget = target;
+  globalThis[TARGET_STATE_KEY] = target;
   console.log(`[OWLCMS Proxy] Updated target to ${target}`);
 }
 
@@ -69,11 +74,200 @@ export function resolveOwlcmsTarget({ remoteAddress, port = 8080, scheme = 'http
 }
 
 export function updateOwlcmsTargetFromConnection(connectionInfo) {
-  if (CONFIGURED_OWLCMS_URL) return currentTarget;
+  if (CONFIGURED_OWLCMS_URL) return getOwlcmsTarget();
 
   const target = resolveOwlcmsTarget(connectionInfo);
   if (target) setOwlcmsTarget(target);
   return target;
+}
+
+export function isProxyPath(url = '') {
+  return url === '/proxy' || url.startsWith('/proxy/') || url.startsWith('/proxy?');
+}
+
+export function isLocalPath(url = '') {
+  return url.startsWith('/local/');
+}
+
+export function isProxyReferer(referer = '') {
+  const raw = String(referer || '').trim();
+  if (!raw) return false;
+  try {
+    return isProxyPath(new URL(raw).pathname);
+  } catch {
+    return isProxyPath(raw);
+  }
+}
+
+export function rewriteProxyPath(reqPath = '/') {
+  const stripped = String(reqPath || '/').replace(/^\/proxy(?=\/|\?|$)/, '');
+  if (!stripped || stripped.startsWith('?')) {
+    return `/${stripped}`;
+  }
+  return stripped.startsWith('/') ? stripped : `/${stripped}`;
+}
+
+export function rewriteLocalProxyPath(reqPath = '/') {
+  const raw = String(reqPath || '/');
+  if (raw === '/local' || raw.startsWith('/local/') || raw.startsWith('/local?')) {
+    return raw;
+  }
+  return `/local${raw.startsWith('/') ? '' : '/'}${raw}`;
+}
+
+export function rewriteProxyRedirectLocation(location, targetOrigin) {
+  const raw = String(location || '').trim();
+  if (!raw) return raw;
+  if (isProxyPath(raw)) return raw;
+  if (raw.startsWith('/') && !raw.startsWith('//')) {
+    return `/proxy${raw}`;
+  }
+  try {
+    const parsedLocation = new URL(raw);
+    const parsedTarget = new URL(String(targetOrigin || '').trim());
+    if (parsedLocation.origin === parsedTarget.origin) {
+      return `/proxy${parsedLocation.pathname}${parsedLocation.search}${parsedLocation.hash}`;
+    }
+  } catch {
+    // Leave non-HTTP or unparseable Location headers unchanged.
+  }
+  return raw;
+}
+
+const ALLOWED_VAADIN_REQUEST_TYPES = new Set(['init', 'uidl', 'heartbeat', 'push', 'oldbrowser']);
+const FRAME_FETCH_DESTS = new Set(['iframe', 'frame', 'embed', 'object']);
+
+function isAllowedDisplayRoute(routePath) {
+  let normalized;
+  try {
+    normalized = new URL(routePath.startsWith('/') ? routePath : `/${routePath}`, 'http://owlcms.invalid').pathname;
+  } catch {
+    return false;
+  }
+  return normalized.startsWith('/displays/') || normalized === '/displaylogin';
+}
+
+/**
+ * Check whether the rewritten OWLCMS path is a display route or a Vaadin runtime
+ * asset required to render and update a proxied display.
+ */
+export function isAllowedOwlcmsProxyPath(reqUrl = '', { upgrade = false } = {}) {
+  const targetUrl = rewriteProxyPath(reqUrl);
+  let parsed;
+  try {
+    parsed = new URL(targetUrl, 'http://owlcms.invalid');
+  } catch {
+    return false;
+  }
+
+  let pathname;
+  try {
+    pathname = decodeURIComponent(parsed.pathname);
+  } catch {
+    return false;
+  }
+  // Re-normalize after decoding percent-encoded dot segments (e.g. %2e%2e).
+  try {
+    pathname = new URL(pathname, 'http://owlcms.invalid').pathname;
+  } catch {
+    return false;
+  }
+
+  if (upgrade) {
+    if (pathname.startsWith('/VAADIN/')) return true;
+    return pathname === '/' && parsed.searchParams.get('v-r') === 'push';
+  }
+
+  if (
+    pathname.startsWith('/displays/') ||
+    pathname === '/displaylogin' ||
+    pathname.startsWith('/VAADIN/') ||
+    pathname.startsWith('/lumo/') ||
+    pathname.startsWith('/local/') ||
+    pathname.startsWith('/icons/') ||
+    pathname.startsWith('/styles/') ||
+    pathname === '/styles.css' ||
+    pathname === '/favicon.ico'
+  ) {
+    return true;
+  }
+
+  if (pathname === '/') {
+    const vaadinRequest = parsed.searchParams.get('v-r');
+    if (!vaadinRequest || !ALLOWED_VAADIN_REQUEST_TYPES.has(vaadinRequest)) {
+      return false;
+    }
+    if (vaadinRequest === 'init') {
+      const location = parsed.searchParams.get('location') || '';
+      const locationPath = location.split(/[?#]/)[0];
+      return isAllowedDisplayRoute(locationPath);
+    }
+    return true;
+  }
+
+  return false;
+}
+
+/**
+ * Decide how Tracker should handle a /local/* request:
+ * - 'forbidden': path traversal or invalid encoding
+ * - 'proxy': the Referer is a /proxy page (for OWLCMS versions predating base-relative asset URLs)
+ * - 'local': serve from Tracker's local/ dir
+ * - 'not_found': not in Tracker's local/ dir
+ */
+export function resolveLocalAssetAction(reqUrl, referer, localDir) {
+  const pathname = String(reqUrl || '/').split('?')[0];
+  const relativePath = pathname.startsWith('/local/')
+    ? pathname.slice('/local/'.length)
+    : pathname.replace(/^\/+/, '');
+
+  let decodedPath;
+  try {
+    decodedPath = decodeURIComponent(relativePath);
+  } catch {
+    return { action: 'forbidden', filePath: null };
+  }
+
+  const resolvedDir = path.resolve(localDir);
+  const resolvedPath = path.resolve(resolvedDir, decodedPath);
+  if (resolvedPath !== resolvedDir && !resolvedPath.startsWith(resolvedDir + path.sep)) {
+    return { action: 'forbidden', filePath: null };
+  }
+
+  if (isProxyReferer(referer)) {
+    return { action: 'proxy', filePath: null };
+  }
+  if (resolvedPath !== resolvedDir && fs.existsSync(resolvedPath) && fs.statSync(resolvedPath).isFile()) {
+    return { action: 'local', filePath: resolvedPath };
+  }
+  return { action: 'not_found', filePath: null };
+}
+
+/**
+ * Create a proxy middleware forwarding /local/* requests made by proxied OWLCMS pages
+ * to the feeding OWLCMS server.
+ */
+export function createOwlcmsLocalProxyMiddleware(options = {}) {
+  const fixedTarget = options.target;
+  const currentOwlcmsTarget = () => fixedTarget || getOwlcmsTarget();
+  return createProxyMiddleware({
+    target: currentOwlcmsTarget(),
+    router: currentOwlcmsTarget,
+    changeOrigin: true,
+    ws: false,
+    pathRewrite: rewriteLocalProxyPath,
+    on: {
+      error: (err, req, res) => {
+        console.error(`[OWLCMS Proxy] Error proxying local asset ${req?.url || ''}:`, err.message);
+        if (res && typeof res.writeHead === 'function') {
+          if (!res.headersSent) {
+            res.writeHead(502, { 'Content-Type': 'text/plain' });
+          }
+          res.end('Proxy error: Could not connect to OWLCMS');
+        }
+      }
+    }
+  });
 }
 
 function firstHeaderValue(value) {
@@ -81,9 +275,12 @@ function firstHeaderValue(value) {
 }
 
 /**
- * Decide whether a request may use the proxy. Browsers label requests with
- * Sec-Fetch-Site / Sec-Fetch-Dest; only the tracker's own pages (same-origin) pass.
- * @param {Object} req - Node request (only `headers` is used)
+ * Decide whether a request may use the proxy.
+ * - Allows OWLCMS display routes (/displays/...) and Vaadin runtime assets both
+ *   top-level (vMix, OBS, direct tabs) and in same-origin Tracker iframes (Celebrations).
+ * - Refuses non-display OWLCMS routes (officials/admin pages) and cross-site requests.
+ * - WebSocket upgrades must be same-origin and target Vaadin push.
+ * @param {Object} req - Node request (`url` and `headers` are inspected)
  * @param {Object} [options]
  * @param {boolean} [options.upgrade] - true for WebSocket upgrade requests
  * @returns {boolean}
@@ -93,6 +290,9 @@ export function isAllowedProxyRequest(req, { upgrade = false } = {}) {
   const site = firstHeaderValue(headers['sec-fetch-site']).toLowerCase();
 
   if (upgrade) {
+    if (req?.url !== undefined && !isAllowedOwlcmsProxyPath(req.url, { upgrade: true })) {
+      return false;
+    }
     if (site) return site === 'same-origin';
     const origin = firstHeaderValue(headers.origin);
     const host = (firstHeaderValue(headers['x-forwarded-host']) || firstHeaderValue(headers.host)).toLowerCase();
@@ -104,8 +304,16 @@ export function isAllowedProxyRequest(req, { upgrade = false } = {}) {
     }
   }
 
+  if (site === 'cross-site') {
+    return false;
+  }
+
   const dest = firstHeaderValue(headers['sec-fetch-dest']).toLowerCase();
-  return site === 'same-origin' && dest !== 'document';
+  if (FRAME_FETCH_DESTS.has(dest) && site !== 'same-origin') {
+    return false;
+  }
+
+  return isAllowedOwlcmsProxyPath(req?.url || '');
 }
 
 /**
@@ -132,13 +340,19 @@ export function createOwlcmsProxyMiddleware(options = {}) {
     ws: false,
 
     // Remove /proxy prefix when forwarding to OWLCMS
-    pathRewrite: {
-      '^/proxy': ''
-    },
+    pathRewrite: rewriteProxyPath,
 
     on: {
+      proxyRes: (proxyRes) => {
+        if (typeof proxyRes.headers.location === 'string') {
+          proxyRes.headers.location = rewriteProxyRedirectLocation(
+            proxyRes.headers.location,
+            currentOwlcmsTarget()
+          );
+        }
+      },
       error: (err, req, res) => {
-        console.error(`[OWLCMS Proxy] Error proxying ${req.url}:`, err.message);
+        console.error(`[OWLCMS Proxy] Error proxying ${req?.url || ''}:`, err.message);
         if (res && res.writeHead && !res.headersSent) {
           res.writeHead(502, { 'Content-Type': 'text/plain' });
           res.end('Proxy error: Could not connect to OWLCMS');
@@ -177,10 +391,10 @@ export function createOwlcmsProxyMiddleware(options = {}) {
  */
 export function attachProxyToViteServer(server) {
   const proxyMiddleware = createOwlcmsProxyMiddleware();
-  
+
   // Attach HTTP middleware
   server.middlewares.use('/proxy', proxyMiddleware);
-  
+
   // Handle WebSocket upgrades for /proxy paths
   const httpServer = server.httpServer;
   if (httpServer) {
@@ -189,18 +403,18 @@ export function attachProxyToViteServer(server) {
     // Use 'prependListener' to ensure we get first shot at /proxy paths
     httpServer.prependListener('upgrade', (request, socket, head) => {
       const url = request.url || '';
-      
-      if (url.startsWith('/proxy')) {
+
+      if (isProxyPath(url)) {
         // Mark as handled so other listeners skip it
         request._proxyHandled = true;
         proxyMiddleware.upgrade(request, socket, head);
       }
       // For non-proxy paths, do nothing - let other handlers process
     });
-    
+
     console.log('[OWLCMS Proxy] WebSocket upgrade handler attached');
   }
-  
+
   console.log('[OWLCMS Proxy] Attached to Vite dev server at /proxy');
 }
 

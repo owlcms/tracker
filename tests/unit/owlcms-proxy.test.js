@@ -1,10 +1,20 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import http from 'node:http';
 import net from 'node:net';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { WebSocketServer, WebSocket } from 'ws';
 import {
 	createOwlcmsProxyMiddleware,
+	isAllowedOwlcmsProxyPath,
 	isAllowedProxyRequest,
+	isProxyPath,
+	isProxyReferer,
+	resolveLocalAssetAction,
+	rewriteLocalProxyPath,
+	rewriteProxyPath,
+	rewriteProxyRedirectLocation,
 	setOwlcmsTarget,
 	getOwlcmsTarget,
 	resolveOwlcmsTarget,
@@ -12,7 +22,7 @@ import {
 } from '../../src/lib/server/owlcms-proxy.js';
 import { normalizeScoreboardUrl } from '../../src/lib/celebrations-scoreboard-url.js';
 
-const req = (headers) => ({ headers });
+const req = (headers, url = '/proxy/displays/resultsSimple?fop=A') => ({ url, headers });
 
 describe('OWLCMS connection target', () => {
 	it('uses the authenticated connection address with the advertised port', () => {
@@ -63,54 +73,109 @@ function get(port, path, headers = {}) {
 	});
 }
 
+describe('isAllowedOwlcmsProxyPath', () => {
+	it('allows display pages, displaylogin, and Vaadin runtime assets', () => {
+		for (const url of [
+			'/proxy/displays/resultsSimple?fop=A',
+			'/proxy/displays/publicScoreboard?fop=A&token=abc',
+			'/displays/attemptBoard?fop=A',
+			'/proxy/displaylogin',
+			'/proxy/VAADIN/build/indexhtml.js',
+			'/proxy/lumo/lumo.css',
+			'/proxy/styles.css',
+			'/proxy/icons/owlcms.ico',
+			'/proxy/local/logos/owlcms-logo.svg',
+			'/proxy/?v-r=init&location=displays%2FresultsSimple%3Ffop%3DA',
+			'/proxy/?v-r=init&location=displaylogin',
+			'/proxy/?v-r=uidl&v-uiId=0',
+			'/proxy/?v-r=heartbeat&v-uiId=0',
+			'/proxy/?v-r=push&v-uiId=0'
+		]) {
+			expect(isAllowedOwlcmsProxyPath(url), url).toBe(true);
+		}
+	});
+
+	it('refuses officials/admin routes, root HTML, and path traversal', () => {
+		for (const url of [
+			'/proxy',
+			'/proxy/',
+			'/proxy/home',
+			'/proxy/login',
+			'/proxy/lifting/announcer',
+			'/proxy/admin',
+			'/proxy/preparation/config',
+			'/proxy/displays/../../lifting/announcer',
+			'/proxy/displays/%2e%2e/%2e%2e/admin',
+			'/proxy/?v-r=init&location=lifting%2Fannouncer',
+			'/proxy/?v-r=init&location=',
+			'/proxy/?v-r=init'
+		]) {
+			expect(isAllowedOwlcmsProxyPath(url), url).toBe(false);
+		}
+	});
+
+	it('restricts WebSocket upgrades to Vaadin push endpoints', () => {
+		expect(isAllowedOwlcmsProxyPath('/proxy/VAADIN/push?v-r=push&v-uiId=0', { upgrade: true })).toBe(true);
+		expect(isAllowedOwlcmsProxyPath('/proxy/?v-r=push&v-uiId=0', { upgrade: true })).toBe(true);
+		expect(isAllowedOwlcmsProxyPath('/proxy/mqtt', { upgrade: true })).toBe(false);
+		expect(isAllowedOwlcmsProxyPath('/proxy/displays/resultsSimple', { upgrade: true })).toBe(false);
+	});
+});
+
 describe('isAllowedProxyRequest (HTTP)', () => {
 	const cases = [
-		['same-origin iframe', { 'sec-fetch-site': 'same-origin', 'sec-fetch-dest': 'iframe' }, true],
-		['same-origin script', { 'sec-fetch-site': 'same-origin', 'sec-fetch-dest': 'script' }, true],
-		['same-origin empty (fetch/XHR)', { 'sec-fetch-site': 'same-origin', 'sec-fetch-dest': 'empty' }, true],
-		['same-origin without dest', { 'sec-fetch-site': 'same-origin' }, true],
-		['same-origin document', { 'sec-fetch-site': 'same-origin', 'sec-fetch-dest': 'document' }, false],
-		['none (address bar)', { 'sec-fetch-site': 'none', 'sec-fetch-dest': 'document' }, false],
-		['cross-site iframe', { 'sec-fetch-site': 'cross-site', 'sec-fetch-dest': 'iframe' }, false],
-		['same-site iframe', { 'sec-fetch-site': 'same-site', 'sec-fetch-dest': 'iframe' }, false],
-		['no headers', {}, false]
+		['same-origin iframe to display', { 'sec-fetch-site': 'same-origin', 'sec-fetch-dest': 'iframe' }, '/proxy/displays/resultsSimple', true],
+		['same-origin script', { 'sec-fetch-site': 'same-origin', 'sec-fetch-dest': 'script' }, '/proxy/VAADIN/build/app.js', true],
+		['same-origin empty (UIDL fetch/XHR)', { 'sec-fetch-site': 'same-origin', 'sec-fetch-dest': 'empty' }, '/proxy/?v-r=uidl&v-uiId=0', true],
+		['top-level document (vMix / address bar) to display', { 'sec-fetch-site': 'none', 'sec-fetch-dest': 'document' }, '/proxy/displays/resultsSimple?fop=A', true],
+		['same-origin document to display', { 'sec-fetch-site': 'same-origin', 'sec-fetch-dest': 'document' }, '/proxy/displays/resultsSimple?fop=A', true],
+		['headerless client (older CEF / vMix) to display', {}, '/proxy/displays/resultsSimple?fop=A', true],
+		['same-origin iframe to non-display route', { 'sec-fetch-site': 'same-origin', 'sec-fetch-dest': 'iframe' }, '/proxy/lifting/announcer', false],
+		['address bar to non-display route', { 'sec-fetch-site': 'none', 'sec-fetch-dest': 'document' }, '/proxy/lifting/announcer', false],
+		['cross-site iframe', { 'sec-fetch-site': 'cross-site', 'sec-fetch-dest': 'iframe' }, '/proxy/displays/resultsSimple', false],
+		['same-site iframe (different port/host)', { 'sec-fetch-site': 'same-site', 'sec-fetch-dest': 'iframe' }, '/proxy/displays/resultsSimple', false],
+		['cross-site document link', { 'sec-fetch-site': 'cross-site', 'sec-fetch-dest': 'document' }, '/proxy/displays/resultsSimple', false]
 	];
-	for (const [name, headers, expected] of cases) {
+	for (const [name, headers, url, expected] of cases) {
 		it(`${expected ? 'accepts' : 'refuses'} ${name}`, () => {
-			expect(isAllowedProxyRequest(req(headers))).toBe(expected);
+			expect(isAllowedProxyRequest(req(headers, url))).toBe(expected);
 		});
 	}
 });
 
 describe('isAllowedProxyRequest (WebSocket upgrade)', () => {
 	const upgrade = { upgrade: true };
+	const pushUrl = '/proxy/VAADIN/push?v-r=push&v-uiId=0';
 	it('accepts same-origin', () => {
-		expect(isAllowedProxyRequest(req({ 'sec-fetch-site': 'same-origin' }), upgrade)).toBe(true);
+		expect(isAllowedProxyRequest(req({ 'sec-fetch-site': 'same-origin' }, pushUrl), upgrade)).toBe(true);
+	});
+	it('refuses non-Vaadin upgrade paths even on same-origin', () => {
+		expect(isAllowedProxyRequest(req({ 'sec-fetch-site': 'same-origin' }, '/proxy/mqtt'), upgrade)).toBe(false);
 	});
 	it('refuses cross-site even when Origin matches Host', () => {
 		const headers = { 'sec-fetch-site': 'cross-site', origin: 'http://tracker.test', host: 'tracker.test' };
-		expect(isAllowedProxyRequest(req(headers), upgrade)).toBe(false);
+		expect(isAllowedProxyRequest(req(headers, pushUrl), upgrade)).toBe(false);
 	});
 	it('refuses none and same-site', () => {
-		expect(isAllowedProxyRequest(req({ 'sec-fetch-site': 'none' }), upgrade)).toBe(false);
-		expect(isAllowedProxyRequest(req({ 'sec-fetch-site': 'same-site' }), upgrade)).toBe(false);
+		expect(isAllowedProxyRequest(req({ 'sec-fetch-site': 'none' }, pushUrl), upgrade)).toBe(false);
+		expect(isAllowedProxyRequest(req({ 'sec-fetch-site': 'same-site' }, pushUrl), upgrade)).toBe(false);
 	});
 	it('without Sec-Fetch-Site, accepts Origin host equal to Host', () => {
 		const headers = { origin: 'https://tracker.test:8096', host: 'tracker.test:8096' };
-		expect(isAllowedProxyRequest(req(headers), upgrade)).toBe(true);
+		expect(isAllowedProxyRequest(req(headers, pushUrl), upgrade)).toBe(true);
 	});
 	it('without Sec-Fetch-Site, refuses another Origin', () => {
 		const headers = { origin: 'https://evil.test', host: 'tracker.test' };
-		expect(isAllowedProxyRequest(req(headers), upgrade)).toBe(false);
+		expect(isAllowedProxyRequest(req(headers, pushUrl), upgrade)).toBe(false);
 	});
 	it('without Sec-Fetch-Site, uses x-forwarded-host when present', () => {
 		const headers = { origin: 'https://tracker.fly.dev', host: 'internal:8096', 'x-forwarded-host': 'tracker.fly.dev' };
-		expect(isAllowedProxyRequest(req(headers), upgrade)).toBe(true);
+		expect(isAllowedProxyRequest(req(headers, pushUrl), upgrade)).toBe(true);
 	});
 	it('refuses a missing or malformed Origin', () => {
-		expect(isAllowedProxyRequest(req({ host: 'tracker.test' }), upgrade)).toBe(false);
-		expect(isAllowedProxyRequest(req({ origin: 'not a url', host: 'tracker.test' }), upgrade)).toBe(false);
-		expect(isAllowedProxyRequest(req({}), upgrade)).toBe(false);
+		expect(isAllowedProxyRequest(req({ host: 'tracker.test' }, pushUrl), upgrade)).toBe(false);
+		expect(isAllowedProxyRequest(req({ origin: 'not a url', host: 'tracker.test' }, pushUrl), upgrade)).toBe(false);
+		expect(isAllowedProxyRequest(req({}, pushUrl), upgrade)).toBe(false);
 	});
 });
 
@@ -169,37 +234,49 @@ describe('proxy behaviour', () => {
 		expect(response.body).toBe('owlcms:/displays/scoreboard?fop=A');
 	});
 
+	it('allows direct top-level display requests (vMix / browser tab)', async () => {
+		const response = await get(
+			trackerPort,
+			'/proxy/displays/resultsSimple?fop=A&token=abc',
+			{ 'sec-fetch-site': 'none', 'sec-fetch-dest': 'document' }
+		);
+		expect(response.status).toBe(200);
+		expect(response.body).toBe('owlcms:/displays/resultsSimple?fop=A&token=abc');
+	});
+
 	it('ignores _target and never contacts another address', async () => {
-		const path = `/proxy/secret?_target=http://127.0.0.1:${otherPort}`;
+		const path = `/proxy/displays/resultsSimple?_target=http://127.0.0.1:${otherPort}`;
 		const response = await get(trackerPort, path, sameOrigin);
 		expect(response.status).toBe(200);
-		expect(response.body).toContain('owlcms:/secret');
+		expect(response.body).toContain('owlcms:/displays/resultsSimple');
 		expect(response.body).not.toBe('other');
 		expect(otherHits).toBe(0);
 	});
 
 	it('passes OWLCMS X-Frame-Options and CSP through unchanged', async () => {
-		const response = await get(trackerPort, '/proxy/lifting', sameOrigin);
+		const response = await get(trackerPort, '/proxy/displays/resultsSimple', sameOrigin);
 		expect(response.headers['x-frame-options']).toBe('SAMEORIGIN');
 		expect(response.headers['content-security-policy']).toBe("frame-ancestors 'self'");
 	});
 
-	it('refuses with 403 when Sec-Fetch headers are missing, document or cross-site', async () => {
-		for (const headers of [
-			{},
-			{ 'sec-fetch-site': 'none', 'sec-fetch-dest': 'document' },
-			{ 'sec-fetch-site': 'same-origin', 'sec-fetch-dest': 'document' },
-			{ 'sec-fetch-site': 'cross-site', 'sec-fetch-dest': 'iframe' }
+	it('refuses non-display routes and cross-site requests with 403', async () => {
+		for (const [path, headers] of [
+			['/proxy/lifting/announcer', {}],
+			['/proxy/lifting/announcer', { 'sec-fetch-site': 'none', 'sec-fetch-dest': 'document' }],
+			['/proxy/lifting/announcer', sameOrigin],
+			['/proxy/admin', sameOrigin],
+			['/proxy/displays/resultsSimple', { 'sec-fetch-site': 'cross-site', 'sec-fetch-dest': 'iframe' }],
+			['/proxy/displays/resultsSimple', { 'sec-fetch-site': 'cross-site', 'sec-fetch-dest': 'document' }]
 		]) {
-			const response = await get(trackerPort, '/proxy/lifting/announcer', headers);
+			const response = await get(trackerPort, path, headers);
 			expect(response.status).toBe(403);
 			expect(response.body).toBe('Forbidden');
 		}
 	});
 
-	it('proxies a same-origin WebSocket upgrade', async () => {
+	it('proxies a same-origin WebSocket upgrade for Vaadin push', async () => {
 		const message = await new Promise((resolve, reject) => {
-			const socket = new WebSocket(`ws://127.0.0.1:${trackerPort}/proxy/vaadinPush`, {
+			const socket = new WebSocket(`ws://127.0.0.1:${trackerPort}/proxy/VAADIN/push?v-r=push`, {
 				headers: { 'sec-fetch-site': 'same-origin' }
 			});
 			socket.on('message', (data) => {
@@ -213,7 +290,7 @@ describe('proxy behaviour', () => {
 
 	it('proxies a WebSocket upgrade with a matching Origin when Sec-Fetch-Site is absent', async () => {
 		const message = await new Promise((resolve, reject) => {
-			const socket = new WebSocket(`ws://127.0.0.1:${trackerPort}/proxy/vaadinPush`, {
+			const socket = new WebSocket(`ws://127.0.0.1:${trackerPort}/proxy/VAADIN/push?v-r=push`, {
 				headers: { origin: `http://127.0.0.1:${trackerPort}` }
 			});
 			socket.on('message', (data) => {
@@ -228,7 +305,7 @@ describe('proxy behaviour', () => {
 	it('refuses WebSocket upgrades from another origin or without headers with 403', async () => {
 		for (const headers of [{ origin: 'http://evil.test' }, { 'sec-fetch-site': 'cross-site' }, {}]) {
 			const status = await new Promise((resolve, reject) => {
-				const socket = new WebSocket(`ws://127.0.0.1:${trackerPort}/proxy/vaadinPush`, { headers });
+				const socket = new WebSocket(`ws://127.0.0.1:${trackerPort}/proxy/VAADIN/push?v-r=push`, { headers });
 				socket.on('unexpected-response', (_request, response) => resolve(response.statusCode));
 				socket.on('open', () => reject(new Error('upgrade should have been refused')));
 				socket.on('error', () => {});
@@ -241,7 +318,7 @@ describe('proxy behaviour', () => {
 		const raw = await new Promise((resolve) => {
 			const socket = net.connect(trackerPort, '127.0.0.1', () => {
 				socket.write(
-					'GET /proxy/vaadinPush HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n' +
+					'GET /proxy/VAADIN/push?v-r=push HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n' +
 						'Sec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n'
 				);
 			});
@@ -250,6 +327,50 @@ describe('proxy behaviour', () => {
 			socket.on('close', () => resolve(data));
 		});
 		expect(raw.startsWith('HTTP/1.1 403')).toBe(true);
+	});
+});
+
+describe('proxy path helpers and /local Referer routing', () => {
+	it('matches and rewrites /proxy paths and redirect locations', () => {
+		expect(isProxyPath('/proxy')).toBe(true);
+		expect(isProxyPath('/proxy/displays/resultsSimple')).toBe(true);
+		expect(isProxyPath('/proxy?v-r=push')).toBe(true);
+		expect(isProxyPath('/proxyfoo')).toBe(false);
+		expect(isProxyPath('/ws')).toBe(false);
+
+		expect(rewriteProxyPath('/proxy/displays/resultsSimple?fop=A')).toBe('/displays/resultsSimple?fop=A');
+		expect(rewriteProxyPath('/proxy?v-r=push')).toBe('/?v-r=push');
+		expect(rewriteProxyPath('/displays/resultsSimple')).toBe('/displays/resultsSimple');
+
+		expect(rewriteProxyRedirectLocation('/displays/resultsSimple', 'http://127.0.0.1:8080'))
+			.toBe('/proxy/displays/resultsSimple');
+		expect(rewriteProxyRedirectLocation('http://127.0.0.1:8080/displays/resultsSimple?fop=A', 'http://127.0.0.1:8080'))
+			.toBe('/proxy/displays/resultsSimple?fop=A');
+		expect(rewriteProxyRedirectLocation('/proxy/displays/resultsSimple', 'http://127.0.0.1:8080'))
+			.toBe('/proxy/displays/resultsSimple');
+	});
+
+	it('sends /local/* requests to OWLCMS only when the Referer is a /proxy page', async () => {
+		const localDir = await mkdtemp(join(tmpdir(), 'tracker-local-'));
+		await writeFile(join(localDir, 'logo.svg'), '<svg/>');
+		const proxyPage = 'http://localhost:8096/proxy/displays/resultsSimple?fop=A';
+		const trackerPage = 'http://localhost:8096/lifting-order?fop=A';
+
+		try {
+			expect(isProxyReferer(proxyPage)).toBe(true);
+			expect(isProxyReferer(trackerPage)).toBe(false);
+			expect(rewriteLocalProxyPath('/sounds/initialWarning.mp3')).toBe('/local/sounds/initialWarning.mp3');
+			expect(rewriteLocalProxyPath('/local/fonts/BigTitle.woff2?v=1')).toBe('/local/fonts/BigTitle.woff2?v=1');
+
+			expect(resolveLocalAssetAction('/local/logo.svg', trackerPage, localDir).action).toBe('local');
+			expect(resolveLocalAssetAction('/local/logo.svg', proxyPage, localDir).action).toBe('proxy');
+			expect(resolveLocalAssetAction('/sounds/initialWarning.mp3', proxyPage, localDir).action).toBe('proxy');
+			expect(resolveLocalAssetAction('/sounds/initialWarning.mp3', trackerPage, localDir).action).toBe('not_found');
+			expect(resolveLocalAssetAction('/sounds/initialWarning.mp3', '', localDir).action).toBe('not_found');
+			expect(resolveLocalAssetAction('/local/../../etc/passwd', proxyPage, localDir).action).toBe('forbidden');
+		} finally {
+			await rm(localDir, { recursive: true, force: true });
+		}
 	});
 });
 
