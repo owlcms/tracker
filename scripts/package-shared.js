@@ -81,16 +81,26 @@ function trackerCoreDirtyPaths(statusText) {
     });
 }
 
-export function fetchLatestGitHubTag(owner, repo) {
+// Unauthenticated GitHub API calls share a small per-IP rate limit on CI runners.
+function githubApiHeaders() {
+  const headers = {
+    'User-Agent': 'owlcms-version-checker',
+    'Accept': 'application/vnd.github.v3+json'
+  };
+  const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN;
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+  return headers;
+}
+
+export function fetchLatestGitHubTag(owner, repo, { majorVersion = null } = {}) {
   return new Promise((resolve, reject) => {
     const options = {
       hostname: 'api.github.com',
-      path: `/repos/${owner}/${repo}/tags`,
+      path: `/repos/${owner}/${repo}/tags?per_page=100`,
       method: 'GET',
-      headers: {
-        'User-Agent': 'owlcms-version-checker',
-        'Accept': 'application/vnd.github.v3+json'
-      }
+      headers: githubApiHeaders()
     };
 
     https.get(options, (res) => {
@@ -118,10 +128,13 @@ export function fetchLatestGitHubTag(owner, repo) {
             .map(tag => tag.name)
             .map(name => name.replace(/^v/, ''))
             .filter(version => valid(version))
+            .filter(version => majorVersion == null || version.startsWith(`${majorVersion}.`))
             .sort((a, b) => (gt(a, b) ? -1 : gt(b, a) ? 1 : 0));
 
           if (validTags.length === 0) {
-            reject(new Error('No valid semver tags found'));
+            reject(new Error(majorVersion == null
+              ? 'No valid semver tags found'
+              : `No valid ${majorVersion}.x semver tags found`));
             return;
           }
 
@@ -142,10 +155,7 @@ export function checkTagExists(owner, repo, tag) {
       hostname: 'api.github.com',
       path: `/repos/${owner}/${repo}/git/refs/tags/${tag}`,
       method: 'GET',
-      headers: {
-        'User-Agent': 'owlcms-version-checker',
-        'Accept': 'application/vnd.github.v3+json'
-      }
+      headers: githubApiHeaders()
     };
 
     https.get(options, (res) => {
@@ -172,19 +182,24 @@ export function checkTagExists(owner, repo, tag) {
 
 export async function resolveTrackerCoreVersion({
   requestedVersion,
+  requestedBranch = process.env.TRACKER_CORE_BRANCH || 'tracker_core_v1',
   promptOnAuto = false,
   allowRelease = false
 } = {}) {
   let trackerCoreVersion = requestedVersion;
 
   if (!trackerCoreVersion) {
-    trackerCoreVersion = await fetchLatestGitHubTag('owlcms', 'tracker-core');
+    trackerCoreVersion = await fetchLatestGitHubTag('owlcms', 'tracker-core', { majorVersion: 1 });
     if (promptOnAuto) {
       const confirmed = await promptConfirmation(`Use tracker-core@${trackerCoreVersion}?`);
       if (!confirmed) {
         throw new Error('User cancelled version selection');
       }
     }
+  }
+
+  if (!/^1\./.test(trackerCoreVersion)) {
+    throw new Error(`tracker_v2 requires a tracker-core 1.x version (got '${trackerCoreVersion}')`);
   }
 
   const exists = await checkTagExists('owlcms', 'tracker-core', trackerCoreVersion);
@@ -201,16 +216,33 @@ export async function resolveTrackerCoreVersion({
 
     if (dirtyStatus && !onlyReleaseNotesDirty) {
       throw new Error(
-        `tracker-core version '${trackerCoreVersion}' does not exist and ${coreDir} has uncommitted changes:\n${dirtyStatus}\n\nCommit or stash those changes before retrying deploy:fly.`
+        `tracker-core version '${trackerCoreVersion}' does not exist and ${coreDir} has uncommitted changes:\n${dirtyStatus}\n\nCommit or stash those changes before retrying.`
       );
     }
 
-    const runRelease = await promptConfirmation(`tracker-core@${trackerCoreVersion} not found. Run tracker-core release now?`);
+    const runRelease = await promptConfirmation(
+      `tracker-core@${trackerCoreVersion} not found. Release it from ${coreDir} (branch ${requestedBranch}) now?`
+    );
     if (!runRelease) {
       throw new Error(`tracker-core version '${trackerCoreVersion}' not found`);
     }
 
-    execSync(`npm run release -- ${trackerCoreVersion}`, { cwd: coreDir, stdio: 'inherit' });
+    const releaseScript = path.resolve(coreDir, 'release.sh');
+    const releaseResult = fs.existsSync(releaseScript)
+      ? spawnSync(releaseScript, [trackerCoreVersion, requestedBranch], { stdio: 'inherit' })
+      : spawnSync('npm', ['run', 'release', '--', trackerCoreVersion], {
+          cwd: coreDir,
+          env: { ...process.env, RELEASE_BRANCH: requestedBranch },
+          stdio: 'inherit'
+        });
+    if (releaseResult.status !== 0) {
+      throw new Error(
+        `tracker-core release failed for version ${trackerCoreVersion} on branch ${requestedBranch}`
+      );
+    }
+    if (!await checkTagExists('owlcms', 'tracker-core', trackerCoreVersion)) {
+      throw new Error(`tracker-core release completed but tag '${trackerCoreVersion}' is not visible on GitHub`);
+    }
   }
 
   return trackerCoreVersion;
@@ -243,6 +275,7 @@ export function refreshPackageLock({ packageLockPath = 'package-lock.json' } = {
 
 export async function runVersionChecks({
   requestedVersion,
+  requestedBranch,
   promptOnAuto = false,
   allowRelease = false,
   updatePackageJson = false,
@@ -252,6 +285,7 @@ export async function runVersionChecks({
 } = {}) {
   const trackerCoreVersion = await resolveTrackerCoreVersion({
     requestedVersion,
+    requestedBranch,
     promptOnAuto,
     allowRelease
   });

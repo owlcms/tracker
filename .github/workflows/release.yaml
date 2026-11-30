@@ -79,7 +79,15 @@ jobs:
           # Verify tracker-core version
           echo ""
           echo "📋 Checking @owlcms/tracker-core version:"
-          npm list @owlcms/tracker-core || true
+          npm list @owlcms/tracker-core
+          if [[ -n "${TRACKER_CORE_VERSION}" ]]; then
+            installed_core="$(node -p "require('./node_modules/@owlcms/tracker-core/package.json').version")"
+            if [[ "${installed_core}" != "${TRACKER_CORE_VERSION}" ]]; then
+              echo "❌ Requested tracker-core ${TRACKER_CORE_VERSION}, installed ${installed_core}"
+              exit 1
+            fi
+            echo "✓ Installed tracker-core ${installed_core}"
+          fi
       
       - name: Clean experimental plugins
         run: |
@@ -88,6 +96,8 @@ jobs:
           echo "✓ Experimental plugins removed"
       
       - name: Build universal package
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: node scripts/build-zip.js "${{ env.REVISION }}" "${{ env.TRACKER_CORE_VERSION }}" --standard
       
       - name: Setup Docker buildx
