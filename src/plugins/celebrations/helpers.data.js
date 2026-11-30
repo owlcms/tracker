@@ -1,7 +1,8 @@
 import { competitionHub } from '$lib/server/competition-hub.js';
 import { extractTimerAndDecisionState } from '$lib/server/timer-decision-helpers.js';
-import { buildCelebrationsMediaUrls, resolveVisibleDecisionVideo } from '$lib/celebrations-video-urls.js';
+import { buildCelebrationsMediaUrls, resolveCelebrationScoreboardUrl, resolveVisibleDecisionVideo } from '$lib/celebrations-video-urls.js';
 import { registerCelebrationsMediaDirectory } from '$lib/server/celebrations-media.js';
+import { getOwlcmsTarget } from '$lib/server/owlcms-proxy.js';
 
 export function resolveDecisionVideo(displayMode, decision) {
 	return resolveVisibleDecisionVideo(displayMode, decision);
@@ -23,6 +24,7 @@ function buildDecisionToken(fopName, fopUpdate, decision) {
 }
 
 export function getScoreboardData(fopName, options = {}) {
+	const scoreboardUrl = resolveCelebrationScoreboardUrl(options.scoreboardUrl, getOwlcmsTarget());
 	const fopUpdate = competitionHub.getFopUpdate({ fopName });
 	const { decision, displayMode } = extractTimerAndDecisionState(fopUpdate);
 	const decisionVideo = resolveDecisionVideo(displayMode, decision);
@@ -31,6 +33,7 @@ export function getScoreboardData(fopName, options = {}) {
 
 	return {
 		options,
+		scoreboardUrl,
 		fopUpdate,
 		decision,
 		displayMode,

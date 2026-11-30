@@ -12,8 +12,13 @@
 	let videoVisible = false;
 
 	function validScoreboardUrl(value) {
+		const raw = String(value || '').trim();
+		if (!raw) return '';
+		if (raw === '/proxy' || raw.startsWith('/proxy/') || raw.startsWith('/proxy?')) {
+			return raw;
+		}
 		try {
-			const source = new URL(value);
+			const source = new URL(raw);
 			if (source.protocol !== 'http:' && source.protocol !== 'https:') {
 				return '';
 			}
@@ -137,7 +142,7 @@
 		hideVideo('video_error_hide');
 	}
 
-	$: iframeUrl = validScoreboardUrl(data.options?.scoreboardUrl || '');
+	$: iframeUrl = validScoreboardUrl(data.scoreboardUrl || data.options?.scoreboardUrl || '');
 	$: visibleDecisionVideo = resolveVisibleDecisionVideo(data.displayMode, data.decision);
 	$: visibleDecisionToken = decisionTokenFor(data.decision);
 	$: decisionTraceSignature = JSON.stringify([

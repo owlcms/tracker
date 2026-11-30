@@ -62,9 +62,15 @@ process.on('unhandledRejection', (reason, promise) => {
 
     // Import OWLCMS proxy middleware
     let proxyMiddleware = null;
+    let attachProxyUpgradeHandler = null;
+    let isProxyPath = (url = '') => url === '/proxy' || url.startsWith('/proxy/') || url.startsWith('/proxy?');
     try {
-      const { createOwlcmsProxyMiddleware } = await import('./build/lib/server/owlcms-proxy.js');
-      proxyMiddleware = createOwlcmsProxyMiddleware();
+      const proxyModule = await import('./build/lib/server/owlcms-proxy.js');
+      proxyMiddleware = proxyModule.createOwlcmsProxyMiddleware();
+      attachProxyUpgradeHandler = proxyModule.attachProxyUpgradeHandler;
+      if (typeof proxyModule.isProxyPath === 'function') {
+        isProxyPath = proxyModule.isProxyPath;
+      }
       console.log('[Startup] OWLCMS proxy middleware loaded');
     } catch (err) {
       console.warn('[Startup] OWLCMS proxy not available:', err?.message || err);
@@ -83,12 +89,16 @@ process.on('unhandledRejection', (reason, promise) => {
       }
 
       // Route /proxy requests through OWLCMS proxy
-      if (proxyMiddleware && req.url.startsWith('/proxy')) {
+      if (proxyMiddleware && isProxyPath(req.url)) {
         return proxyMiddleware(req, res, () => handler(req, res));
       }
       // All other requests go to SvelteKit
       handler(req, res);
     });
+
+    if (proxyMiddleware && attachProxyUpgradeHandler) {
+      attachProxyUpgradeHandler(httpServer, proxyMiddleware);
+    }
 
     // Attach WebSocket server for OWLCMS connections
     try {

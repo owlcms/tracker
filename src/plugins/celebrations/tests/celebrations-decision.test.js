@@ -17,8 +17,9 @@ vi.mock('$lib/server/timer-decision-helpers.js', () => ({
 }));
 
 import { getScoreboardData, resolveDecisionVideo } from '../helpers.data.js';
-import { buildCelebrationsMediaUrls, resolveCelebrationVideoUrl, resolveVisibleDecisionVideo } from '$lib/celebrations-video-urls.js';
+import { buildCelebrationsMediaUrls, resolveCelebrationScoreboardUrl, resolveCelebrationVideoUrl, resolveVisibleDecisionVideo } from '$lib/celebrations-video-urls.js';
 import { registerCelebrationsMediaDirectory } from '$lib/server/celebrations-media.js';
+import { buildOwlcmsOrigin, isProxyPath, rewriteProxyPath, rewriteProxyRedirectLocation } from '$lib/server/owlcms-proxy.js';
 import { GET as getCelebrationsMedia } from '../../../routes/api/celebrations-media/[source]/[clip]/+server.js';
 
 describe('celebrations decision videos', () => {
@@ -87,6 +88,65 @@ describe('celebrations decision videos', () => {
 		expect(resolveCelebrationVideoUrl('noLift', options, localMediaUrls)).toBe('/api/celebrations-media/test-source/no-lift');
 		expect(resolveCelebrationVideoUrl('newRecord', options, localMediaUrls)).toBe('/api/celebrations-media/test-source/new-record');
 		expect(resolveCelebrationVideoUrl('goodLift', options)).toBe('https://media.example/good.mp4');
+	});
+
+	it('routes OWLCMS scoreboard paths and matching origins through the Tracker proxy', () => {
+		const target = 'http://192.168.1.42:8081';
+
+		expect(resolveCelebrationScoreboardUrl('/displays/resultsSimple?fop=Platform_A', target))
+			.toBe('/proxy/displays/resultsSimple?fop=Platform_A');
+		expect(resolveCelebrationScoreboardUrl('displays/resultsSimple', target))
+			.toBe('/proxy/displays/resultsSimple');
+		expect(resolveCelebrationScoreboardUrl('/proxy/displays/resultsSimple', target))
+			.toBe('/proxy/displays/resultsSimple');
+		expect(resolveCelebrationScoreboardUrl('http://192.168.1.42:8081/displays/resultsSimple?fop=A', target))
+			.toBe('/proxy/displays/resultsSimple?fop=A');
+		expect(resolveCelebrationScoreboardUrl('http://localhost:8080/displays/resultsSimple', 'http://127.0.0.1:8080'))
+			.toBe('/proxy/displays/resultsSimple');
+		expect(resolveCelebrationScoreboardUrl('https://scoreboards.example/display', target))
+			.toBe('https://scoreboards.example/display');
+		expect(resolveCelebrationScoreboardUrl('javascript:alert(1)', target)).toBe('');
+		expect(resolveCelebrationScoreboardUrl('//evil.example/display', target)).toBe('');
+	});
+
+	it('matches and rewrites /proxy paths and redirect locations without affecting other paths', () => {
+		expect(isProxyPath('/proxy')).toBe(true);
+		expect(isProxyPath('/proxy/displays/resultsSimple')).toBe(true);
+		expect(isProxyPath('/proxy?v-r=push')).toBe(true);
+		expect(isProxyPath('/ws')).toBe(false);
+		expect(isProxyPath('/?token=abc')).toBe(false);
+		expect(isProxyPath('/proxy-other')).toBe(false);
+
+		expect(rewriteProxyPath('/proxy/displays/resultsSimple?fop=A')).toBe('/displays/resultsSimple?fop=A');
+		expect(rewriteProxyPath('/proxy?v-r=push')).toBe('/?v-r=push');
+		expect(rewriteProxyPath('/displays/resultsSimple')).toBe('/displays/resultsSimple');
+
+		expect(rewriteProxyRedirectLocation('/displays/resultsSimple', 'http://127.0.0.1:8080'))
+			.toBe('/proxy/displays/resultsSimple');
+		expect(rewriteProxyRedirectLocation('http://127.0.0.1:8080/displays/resultsSimple?fop=A', 'http://127.0.0.1:8080'))
+			.toBe('/proxy/displays/resultsSimple?fop=A');
+		expect(rewriteProxyRedirectLocation('/proxy/displays/resultsSimple', 'http://127.0.0.1:8080'))
+			.toBe('/proxy/displays/resultsSimple');
+	});
+
+	it('builds the OWLCMS origin from its WebSocket peer address and listener information', () => {
+		expect(buildOwlcmsOrigin({
+			remoteAddress: '::ffff:192.168.1.42',
+			scheme: 'http',
+			port: 8081
+		})).toBe('http://192.168.1.42:8081');
+
+		expect(buildOwlcmsOrigin({
+			remoteAddress: '2001:db8::42',
+			scheme: 'https',
+			port: 8443
+		})).toBe('https://[2001:db8::42]:8443');
+
+		expect(buildOwlcmsOrigin({
+			remoteAddress: 'unknown remote',
+			scheme: 'http',
+			port: 8080
+		})).toBe('');
 	});
 
 	it('streams the good-lift clip from a configured local directory', async () => {

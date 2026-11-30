@@ -15,9 +15,12 @@ import { createProxyMiddleware } from 'http-proxy-middleware';
 
 // Default OWLCMS target - can be overridden via environment variable
 const DEFAULT_OWLCMS_URL = 'http://localhost:8080';
+const TARGET_STATE_KEY = '__owlcmsTrackerTarget';
+const configuredOwlcmsUrl = process.env.OWLCMS_URL?.trim() || '';
 
-// Current target (mutable at runtime)
-let currentTarget = process.env.OWLCMS_URL || DEFAULT_OWLCMS_URL;
+if (!globalThis[TARGET_STATE_KEY]) {
+  globalThis[TARGET_STATE_KEY] = configuredOwlcmsUrl || DEFAULT_OWLCMS_URL;
+}
 
 // Store proxy instance for WebSocket upgrade handling
 let proxyInstance = null;
@@ -27,7 +30,7 @@ let proxyInstance = null;
  * Get the OWLCMS target URL from environment or default
  */
 export function getOwlcmsTarget() {
-  return currentTarget;
+  return globalThis[TARGET_STATE_KEY] || DEFAULT_OWLCMS_URL;
 }
 
 /**
@@ -35,12 +38,99 @@ export function getOwlcmsTarget() {
  * @param {string} target - New OWLCMS base URL (e.g., http://192.168.1.42:8080)
  */
 export function setOwlcmsTarget(target) {
-  if (!target) return;
-  currentTarget = target;
+  const normalizedTarget = normalizeHttpOrigin(target);
+  if (!normalizedTarget) return false;
+  globalThis[TARGET_STATE_KEY] = normalizedTarget;
   if (proxyInstance?.options) {
-    proxyInstance.options.target = target;
+    proxyInstance.options.target = normalizedTarget;
   }
-  console.log(`[OWLCMS Proxy] Updated target to ${target}`);
+  console.log(`[OWLCMS Proxy] Updated target to ${normalizedTarget}`);
+  return true;
+}
+
+function normalizeHttpOrigin(value) {
+  try {
+    const url = new URL(String(value || '').trim());
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return '';
+    return url.origin;
+  } catch {
+    return '';
+  }
+}
+
+function formatRemoteHost(remoteAddress) {
+  let host = String(remoteAddress || '').trim();
+  if (host.startsWith('[') && host.endsWith(']')) {
+    host = host.slice(1, -1);
+  }
+  if (host.startsWith('::ffff:')) {
+    const mappedHost = host.slice(7);
+    if (mappedHost.includes('.')) return mappedHost;
+  }
+  return host.includes(':') ? `[${host}]` : host;
+}
+
+/**
+ * Build the OWLCMS HTTP origin from an authenticated WebSocket peer.
+ * The peer address is intentionally not accepted from an untrusted header.
+ */
+export function buildOwlcmsOrigin({ remoteAddress, scheme, port } = {}) {
+  const protocol = String(scheme || '').toLowerCase();
+  const parsedPort = Number(port);
+  const host = formatRemoteHost(remoteAddress);
+
+  if (protocol !== 'http' && protocol !== 'https') return '';
+  if (!host || host === 'unknown remote') return '';
+  if (!Number.isInteger(parsedPort) || parsedPort < 1 || parsedPort > 65535) return '';
+
+  return normalizeHttpOrigin(`${protocol}://${host}:${parsedPort}`);
+}
+
+/**
+ * Update the proxy target from OWLCMS connection information unless the
+ * deployment has explicitly configured OWLCMS_URL.
+ */
+export function updateOwlcmsTargetFromConnection(serverInfo = {}) {
+  if (configuredOwlcmsUrl) return false;
+
+  const target = buildOwlcmsOrigin(serverInfo);
+  if (!target) {
+    console.warn('[OWLCMS Proxy] Ignoring invalid server information from OWLCMS');
+    return false;
+  }
+
+  return setOwlcmsTarget(target);
+}
+
+export function isProxyPath(url = '') {
+  return url === '/proxy' || url.startsWith('/proxy/') || url.startsWith('/proxy?');
+}
+
+export function rewriteProxyPath(reqPath = '/') {
+  const stripped = String(reqPath || '/').replace(/^\/proxy(?=\/|\?|$)/, '');
+  if (!stripped || stripped.startsWith('?')) {
+    return `/${stripped}`;
+  }
+  return stripped.startsWith('/') ? stripped : `/${stripped}`;
+}
+
+export function rewriteProxyRedirectLocation(location, targetOrigin) {
+  const raw = String(location || '').trim();
+  if (!raw) return raw;
+  if (isProxyPath(raw)) return raw;
+  if (raw.startsWith('/') && !raw.startsWith('//')) {
+    return `/proxy${raw}`;
+  }
+  try {
+    const parsedLocation = new URL(raw);
+    const parsedTarget = new URL(String(targetOrigin || '').trim());
+    if (parsedLocation.origin === parsedTarget.origin) {
+      return `/proxy${parsedLocation.pathname}${parsedLocation.search}${parsedLocation.hash}`;
+    }
+  } catch {
+    // Leave non-HTTP or unparseable Location headers unchanged.
+  }
+  return raw;
 }
 
 /**
@@ -57,18 +147,20 @@ export function createOwlcmsProxyMiddleware(options = {}) {
   proxyInstance = createProxyMiddleware({
     target: defaultTarget,
     changeOrigin: true,
-    ws: true,  // Enable WebSocket proxying for Vaadin PUSH
+    // Keep ws: false so http-proxy-middleware v3 does not auto-attach an unfiltered
+    // server 'upgrade' listener that hijacks /ws (OWLCMS) and Vite HMR sockets.
+    // /proxy WebSocket upgrades are forwarded explicitly via attachProxyUpgradeHandler().
+    ws: false,
     
     // Remove /proxy prefix when forwarding to OWLCMS
-    pathRewrite: {
-      '^/proxy': ''
-    },
+    pathRewrite: rewriteProxyPath,
     
     // Dynamically set target based on _target query parameter
     // Plugins provide their target via: /proxy/path?_target=http://server:port
     router: (req) => {
+      const fallbackTarget = options.target || getOwlcmsTarget();
       try {
-        const url = new URL(req.url, `http://${req.headers.host}`);
+        const url = new URL(req.url || '/', `http://${req.headers?.host || 'localhost'}`);
         
         // Plugin provides explicit target via _target query param
         const explicitTarget = url.searchParams.get('_target');
@@ -86,44 +178,77 @@ export function createOwlcmsProxyMiddleware(options = {}) {
           return explicitTarget;
         }
         
-        // Fallback to default target
-        const isAsset = req.url.includes('/VAADIN/') || req.url.includes('/icons/') || 
-                        req.url.includes('/local/') || req.url.includes('v-r=uidl');
+        // Fallback to current OWLCMS target
+        const isAsset = (req.url || '').includes('/VAADIN/') || (req.url || '').includes('/icons/') ||
+                        (req.url || '').includes('/local/') || (req.url || '').includes('v-r=uidl');
         if (!isAsset) {
-          console.log(`[OWLCMS Proxy] ${req.url} → ${defaultTarget} (default)`);
+          console.log(`[OWLCMS Proxy] ${req.url} → ${fallbackTarget} (default)`);
         }
         
-        return defaultTarget;
+        return fallbackTarget;
       } catch (error) {
         console.error(`[OWLCMS Proxy] Router error:`, error);
-        return defaultTarget;
+        return fallbackTarget;
       }
     },
     
-    // Strip headers that prevent iframe embedding
-    onProxyRes: (proxyRes, req, res) => {
-      delete proxyRes.headers['x-frame-options'];
-      delete proxyRes.headers['content-security-policy'];
-      delete proxyRes.headers['content-security-policy-report-only'];
-      proxyRes.headers['x-frame-options'] = 'ALLOWALL';
-    },
+    // http-proxy-middleware v3 registers proxy lifecycle hooks under `on`
+    on: {
+      // Strip headers that prevent iframe embedding and keep redirects under /proxy
+      proxyRes: (proxyRes) => {
+        delete proxyRes.headers['x-frame-options'];
+        delete proxyRes.headers['content-security-policy'];
+        delete proxyRes.headers['content-security-policy-report-only'];
+        if (typeof proxyRes.headers.location === 'string') {
+          proxyRes.headers.location = rewriteProxyRedirectLocation(
+            proxyRes.headers.location,
+            options.target || getOwlcmsTarget()
+          );
+        }
+      },
 
-    // Log errors only
-    onProxyReq: (proxyReq, req, res) => {
-      // Silent - logging moved to router for page requests only
-    },
-    
-    // Log proxy errors
-    onError: (err, req, res) => {
-      console.error(`[OWLCMS Proxy] Error proxying ${req.url}:`, err.message);
-      if (res && res.writeHead) {
-        res.writeHead(502, { 'Content-Type': 'text/plain' });
-        res.end(`Proxy error: Could not connect to OWLCMS`);
+      // Log proxy errors for both HTTP responses and WebSocket sockets
+      error: (err, req, res) => {
+        console.error(`[OWLCMS Proxy] Error proxying ${req?.url || ''}:`, err.message);
+        if (res && typeof res.writeHead === 'function') {
+          if (!res.headersSent) {
+            res.writeHead(502, { 'Content-Type': 'text/plain' });
+          }
+          res.end('Proxy error: Could not connect to OWLCMS');
+        } else if (res && typeof res.destroy === 'function') {
+          res.destroy();
+        }
       }
     }
   });
   
   return proxyInstance;
+}
+
+/**
+ * Attach a scoped WebSocket upgrade listener for /proxy paths only.
+ * Leaves /ws (OWLCMS) and Vite HMR upgrades untouched.
+ */
+export function attachProxyUpgradeHandler(httpServer, proxyMiddleware) {
+  if (!httpServer || !proxyMiddleware || httpServer.__owlcmsProxyUpgradeAttached) {
+    return;
+  }
+  httpServer.__owlcmsProxyUpgradeAttached = true;
+
+  httpServer.prependListener('upgrade', (request, socket, head) => {
+    const url = request.url || '';
+    if (!isProxyPath(url)) {
+      return;
+    }
+
+    request._proxyHandled = true;
+    if (url.includes('X-Atmosphere-tracking-id=0')) {
+      console.log('[OWLCMS Proxy] WebSocket upgrade for Vaadin PUSH');
+    }
+    proxyMiddleware.upgrade(request, socket, head);
+  });
+
+  console.log('[OWLCMS Proxy] WebSocket upgrade handler attached');
 }
 
 /**
@@ -136,31 +261,8 @@ export function attachProxyToViteServer(server) {
   // Attach HTTP middleware
   server.middlewares.use('/proxy', proxyMiddleware);
   
-  // Handle WebSocket upgrades for /proxy paths
-  const httpServer = server.httpServer;
-  if (httpServer) {
-    // Add upgrade listener that only handles /proxy paths
-    // Must be added BEFORE other upgrade listeners to handle first
-    // Use 'prependListener' to ensure we get first shot at /proxy paths
-    httpServer.prependListener('upgrade', (request, socket, head) => {
-      const url = request.url || '';
-      
-      if (url.startsWith('/proxy')) {
-        // Mark as handled so other listeners skip it
-        request._proxyHandled = true;
-        // Only log first attempt, not retries
-        if (!url.includes('X-Atmosphere-tracking-id=0')) {
-          // This is a retry - don't log
-        } else {
-          console.log(`[OWLCMS Proxy] WebSocket upgrade for Vaadin PUSH`);
-        }
-        proxyMiddleware.upgrade(request, socket, head);
-      }
-      // For non-proxy paths, do nothing - let other handlers process
-    });
-    
-    console.log('[OWLCMS Proxy] WebSocket upgrade handler attached');
-  }
+  // Handle WebSocket upgrades for /proxy paths only
+  attachProxyUpgradeHandler(server.httpServer, proxyMiddleware);
   
   console.log('[OWLCMS Proxy] Attached to Vite dev server at /proxy');
 }

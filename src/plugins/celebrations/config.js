@@ -10,7 +10,7 @@ export default {
 			label: 'OWLCMS Scoreboard URL',
 			type: 'text',
 			default: '',
-			description: 'Required full URL of the OWLCMS Vaadin scoreboard to embed in the full-frame iframe.'
+			description: 'OWLCMS Vaadin scoreboard path or full URL. Paths such as /displays/resultsSimple are resolved against the OWLCMS server feeding Tracker.'
 		},
 		{
 			key: 'localVideoDirectory',

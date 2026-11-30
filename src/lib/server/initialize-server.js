@@ -13,6 +13,7 @@ import { fileURLToPath } from 'url';
 import { competitionHub } from './competition-hub.js';
 import { attachWebSocketToServer } from '@owlcms/tracker-core/websocket';
 import { logger } from '@owlcms/tracker-core';
+import { updateOwlcmsTargetFromConnection } from './owlcms-proxy.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -40,6 +41,10 @@ export async function initializeWebSocketServer(httpServer) {
       localFilesDir: path.join(process.cwd(), 'local'),
       localUrlPrefix: '/local',
       onConnect: () => logger.info('[WebSocket] OWLCMS connected'),
+      onAuthenticatedConnection: ({ remoteAddress }) => {
+        updateOwlcmsTargetFromConnection({ remoteAddress, scheme: 'http', port: 8080 });
+      },
+      onServerInfo: updateOwlcmsTargetFromConnection,
       onDisconnect: () => logger.info('[WebSocket] OWLCMS disconnected'),
       onError: (error) => logger.error('[WebSocket] Error:', error.message)
     });
