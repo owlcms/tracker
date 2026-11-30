@@ -241,41 +241,17 @@ export function createOwlcmsProxyMiddleware(options = {}) {
     // Remove /proxy prefix when forwarding to OWLCMS
     pathRewrite: rewriteProxyPath,
     
-    // Dynamically set target based on _target query parameter
-    // Plugins provide their target via: /proxy/path?_target=http://server:port
+    // Always route to the OWLCMS server feeding Tracker (or OWLCMS_URL override),
+    // never to a client-supplied target parameter.
     router: (req) => {
-      const fallbackTarget = options.target || getOwlcmsTarget();
-      try {
-        const url = new URL(req.url || '/', `http://${req.headers?.host || 'localhost'}`);
-        
-        // Plugin provides explicit target via _target query param
-        const explicitTarget = url.searchParams.get('_target');
-        if (explicitTarget) {
-          // Remove _target before forwarding to OWLCMS
-          url.searchParams.delete('_target');
-          req.url = url.pathname + url.search;
-          
-          // Only log page requests, not assets
-          const isAsset = req.url.includes('/VAADIN/') || req.url.includes('/icons/') || 
-                          req.url.includes('/local/') || req.url.includes('v-r=uidl');
-          if (!isAsset) {
-            console.log(`[OWLCMS Proxy] ${req.url} → ${explicitTarget}`);
-          }
-          return explicitTarget;
-        }
-        
-        // Fallback to current OWLCMS target
-        const isAsset = (req.url || '').includes('/VAADIN/') || (req.url || '').includes('/icons/') ||
-                        (req.url || '').includes('/local/') || (req.url || '').includes('v-r=uidl');
-        if (!isAsset) {
-          console.log(`[OWLCMS Proxy] ${req.url} → ${fallbackTarget} (default)`);
-        }
-        
-        return fallbackTarget;
-      } catch (error) {
-        console.error(`[OWLCMS Proxy] Router error:`, error);
-        return fallbackTarget;
+      const target = options.target || getOwlcmsTarget();
+      const reqUrl = req?.url || '';
+      const isAsset = reqUrl.includes('/VAADIN/') || reqUrl.includes('/icons/') ||
+                      reqUrl.includes('/local/') || reqUrl.includes('v-r=uidl');
+      if (!isAsset) {
+        console.log(`[OWLCMS Proxy] ${reqUrl} → ${target}`);
       }
+      return target;
     },
     
     // http-proxy-middleware v3 registers proxy lifecycle hooks under `on`

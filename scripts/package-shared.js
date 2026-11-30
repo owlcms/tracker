@@ -24,9 +24,34 @@ export function promptConfirmation(message) {
   });
 }
 
-function getTrackerCoreDirtyStatus() {
+export function resolveTrackerCoreDir() {
+  if (fs.existsSync('../tracker-core_v1')) {
+    return '../tracker-core_v1';
+  }
+  return '../tracker-core';
+}
+
+export function linkLocalTrackerCore() {
+  const coreDir = resolveTrackerCoreDir();
+  if (!fs.existsSync(coreDir)) {
+    throw new Error(`tracker-core directory not found at ${coreDir}`);
+  }
+
+  const scopeDir = path.join('node_modules', '@owlcms');
+  const linkPath = path.join(scopeDir, 'tracker-core');
+  fs.mkdirSync(scopeDir, { recursive: true });
+  fs.rmSync(linkPath, { recursive: true, force: true });
+
+  const relativeTarget = path.relative(scopeDir, coreDir);
+  const linkType = process.platform === 'win32' ? 'junction' : 'dir';
+  fs.symlinkSync(relativeTarget, linkPath, linkType);
+  console.log(`✓ Linked ${linkPath} -> ${relativeTarget}`);
+  return relativeTarget;
+}
+
+function getTrackerCoreDirtyStatus(coreDir = resolveTrackerCoreDir()) {
   const result = spawnSync('git', ['status', '--porcelain'], {
-    cwd: '../tracker-core',
+    cwd: coreDir,
     encoding: 'utf8',
     shell: false
   });
@@ -168,14 +193,15 @@ export async function resolveTrackerCoreVersion({
       throw new Error(`tracker-core version '${trackerCoreVersion}' does not exist`);
     }
 
-    const dirtyStatus = getTrackerCoreDirtyStatus();
+    const coreDir = resolveTrackerCoreDir();
+    const dirtyStatus = getTrackerCoreDirtyStatus(coreDir);
     const dirtyPaths = trackerCoreDirtyPaths(dirtyStatus);
     const onlyReleaseNotesDirty =
       dirtyPaths.length === 1 && dirtyPaths[0] === 'ReleaseNotes.md';
 
     if (dirtyStatus && !onlyReleaseNotesDirty) {
       throw new Error(
-        `tracker-core version '${trackerCoreVersion}' does not exist and ../tracker-core has uncommitted changes:\n${dirtyStatus}\n\nCommit or stash those changes before retrying deploy:fly.`
+        `tracker-core version '${trackerCoreVersion}' does not exist and ${coreDir} has uncommitted changes:\n${dirtyStatus}\n\nCommit or stash those changes before retrying deploy:fly.`
       );
     }
 
@@ -184,7 +210,7 @@ export async function resolveTrackerCoreVersion({
       throw new Error(`tracker-core version '${trackerCoreVersion}' not found`);
     }
 
-    execSync(`cd ../tracker-core && npm run release -- ${trackerCoreVersion}`, { stdio: 'inherit' });
+    execSync(`npm run release -- ${trackerCoreVersion}`, { cwd: coreDir, stdio: 'inherit' });
   }
 
   return trackerCoreVersion;

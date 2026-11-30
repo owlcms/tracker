@@ -3,6 +3,10 @@
 
 > #### ⚠ This version is meant for version 68.0; version 69 requires Tracker 3
 
+## 2.23
+
+- 2.23.0: Fixed `/proxy` and Celebrations proxying for OWLCMS 68 (`@owlcms/tracker-core 1.18.0`): `/proxy` follows the feeding OWLCMS connection automatically (and no longer accepts arbitrary `_target` overrides), resolves OWLCMS `/local/*` assets requested by proxied pages via `Referer`, and accepts short scoreboard paths such as `/displays/resultsLeaders?fop=A`.
+
 ## 2.22
 
 - 2.22.7: The Celebration proxying had been broken in the process of handling IWF RFP security.

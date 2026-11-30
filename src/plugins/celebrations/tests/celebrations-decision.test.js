@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import http from 'node:http';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -21,12 +22,15 @@ import { buildCelebrationsMediaUrls, resolveCelebrationScoreboardUrl, resolveCel
 import { registerCelebrationsMediaDirectory } from '$lib/server/celebrations-media.js';
 import {
 	buildOwlcmsOrigin,
+	createOwlcmsProxyMiddleware,
+	getOwlcmsTarget,
 	isProxyPath,
 	isProxyReferer,
 	resolveLocalAssetAction,
 	rewriteLocalProxyPath,
 	rewriteProxyPath,
-	rewriteProxyRedirectLocation
+	rewriteProxyRedirectLocation,
+	setOwlcmsTarget
 } from '$lib/server/owlcms-proxy.js';
 import { GET as getCelebrationsMedia } from '../../../routes/api/celebrations-media/[source]/[clip]/+server.js';
 
@@ -178,6 +182,57 @@ describe('celebrations decision videos', () => {
 			scheme: 'http',
 			port: 8080
 		})).toBe('');
+	});
+
+	it('forwards /proxy directly to the OWLCMS target and ignores _target overrides', async () => {
+		const listen = (server) => new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(server.address().port)));
+		const request = (port, path) => new Promise((resolve, reject) => {
+			http.get({ host: '127.0.0.1', port, path }, (res) => {
+				let body = '';
+				res.on('data', (chunk) => (body += chunk));
+				res.on('end', () => resolve({ status: res.statusCode, body }));
+			}).on('error', reject);
+		});
+
+		const savedTarget = getOwlcmsTarget();
+		let otherHits = 0;
+		const owlcms = http.createServer((req, res) => res.end(`owlcms:${req.url}`));
+		const other = http.createServer((req, res) => {
+			otherHits++;
+			res.end('other');
+		});
+		const owlcmsPort = await listen(owlcms);
+		const otherPort = await listen(other);
+		setOwlcmsTarget(`http://127.0.0.1:${owlcmsPort}`);
+
+		const proxy = createOwlcmsProxyMiddleware();
+		const tracker = http.createServer((req, res) => {
+			if (isProxyPath(req.url)) {
+				return proxy(req, res, () => {
+					res.statusCode = 404;
+					res.end('not found');
+				});
+			}
+			res.end('tracker');
+		});
+		const trackerPort = await listen(tracker);
+
+		try {
+			const direct = await request(trackerPort, '/proxy/displays/resultsLeaders?fop=A');
+			expect(direct.status).toBe(200);
+			expect(direct.body).toBe('owlcms:/displays/resultsLeaders?fop=A');
+
+			const attemptedOverride = await request(trackerPort, `/proxy/secret?_target=http://127.0.0.1:${otherPort}`);
+			expect(attemptedOverride.status).toBe(200);
+			expect(attemptedOverride.body).toContain('owlcms:/secret');
+			expect(otherHits).toBe(0);
+		} finally {
+			setOwlcmsTarget(savedTarget);
+			for (const server of [tracker, owlcms, other]) {
+				server.closeAllConnections?.();
+				await new Promise((resolve) => server.close(resolve));
+			}
+		}
 	});
 
 	it('streams the good-lift clip from a configured local directory', async () => {

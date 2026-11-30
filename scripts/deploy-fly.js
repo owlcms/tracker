@@ -22,7 +22,7 @@
 
 import fs from 'fs';
 import { spawnSync } from 'child_process';
-import { runVersionChecks } from './package-shared.js';
+import { linkLocalTrackerCore, resolveTrackerCoreDir, runVersionChecks } from './package-shared.js';
 
 class UsageError extends Error {}
 
@@ -280,21 +280,14 @@ function extractAppArgs(flyArgs) {
 }
 
 function restoreLocalLink() {
-  console.log('\n🔗 Restoring local npm link to ../tracker-core ...');
+  const coreDir = resolveTrackerCoreDir();
+  console.log(`\n🔗 Restoring local symlink to ${coreDir} ...`);
 
-  const registerCore = spawnSync('npm', ['--prefix', '../tracker-core', 'link'], { stdio: 'inherit' });
-  if (registerCore.error || registerCore.status !== 0) {
-    console.error('⚠️  Failed to register ../tracker-core for linking; restore it manually with: npm run relink');
-    return;
+  try {
+    linkLocalTrackerCore();
+  } catch (error) {
+    console.error(`⚠️  Failed to link ${coreDir}: ${error.message}; restore it manually with: npm run relink`);
   }
-
-  const linkHere = spawnSync('npm', ['link', '@owlcms/tracker-core'], { stdio: 'inherit' });
-  if (linkHere.error || linkHere.status !== 0) {
-    console.error('⚠️  Failed to link @owlcms/tracker-core; restore it manually with: npm run relink');
-    return;
-  }
-
-  console.log('✓ Local tracker-core link restored');
 }
 
 async function main() {
