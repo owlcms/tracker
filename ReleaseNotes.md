@@ -3,6 +3,11 @@
 
 > #### ⚠ It is recommended to update OWLCMS to the latest stable version when updating Tracker.
 
+## 3.2
+- 3.2.0: The OWLCMS `/proxy/displays/...` route can now be opened locally (for example from vMix, OBS, or a browser tab) in addition to same-origin Tracker frames such as Celebrations, using OWLCMS's own display access control (token in Accounts mode, display PIN or none in Simple Access mode). Non-display OWLCMS routes (officials and administration pages) and cross-site requests remain refused with 403.
+- 3.2.0: Proxied OWLCMS pages from older OWLCMS releases that request `/local/*` assets (such as sounds and fonts) outside `/proxy` are forwarded to OWLCMS based on the `Referer`, without affecting Tracker's own `/local/*` files.
+- 3.2.0: Dev mode (`vite.config.js`) now updates the OWLCMS proxy target automatically from the incoming OWLCMS WebSocket connection, matching production mode.
+
 ## 3.1
 - 3.1.0: **Works with OWLCMS 69.0 and 69.1.** OWLCMS 69.1 sends fields that OWLCMS 69.0 does not; the scoreboards show the columns that need them only when the fields are present. With OWLCMS 69.0, scoreboards show the score and the medal rank, without the kg columns and with the year of birth instead of the Age. Uses tracker-core 2.0.1.
 - 3.1.0: The standard, lifting order and rankings scoreboards show score-based medals as OWLCMS does: the score column (e.g. Q-masters), the medal rank, and the Age instead of the year of birth. Total-medal athletes in the same session keep their Total rank and a blank score.
