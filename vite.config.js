@@ -63,7 +63,10 @@ export default defineConfig({
 						import('@owlcms/tracker-core'),
 						import('@owlcms/tracker-core/websocket'),
 						import('./src/lib/server/owlcms-proxy.js')
-					]).then(([{ competitionHub }, { attachWebSocketToServer }, { updateOwlcmsTargetFromConnection }]) => {
+					]).then(([{ competitionHub }, { attachWebSocketToServer }, {
+						clearOwlcmsTargetFromDisconnection,
+						updateOwlcmsTargetFromConnection
+					}]) => {
 						attachWebSocketToServer({
 							server: server.httpServer,
 							path: '/ws',
@@ -77,7 +80,10 @@ export default defineConfig({
 							onServerInfo: (serverInfo) => {
 								updateOwlcmsTargetFromConnection(serverInfo);
 							},
-							onDisconnect: () => console.log('[WebSocket] OWLCMS disconnected')
+							onDisconnect: () => {
+								clearOwlcmsTargetFromDisconnection();
+								console.log('[WebSocket] OWLCMS disconnected');
+							}
 						});
 					});
 					

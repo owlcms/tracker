@@ -19,20 +19,23 @@ import fs from 'fs';
 import path from 'path';
 import { createProxyMiddleware } from 'http-proxy-middleware';
 
-// Default OWLCMS target - can be overridden via environment variable
-const DEFAULT_OWLCMS_URL = 'http://localhost:8080';
+// Used only to initialize http-proxy-middleware. Requests are gated until a
+// real target is available.
+const PROXY_INITIALIZATION_URL = 'http://owlcms-unconfigured.invalid';
 const CONFIGURED_OWLCMS_URL = String(process.env.OWLCMS_URL || '').trim();
 const TARGET_STATE_KEY = '__owlcmsTrackerTarget';
 
-if (!globalThis[TARGET_STATE_KEY]) {
-  globalThis[TARGET_STATE_KEY] = CONFIGURED_OWLCMS_URL || DEFAULT_OWLCMS_URL;
+if (CONFIGURED_OWLCMS_URL) {
+  globalThis[TARGET_STATE_KEY] = CONFIGURED_OWLCMS_URL;
+} else if (!Object.prototype.hasOwnProperty.call(globalThis, TARGET_STATE_KEY)) {
+  globalThis[TARGET_STATE_KEY] = null;
 }
 
 /**
- * Get the OWLCMS target URL from environment or default
+ * Get the explicitly configured OWLCMS target URL.
  */
 export function getOwlcmsTarget() {
-  return globalThis[TARGET_STATE_KEY] || DEFAULT_OWLCMS_URL;
+  return globalThis[TARGET_STATE_KEY] || null;
 }
 
 /**
@@ -40,9 +43,9 @@ export function getOwlcmsTarget() {
  * @param {string} target - New OWLCMS base URL (e.g., http://192.168.1.42:8080)
  */
 export function setOwlcmsTarget(target) {
-  if (!target) return;
-  globalThis[TARGET_STATE_KEY] = target;
-  console.log(`[OWLCMS Proxy] Updated target to ${target}`);
+  const normalizedTarget = String(target || '').trim();
+  globalThis[TARGET_STATE_KEY] = normalizedTarget || null;
+  console.log(`[OWLCMS Proxy] ${normalizedTarget ? `Updated target to ${normalizedTarget}` : 'Cleared target'}`);
 }
 
 export function resolveOwlcmsTarget({ remoteAddress, port = 8080, scheme = 'http' } = {}) {
@@ -79,6 +82,12 @@ export function updateOwlcmsTargetFromConnection(connectionInfo) {
   const target = resolveOwlcmsTarget(connectionInfo);
   if (target) setOwlcmsTarget(target);
   return target;
+}
+
+export function clearOwlcmsTargetFromDisconnection() {
+  if (CONFIGURED_OWLCMS_URL) return getOwlcmsTarget();
+  setOwlcmsTarget(null);
+  return null;
 }
 
 export function isProxyPath(url = '') {
@@ -250,8 +259,8 @@ export function resolveLocalAssetAction(reqUrl, referer, localDir) {
 export function createOwlcmsLocalProxyMiddleware(options = {}) {
   const fixedTarget = options.target;
   const currentOwlcmsTarget = () => fixedTarget || getOwlcmsTarget();
-  return createProxyMiddleware({
-    target: currentOwlcmsTarget(),
+  const proxy = createProxyMiddleware({
+    target: currentOwlcmsTarget() || PROXY_INITIALIZATION_URL,
     router: currentOwlcmsTarget,
     changeOrigin: true,
     ws: false,
@@ -268,6 +277,16 @@ export function createOwlcmsLocalProxyMiddleware(options = {}) {
       }
     }
   });
+  return (req, res, next) => {
+    if (!currentOwlcmsTarget()) {
+      res.statusCode = 503;
+      res.setHeader('Content-Type', 'text/plain');
+      res.setHeader('Retry-After', '5');
+      res.end('OWLCMS proxy target unavailable; try again later');
+      return;
+    }
+    return proxy(req, res, next);
+  };
 }
 
 function firstHeaderValue(value) {
@@ -321,17 +340,17 @@ export function isAllowedProxyRequest(req, { upgrade = false } = {}) {
  * refuses requests failing isAllowedProxyRequest, and has an `upgrade(req, socket, head)`
  * method that applies the same gate to WebSocket upgrades.
  * @param {Object} options - Configuration options
- * @param {string} options.target - OWLCMS server URL (default: setOwlcmsTarget / OWLCMS_URL / localhost:8080)
+ * @param {string} options.target - OWLCMS server URL (default: setOwlcmsTarget / OWLCMS_URL)
  * @returns {Function} Express/Connect middleware
  */
 export function createOwlcmsProxyMiddleware(options = {}) {
   const fixedTarget = options.target;
   const currentOwlcmsTarget = () => fixedTarget || getOwlcmsTarget();
 
-  console.log(`[OWLCMS Proxy] Creating proxy with default target ${currentOwlcmsTarget()}`);
+  console.log(`[OWLCMS Proxy] Creating proxy with ${currentOwlcmsTarget() ? `target ${currentOwlcmsTarget()}` : 'no target yet'}`);
 
   const proxy = createProxyMiddleware({
-    target: currentOwlcmsTarget(),
+    target: currentOwlcmsTarget() || PROXY_INITIALIZATION_URL,
     // Always the configured target, never taken from the request
     router: currentOwlcmsTarget,
     changeOrigin: true,
@@ -370,12 +389,27 @@ export function createOwlcmsProxyMiddleware(options = {}) {
       res.end('Forbidden');
       return;
     }
+    if (!currentOwlcmsTarget()) {
+      res.statusCode = 503;
+      res.setHeader('Content-Type', 'text/plain');
+      res.setHeader('Retry-After', '5');
+      res.end('OWLCMS proxy target unavailable; try again later');
+      return;
+    }
     return proxy(req, res, next);
   };
 
   gated.upgrade = (req, socket, head) => {
     if (!isAllowedProxyRequest(req, { upgrade: true })) {
       socket.write('HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Type: text/plain\r\nContent-Length: 9\r\n\r\nForbidden');
+      socket.destroy();
+      return;
+    }
+    if (!currentOwlcmsTarget()) {
+      socket.write(
+        'HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\nContent-Type: text/plain\r\n' +
+          'Retry-After: 5\r\nContent-Length: 48\r\n\r\nOWLCMS proxy target unavailable; try again later'
+      );
       socket.destroy();
       return;
     }

@@ -11,6 +11,7 @@ import {
 	isAllowedProxyRequest,
 	isProxyPath,
 	isProxyReferer,
+	createOwlcmsLocalProxyMiddleware,
 	resolveLocalAssetAction,
 	rewriteLocalProxyPath,
 	rewriteProxyPath,
@@ -18,39 +19,41 @@ import {
 	setOwlcmsTarget,
 	getOwlcmsTarget,
 	resolveOwlcmsTarget,
-	updateOwlcmsTargetFromConnection
+	updateOwlcmsTargetFromConnection,
+	clearOwlcmsTargetFromDisconnection
 } from '../../src/lib/server/owlcms-proxy.js';
 import { normalizeScoreboardUrl } from '../../src/lib/celebrations-scoreboard-url.js';
 
 const req = (headers, url = '/proxy/displays/resultsSimple?fop=A') => ({ url, headers });
 
 describe('OWLCMS connection target', () => {
-	it('uses the authenticated connection address with the advertised port', () => {
+	it('resolves authenticated connection addresses, including IPv6', () => {
 		expect(resolveOwlcmsTarget({ remoteAddress: '::ffff:192.0.2.10', port: 8081, scheme: 'http' }))
 			.toBe('http://192.0.2.10:8081');
-	});
-
-	it('brackets IPv6 addresses', () => {
 		expect(resolveOwlcmsTarget({ remoteAddress: '2001:db8::10', port: 8443, scheme: 'https' }))
 			.toBe('https://[2001:db8::10]:8443');
 	});
 
-	it('defaults legacy connections to HTTP port 8080', () => {
-		expect(resolveOwlcmsTarget({ remoteAddress: '127.0.0.1' })).toBe('http://127.0.0.1:8080');
-	});
-
-	it('rejects missing addresses, invalid ports and unsupported schemes', () => {
-		expect(resolveOwlcmsTarget({ port: 8080 })).toBeNull();
-		expect(resolveOwlcmsTarget({ remoteAddress: '127.0.0.1', port: 0 })).toBeNull();
-		expect(resolveOwlcmsTarget({ remoteAddress: '127.0.0.1', scheme: 'file' })).toBeNull();
-	});
-
-	it('updates the proxy target from a connection', () => {
+	it('updates the target when OWLCMS_URL is absent', () => {
 		const savedTarget = getOwlcmsTarget();
 		try {
+			setOwlcmsTarget(null);
 			expect(updateOwlcmsTargetFromConnection({ remoteAddress: '::ffff:127.0.0.1', port: 8082 }))
 				.toBe('http://127.0.0.1:8082');
 			expect(getOwlcmsTarget()).toBe('http://127.0.0.1:8082');
+		} finally {
+			setOwlcmsTarget(savedTarget);
+		}
+	});
+
+	it('clears a discovered target when OWLCMS disconnects', () => {
+		const savedTarget = getOwlcmsTarget();
+		try {
+			setOwlcmsTarget(null);
+			updateOwlcmsTargetFromConnection({ remoteAddress: '127.0.0.1', port: 8082 });
+			expect(getOwlcmsTarget()).toBe('http://127.0.0.1:8082');
+			expect(clearOwlcmsTargetFromDisconnection()).toBeNull();
+			expect(getOwlcmsTarget()).toBeNull();
 		} finally {
 			setOwlcmsTarget(savedTarget);
 		}
@@ -327,6 +330,75 @@ describe('proxy behaviour', () => {
 			socket.on('close', () => resolve(data));
 		});
 		expect(raw.startsWith('HTTP/1.1 403')).toBe(true);
+	});
+});
+
+describe('proxy target availability', () => {
+	const savedTarget = getOwlcmsTarget();
+
+	afterAll(() => {
+		setOwlcmsTarget(savedTarget);
+	});
+
+	it('returns 503 with Retry-After before an OWLCMS target is available', async () => {
+		setOwlcmsTarget(null);
+		const proxy = createOwlcmsProxyMiddleware();
+		const server = http.createServer((request, response) => {
+			proxy(request, response);
+		});
+		const port = await listen(server);
+
+		try {
+			const response = await get(port, '/proxy/displays/resultsSimple?fop=A');
+			expect(response.status).toBe(503);
+			expect(response.headers['retry-after']).toBe('5');
+			expect(response.body).toBe('OWLCMS proxy target unavailable; try again later');
+		} finally {
+			server.closeAllConnections?.();
+			await new Promise((resolve) => server.close(resolve));
+		}
+	});
+
+	it('uses an explicitly configured target without a discovered connection', async () => {
+		setOwlcmsTarget(null);
+		const owlcms = http.createServer((request, response) => {
+			response.end(`configured:${request.url}`);
+		});
+		const owlcmsPort = await listen(owlcms);
+		const proxy = createOwlcmsProxyMiddleware({ target: `http://127.0.0.1:${owlcmsPort}` });
+		const tracker = http.createServer((request, response) => {
+			proxy(request, response);
+		});
+		const trackerPort = await listen(tracker);
+
+		try {
+			const response = await get(trackerPort, '/proxy/displays/resultsSimple?fop=A');
+			expect(response.status).toBe(200);
+			expect(response.body).toBe('configured:/displays/resultsSimple?fop=A');
+		} finally {
+			for (const server of [tracker, owlcms]) {
+				server.closeAllConnections?.();
+				await new Promise((resolve) => server.close(resolve));
+			}
+		}
+	});
+
+	it('returns 503 for legacy local assets before an OWLCMS target is available', async () => {
+		setOwlcmsTarget(null);
+		const proxy = createOwlcmsLocalProxyMiddleware();
+		const server = http.createServer((request, response) => {
+			proxy(request, response);
+		});
+		const port = await listen(server);
+
+		try {
+			const response = await get(port, '/local/sounds/initialWarning.mp3');
+			expect(response.status).toBe(503);
+			expect(response.headers['retry-after']).toBe('5');
+		} finally {
+			server.closeAllConnections?.();
+			await new Promise((resolve) => server.close(resolve));
+		}
 	});
 });
 

@@ -11,7 +11,7 @@
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { competitionHub } from './competition-hub.js';
-import { updateOwlcmsTargetFromConnection } from './owlcms-proxy.js';
+import { clearOwlcmsTargetFromDisconnection, updateOwlcmsTargetFromConnection } from './owlcms-proxy.js';
 import { attachWebSocketToServer } from '@owlcms/tracker-core/websocket';
 import { logger } from '@owlcms/tracker-core';
 
@@ -47,7 +47,10 @@ export async function initializeWebSocketServer(httpServer) {
       onServerInfo: (serverInfo) => {
         updateOwlcmsTargetFromConnection(serverInfo);
       },
-      onDisconnect: () => logger.info('[WebSocket] OWLCMS disconnected'),
+      onDisconnect: () => {
+        clearOwlcmsTargetFromDisconnection();
+        logger.info('[WebSocket] OWLCMS disconnected');
+      },
       onError: (error) => logger.error('[WebSocket] Error:', error.message)
     });
     
