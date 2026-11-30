@@ -79,27 +79,61 @@ export default defineConfig({
 						});
 					});
 					
-					// Add OWLCMS reverse proxy for Vaadin pages
-					import('./src/lib/server/owlcms-proxy.js').then(({ attachProxyToViteServer }) => {
+					// Add OWLCMS reverse proxy for Vaadin pages, and for /local requests made by proxied pages
+					let localProxyMiddleware = null;
+					let resolveLocalAssetActionFn = null;
+					import('./src/lib/server/owlcms-proxy.js').then(({
+						attachProxyToViteServer,
+						createOwlcmsLocalProxyMiddleware,
+						resolveLocalAssetAction
+					}) => {
 						attachProxyToViteServer(server);
+						localProxyMiddleware = createOwlcmsLocalProxyMiddleware();
+						resolveLocalAssetActionFn = resolveLocalAssetAction;
 					}).catch(err => {
 						console.warn('[OWLCMS Proxy] Failed to attach:', err.message);
 					});
 					
 					// Serve /local directory (flags, pictures, styles)
+					const localDir = path.join(__dirname, 'local');
 					server.middlewares.use('/local', (req, res, next) => {
-						// Decode URL-encoded paths (e.g., "AK%20Bj%C3%B8rgvin.png" → "AK Bjørgvin.png")
-						const decodedUrl = decodeURIComponent(req.url);
-						const filePath = path.join(__dirname, 'local', decodedUrl);
+						if (resolveLocalAssetActionFn) {
+							const { action, filePath } = resolveLocalAssetActionFn(
+								req.url,
+								req.headers?.referer,
+								localDir
+							);
+							if (action === 'forbidden') {
+								res.statusCode = 403;
+								res.end('Forbidden');
+								return;
+							}
+							if (action === 'proxy' && localProxyMiddleware) {
+								return localProxyMiddleware(req, res, next);
+							}
+							if (action === 'local' && filePath) {
+								res.setHeader('Content-Type', getMimeType(filePath));
+								res.end(fs.readFileSync(filePath));
+								return;
+							}
+							res.statusCode = 404;
+							res.end('Not found');
+							return;
+						}
+
+						// Fallback before async proxy import resolves
+						const pathname = (req.url || '/').split('?')[0];
+						const decodedUrl = decodeURIComponent(pathname).replace(/^\/+/, '');
+						const resolvedDir = path.resolve(localDir);
+						const filePath = path.resolve(resolvedDir, decodedUrl);
 						
 						// Security: prevent directory traversal
-						if (!filePath.startsWith(path.join(__dirname, 'local'))) {
+						if (!filePath.startsWith(resolvedDir + path.sep)) {
 							res.statusCode = 403;
 							res.end('Forbidden');
 							return;
 						}
 						
-						// Try to serve the file
 						if (fs.existsSync(filePath) && fs.statSync(filePath).isFile()) {
 							res.setHeader('Content-Type', getMimeType(filePath));
 							res.end(fs.readFileSync(filePath));

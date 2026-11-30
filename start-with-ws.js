@@ -62,19 +62,29 @@ process.on('unhandledRejection', (reason, promise) => {
 
     // Import OWLCMS proxy middleware
     let proxyMiddleware = null;
+    let localProxyMiddleware = null;
     let attachProxyUpgradeHandler = null;
+    let resolveLocalAssetAction = null;
     let isProxyPath = (url = '') => url === '/proxy' || url.startsWith('/proxy/') || url.startsWith('/proxy?');
+    let isLocalPath = (url = '') => url.startsWith('/local/');
     try {
       const proxyModule = await import('./build/lib/server/owlcms-proxy.js');
       proxyMiddleware = proxyModule.createOwlcmsProxyMiddleware();
+      localProxyMiddleware = proxyModule.createOwlcmsLocalProxyMiddleware?.() || null;
       attachProxyUpgradeHandler = proxyModule.attachProxyUpgradeHandler;
+      resolveLocalAssetAction = proxyModule.resolveLocalAssetAction || null;
       if (typeof proxyModule.isProxyPath === 'function') {
         isProxyPath = proxyModule.isProxyPath;
+      }
+      if (typeof proxyModule.isLocalPath === 'function') {
+        isLocalPath = proxyModule.isLocalPath;
       }
       console.log('[Startup] OWLCMS proxy middleware loaded');
     } catch (err) {
       console.warn('[Startup] OWLCMS proxy not available:', err?.message || err);
     }
+
+    const localDir = path.join(process.cwd(), 'local');
 
     // Create HTTP server with proxy middleware before SvelteKit handler
     const httpServer = createServer((req, res) => {
@@ -92,6 +102,20 @@ process.on('unhandledRejection', (reason, promise) => {
       if (proxyMiddleware && isProxyPath(req.url)) {
         return proxyMiddleware(req, res, () => handler(req, res));
       }
+
+      // Proxied OWLCMS pages from older OWLCMS versions request /local/* outside /proxy
+      if (localProxyMiddleware && resolveLocalAssetAction && isLocalPath(req.url)) {
+        const { action } = resolveLocalAssetAction(req.url, req.headers?.referer, localDir);
+        if (action === 'forbidden') {
+          res.statusCode = 403;
+          res.end('Forbidden');
+          return;
+        }
+        if (action === 'proxy') {
+          return localProxyMiddleware(req, res, () => handler(req, res));
+        }
+      }
+
       // All other requests go to SvelteKit
       handler(req, res);
     });

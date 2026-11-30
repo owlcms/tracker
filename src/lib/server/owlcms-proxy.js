@@ -11,6 +11,8 @@
  * - Prod: app.use('/proxy', getProxyMiddleware())
  */
 
+import fs from 'fs';
+import path from 'path';
 import { createProxyMiddleware } from 'http-proxy-middleware';
 
 // Default OWLCMS target - can be overridden via environment variable
@@ -106,12 +108,96 @@ export function isProxyPath(url = '') {
   return url === '/proxy' || url.startsWith('/proxy/') || url.startsWith('/proxy?');
 }
 
+export function isLocalPath(url = '') {
+  return url.startsWith('/local/');
+}
+
+export function isProxyReferer(referer = '') {
+  const raw = String(referer || '').trim();
+  if (!raw) return false;
+  try {
+    return isProxyPath(new URL(raw).pathname);
+  } catch {
+    return isProxyPath(raw);
+  }
+}
+
 export function rewriteProxyPath(reqPath = '/') {
   const stripped = String(reqPath || '/').replace(/^\/proxy(?=\/|\?|$)/, '');
   if (!stripped || stripped.startsWith('?')) {
     return `/${stripped}`;
   }
   return stripped.startsWith('/') ? stripped : `/${stripped}`;
+}
+
+export function rewriteLocalProxyPath(reqPath = '/') {
+  const raw = String(reqPath || '/');
+  if (raw === '/local' || raw.startsWith('/local/') || raw.startsWith('/local?')) {
+    return raw;
+  }
+  return `/local${raw.startsWith('/') ? '' : '/'}${raw}`;
+}
+
+/**
+ * Decide how Tracker should handle a /local/* request:
+ * - 'forbidden': path traversal or invalid encoding
+ * - 'proxy': the Referer is a /proxy page. OWLCMS versions that predate base-relative
+ *   asset URLs request /local/sounds and /local/fonts from outside /proxy.
+ * - 'local': serve from Tracker's local/ dir
+ * - 'not_found': not in Tracker's local/ dir
+ */
+export function resolveLocalAssetAction(reqUrl, referer, localDir) {
+  const pathname = String(reqUrl || '/').split('?')[0];
+  const relativePath = pathname.startsWith('/local/')
+    ? pathname.slice('/local/'.length)
+    : pathname.replace(/^\/+/, '');
+
+  let decodedPath;
+  try {
+    decodedPath = decodeURIComponent(relativePath);
+  } catch {
+    return { action: 'forbidden', filePath: null };
+  }
+
+  const resolvedDir = path.resolve(localDir);
+  const resolvedPath = path.resolve(resolvedDir, decodedPath);
+  if (resolvedPath !== resolvedDir && !resolvedPath.startsWith(resolvedDir + path.sep)) {
+    return { action: 'forbidden', filePath: null };
+  }
+
+  if (isProxyReferer(referer)) {
+    return { action: 'proxy', filePath: null };
+  }
+  if (resolvedPath !== resolvedDir && fs.existsSync(resolvedPath) && fs.statSync(resolvedPath).isFile()) {
+    return { action: 'local', filePath: resolvedPath };
+  }
+  return { action: 'not_found', filePath: null };
+}
+
+/**
+ * Create a proxy middleware forwarding /local/* requests made by proxied OWLCMS pages
+ * to the feeding OWLCMS server.
+ */
+export function createOwlcmsLocalProxyMiddleware(options = {}) {
+  const defaultTarget = options.target || getOwlcmsTarget();
+  return createProxyMiddleware({
+    target: defaultTarget,
+    changeOrigin: true,
+    ws: false,
+    pathRewrite: rewriteLocalProxyPath,
+    router: () => options.target || getOwlcmsTarget(),
+    on: {
+      error: (err, req, res) => {
+        console.error(`[OWLCMS Proxy] Error proxying local asset ${req?.url || ''}:`, err.message);
+        if (res && typeof res.writeHead === 'function') {
+          if (!res.headersSent) {
+            res.writeHead(502, { 'Content-Type': 'text/plain' });
+          }
+          res.end('Proxy error: Could not connect to OWLCMS');
+        }
+      }
+    }
+  });
 }
 
 export function rewriteProxyRedirectLocation(location, targetOrigin) {

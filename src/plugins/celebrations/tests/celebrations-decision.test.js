@@ -19,7 +19,15 @@ vi.mock('$lib/server/timer-decision-helpers.js', () => ({
 import { getScoreboardData, resolveDecisionVideo } from '../helpers.data.js';
 import { buildCelebrationsMediaUrls, resolveCelebrationScoreboardUrl, resolveCelebrationVideoUrl, resolveVisibleDecisionVideo } from '$lib/celebrations-video-urls.js';
 import { registerCelebrationsMediaDirectory } from '$lib/server/celebrations-media.js';
-import { buildOwlcmsOrigin, isProxyPath, rewriteProxyPath, rewriteProxyRedirectLocation } from '$lib/server/owlcms-proxy.js';
+import {
+	buildOwlcmsOrigin,
+	isProxyPath,
+	isProxyReferer,
+	resolveLocalAssetAction,
+	rewriteLocalProxyPath,
+	rewriteProxyPath,
+	rewriteProxyRedirectLocation
+} from '$lib/server/owlcms-proxy.js';
 import { GET as getCelebrationsMedia } from '../../../routes/api/celebrations-media/[source]/[clip]/+server.js';
 
 describe('celebrations decision videos', () => {
@@ -127,6 +135,29 @@ describe('celebrations decision videos', () => {
 			.toBe('/proxy/displays/resultsSimple?fop=A');
 		expect(rewriteProxyRedirectLocation('/proxy/displays/resultsSimple', 'http://127.0.0.1:8080'))
 			.toBe('/proxy/displays/resultsSimple');
+	});
+
+	it('sends /local/* requests to OWLCMS only when the Referer is a /proxy page', async () => {
+		const localDir = await mkdtemp(join(tmpdir(), 'tracker-local-'));
+		await writeFile(join(localDir, 'logo.svg'), '<svg/>');
+		const proxyPage = 'http://localhost:8096/proxy/displays/resultsSimple?fop=A';
+		const trackerPage = 'http://localhost:8096/lifting-order?fop=A';
+
+		try {
+			expect(isProxyReferer(proxyPage)).toBe(true);
+			expect(isProxyReferer(trackerPage)).toBe(false);
+			expect(rewriteLocalProxyPath('/sounds/initialWarning.mp3')).toBe('/local/sounds/initialWarning.mp3');
+			expect(rewriteLocalProxyPath('/local/fonts/BigTitle.woff2?v=1')).toBe('/local/fonts/BigTitle.woff2?v=1');
+
+			expect(resolveLocalAssetAction('/local/logo.svg', trackerPage, localDir).action).toBe('local');
+			expect(resolveLocalAssetAction('/local/logo.svg', proxyPage, localDir).action).toBe('proxy');
+			expect(resolveLocalAssetAction('/sounds/initialWarning.mp3', proxyPage, localDir).action).toBe('proxy');
+			expect(resolveLocalAssetAction('/sounds/initialWarning.mp3', trackerPage, localDir).action).toBe('not_found');
+			expect(resolveLocalAssetAction('/sounds/initialWarning.mp3', '', localDir).action).toBe('not_found');
+			expect(resolveLocalAssetAction('/local/../../etc/passwd', proxyPage, localDir).action).toBe('forbidden');
+		} finally {
+			await rm(localDir, { recursive: true, force: true });
+		}
 	});
 
 	it('builds the OWLCMS origin from its WebSocket peer address and listener information', () => {
