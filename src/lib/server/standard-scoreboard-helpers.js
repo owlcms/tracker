@@ -15,7 +15,14 @@ import { buildCacheKey, registerCache } from '$lib/server/cache-utils.js';
 import { extractTimerAndDecisionState, extractDecisionDisplayDefaults } from '$lib/server/timer-decision-helpers.js';
 import { computeAttemptBarVisibility, hasCurrentAthlete } from '$lib/server/attempt-bar-visibility.js';
 import { extractDisplaySettings } from '$lib/server/scoreboard-display-settings.js';
-import { formatMessage, buildDecisionBlockLabels, snapshotDecisionBlock } from '@owlcms/tracker-core/utils';
+import {
+	formatMessage,
+	buildDecisionBlockLabels,
+	snapshotDecisionBlock,
+	resolveRankLabels,
+	formatRankDisplay,
+	buildCategoryLookup
+} from '@owlcms/tracker-core/utils';
 
 // Import hub-bound presentation helpers from shared module
 import { 
@@ -265,7 +272,8 @@ export function getScoreboardData(scoreboardType, fopName = 'A', options = {}) {
 	}
 
 	const stats = getCompetitionStats(databaseState);
-	const leaders = extractLeaders(fopUpdate);
+	const rankContext = buildRankContext(databaseState, lang);
+	const leaders = extractLeaders(fopUpdate, rankContext);
 	
 	// Return waiting status if no athletes
 	if (athleteEntries.length === 0) {
@@ -310,7 +318,7 @@ export function getScoreboardData(scoreboardType, fopName = 'A', options = {}) {
 	}
 	
 	// Process athletes with flags and normalized arrays
-	let athletesWithFlags = processAthletes(athleteEntries);
+	let athletesWithFlags = processAthletes(athleteEntries, rankContext);
 	
 	// Apply sort strategy if needed
 	if (config.sortStrategy === 'byRank') {
@@ -517,10 +525,73 @@ function stripToDisplayFields(athlete) {
 	};
 }
 
+function buildRankContext(databaseState, lang) {
+	const rankLabels = resolveRankLabels((key) => competitionHub.translate(key, lang));
+	const categoryByCode = buildCategoryLookup(databaseState?.ageGroups);
+	const athleteByKey = new Map();
+	for (const athlete of databaseState?.athletes || []) {
+		const key = athlete?.key ?? athlete?.id;
+		if (key != null) {
+			athleteByKey.set(String(key), athlete);
+		}
+	}
+	return {
+		competition: databaseState?.competition || null,
+		rankLabels,
+		categoryByCode,
+		athleteByKey
+	};
+}
+
+function localizeEntryRanks(entry, rankContext) {
+	if (!entry || !rankContext) {
+		return entry;
+	}
+	const key = entry.athleteKey ?? entry.key ?? entry.id ?? entry.athlete?.key ?? entry.athlete?.id;
+	const dbAthlete = key != null ? rankContext.athleteByKey.get(String(key)) : null;
+	const rawAthlete = entry.athlete && typeof entry.athlete === 'object' ? entry.athlete : dbAthlete;
+	const athleteForRules = rawAthlete
+		? { ...dbAthlete, ...rawAthlete }
+		: entry;
+
+	const participations = Array.isArray(athleteForRules?.participations) ? athleteForRules.participations : [];
+	const catCode = athleteForRules?.categoryCode || entry.categoryCode || null;
+	const mainParticipation = participations.find((p) => catCode && p?.categoryCode === catCode) || participations[0] || null;
+	const category = (catCode && rankContext.categoryByCode.get(catCode)) || null;
+
+	const rawSnatch = entry.rawSnatchRank ?? mainParticipation?.snatchRank ?? rawAthlete?.snatchRank;
+	const rawCleanJerk = entry.rawCleanJerkRank ?? mainParticipation?.cleanJerkRank ?? rawAthlete?.cleanJerkRank;
+	const rawTotal = entry.rawTotalRank ?? mainParticipation?.totalRank ?? rawAthlete?.totalRank;
+	const rawMedal = entry.rawMedalRank ?? mainParticipation?.categoryScoreRank ?? mainParticipation?.totalRank ?? rawAthlete?.totalRank;
+
+	const common = {
+		athlete: athleteForRules,
+		category,
+		competition: rankContext.competition,
+		labels: rankContext.rankLabels,
+		inProgress: '-'
+	};
+
+	const localized = { ...entry };
+	if (rawSnatch !== undefined && rawSnatch !== null) {
+		localized.snatchRank = formatRankDisplay({ ...common, rank: rawSnatch, rankingType: 'snatch' });
+	}
+	if (rawCleanJerk !== undefined && rawCleanJerk !== null) {
+		localized.cleanJerkRank = formatRankDisplay({ ...common, rank: rawCleanJerk, rankingType: 'cleanJerk' });
+	}
+	if (rawTotal !== undefined && rawTotal !== null) {
+		localized.totalRank = formatRankDisplay({ ...common, rank: rawTotal, rankingType: 'total' });
+	}
+	if (rawMedal !== undefined && rawMedal !== null) {
+		localized.medalRank = formatRankDisplay({ ...common, rank: rawMedal, rankingType: 'medal' });
+	}
+	return localized;
+}
+
 /**
  * Process athletes with flags and normalized attempt arrays
  */
-function processAthletes(entries) {
+function processAthletes(entries, rankContext = null) {
 	return entries.map(entry => {
 		if (!entry || entry.isSpacer) return { isSpacer: true };
 		
@@ -531,13 +602,13 @@ function processAthletes(entries) {
 		while (sattempts.length < 3) sattempts.push(null);
 		while (cattempts.length < 3) cattempts.push(null);
 		
-		const withFlags = {
+		const withFlags = localizeEntryRanks({
 			...entry,
 			classname,
 			sattempts,
 			cattempts,
 			flagUrl: resolveFlagUrl(entry)
-		};
+		}, rankContext);
 		
 		// Strip to display fields only for cloud efficiency
 		return stripToDisplayFields(withFlags);
@@ -571,8 +642,10 @@ function sortByRank(athletes) {
 		};
 		const rankAField = rankFieldFor(a);
 		const rankBField = rankFieldFor(b);
-		const rankA = a[rankAField] === '-' ? Infinity : parseInt(a[rankAField]) || Infinity;
-		const rankB = b[rankBField] === '-' ? Infinity : parseInt(b[rankBField]) || Infinity;
+		const parsedA = parseInt(a[rankAField], 10);
+		const parsedB = parseInt(b[rankBField], 10);
+		const rankA = Number.isFinite(parsedA) && parsedA > 0 ? parsedA : Infinity;
+		const rankB = Number.isFinite(parsedB) && parsedB > 0 ? parsedB : Infinity;
 		return rankA - rankB;
 	});
 	
@@ -614,7 +687,7 @@ function sortByRank(athletes) {
 /**
  * Extract leaders from fopUpdate
  */
-function extractLeaders(fopUpdate) {
+function extractLeaders(fopUpdate, rankContext = null) {
 	if (!fopUpdate?.leaders || !Array.isArray(fopUpdate.leaders)) return [];
 	
 	return fopUpdate.leaders
@@ -640,13 +713,13 @@ function extractLeaders(fopUpdate) {
 				flat.sattempts = sattempts;
 				flat.cattempts = cattempts;
 				
-				return flat;
+				return localizeEntryRanks(flat, rankContext);
 			}
 
-			return {
+			return localizeEntryRanks({
 				...leader,
 				flagUrl: resolveFlagUrl(leader)
-			};
+			}, rankContext);
 		})
 		.filter(Boolean);
 }

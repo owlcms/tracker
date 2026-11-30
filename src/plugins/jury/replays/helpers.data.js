@@ -1,5 +1,5 @@
 import { competitionHub } from '$lib/server/competition-hub.js';
-import { compareDateTimes } from '$lib/date-time.js';
+import { compareIsoDateTimes } from '@owlcms/tracker-core/utils';
 
 function normalizeReplaySessionId(value) {
 	return String(value || '')
@@ -31,7 +31,7 @@ export function getScoreboardData(_fopName = '*', options = {}) {
 
 	const trackerSessions = [...rawSessions]
 		.sort((left, right) => {
-			const timeCompare = compareDateTimes(left?.competitionTime, right?.competitionTime);
+			const timeCompare = compareIsoDateTimes(left?.competitionTime, right?.competitionTime);
 			if (timeCompare !== 0) {
 				return timeCompare;
 			}

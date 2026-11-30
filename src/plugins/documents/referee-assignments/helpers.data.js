@@ -7,7 +7,7 @@
 
 import { competitionHub } from '$lib/server/competition-hub.js';
 import { buildCacheKey, registerCache } from '$lib/server/cache-utils.js';
-import { compareDateTimes, formatDateISO, formatTime } from '$lib/date-time.js';
+import { compareIsoDateTimes, formatIsoDate, formatIsoTime } from '@owlcms/tracker-core/utils';
 
 // Cache for referee-assignments
 const refereeAssignmentsCache = new Map();
@@ -93,7 +93,7 @@ export function getScoreboardData(fopName = 'A', options = {}) {
 
 	// Sort sessions by competition time first, then by name for stable ordering.
 	const sortedSessions = [...sessions].sort((a, b) => {
-		const timeCompare = compareDateTimes(a.competitionTime, b.competitionTime);
+		const timeCompare = compareIsoDateTimes(a.competitionTime, b.competitionTime);
 		if (timeCompare !== 0) return timeCompare;
 		return (a.name || '').localeCompare(b.name || '', undefined, { numeric: true, sensitivity: 'base' });
 	});
@@ -108,8 +108,8 @@ export function getScoreboardData(fopName = 'A', options = {}) {
 		if (competition.competitionCity) parts.push(competition.competitionCity);
 		
 		// Format dates in ISO format (yyyy-mm-dd)
-		const startDate = competition.competitionDate ? formatDateISO(competition.competitionDate) : '';
-		const endDate = competition.competitionEndDate ? formatDateISO(competition.competitionEndDate) : '';
+		const startDate = competition.competitionDate ? formatIsoDate(competition.competitionDate) : '';
+		const endDate = competition.competitionEndDate ? formatIsoDate(competition.competitionEndDate) : '';
 		
 		if (startDate && endDate) {
 			parts.push(`${startDate} - ${endDate}`);
@@ -145,9 +145,9 @@ export function getScoreboardData(fopName = 'A', options = {}) {
 			name: session.name,
 			displayName: session.description || session.name,
 			platformName: session.platformName || '',
-			weighInTime: session.weighInTime ? formatTime(session.weighInTime) : '',
-			competitionTime: session.competitionTime ? formatTime(session.competitionTime) : '',
-			competitionDay: session.competitionTime ? formatDateISO(session.competitionTime) : '',
+			weighInTime: session.weighInTime ? formatIsoTime(session.weighInTime) : '',
+			competitionTime: session.competitionTime ? formatIsoTime(session.competitionTime) : '',
+			competitionDay: session.competitionTime ? formatIsoDate(session.competitionTime) : '',
 			athleteCount: sessionAthletes.length,
 			officials: {
 				weighIn1: formatNames(session.weighIn1),

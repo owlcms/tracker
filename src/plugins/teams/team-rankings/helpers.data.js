@@ -11,6 +11,7 @@ import {
 	normalizeSinclairYear,
 	Variant
 } from '@owlcms/tracker-core/scoring';
+import { parseIsoDate } from '@owlcms/tracker-core/utils';
 
 const rankingsCache = new Map();
 registerCache(rankingsCache);
@@ -87,22 +88,19 @@ function resolveSinclairYearOption(optionValue, competitionYear) {
 }
 
 function getCompetitionDate(databaseState) {
-	const value = databaseState?.competition?.competitionDate;
-	if (!Array.isArray(value) || value.length < 3) {
-		return null;
-	}
-
-	const [year, month, day] = value;
-	return new Date(Date.UTC(year, month - 1, day));
+	return parseIsoDate(databaseState?.competition?.competitionDate);
 }
 
 function calculateAge(athlete, competitionDate) {
-	if (!competitionDate || !Array.isArray(athlete?.fullBirthDate) || athlete.fullBirthDate.length < 3) {
+	if (!competitionDate) {
 		return 0;
 	}
 
-	const [year, month, day] = athlete.fullBirthDate;
-	const birthDate = new Date(Date.UTC(year, month - 1, day));
+	const birthDate = parseIsoDate(athlete?.fullBirthDate);
+	if (!birthDate) {
+		return 0;
+	}
+
 	let age = competitionDate.getUTCFullYear() - birthDate.getUTCFullYear();
 	const beforeBirthday =
 		competitionDate.getUTCMonth() < birthDate.getUTCMonth() ||

@@ -10,7 +10,7 @@
 
 import { competitionHub } from '$lib/server/competition-hub.js';
 import { buildCacheKey, registerCache } from '$lib/server/cache-utils.js';
-import { compareDateTimes, formatDateISO, formatTime } from '$lib/date-time.js';
+import { compareIsoDateTimes, formatIsoDate, formatIsoTime } from '@owlcms/tracker-core/utils';
 import { formatCategoryDisplay } from '@owlcms/tracker-core';
 import { buildMedalLiftsResolver } from '$lib/medal-policy.js';
 
@@ -137,7 +137,7 @@ export function getScoreboardData(fopName = '*', options = {}) {
 	// is well defined.
 	const dbSessions = databaseState.sessions || [];
 	const sortedSessions = [...dbSessions].sort((a, b) => {
-		const timeCompare = compareDateTimes(a.competitionTime, b.competitionTime);
+		const timeCompare = compareIsoDateTimes(a.competitionTime, b.competitionTime);
 		if (timeCompare !== 0) return timeCompare;
 		return (a.name || '').localeCompare(b.name || '', undefined, { numeric: true, sensitivity: 'base' });
 	});
@@ -260,8 +260,8 @@ export function getScoreboardData(fopName = '*', options = {}) {
 			name: sessionName,
 			description: session.description || '',
 			platform: session.platformName || '',
-			date: formatDateISO(session.competitionTime),
-			time: formatTime(session.competitionTime),
+			date: formatIsoDate(session.competitionTime),
+			time: formatIsoTime(session.competitionTime),
 			order: sessionOrder.has(sessionName) ? sessionOrder.get(sessionName) : Number.MAX_SAFE_INTEGER,
 			categories: rows,
 			totals
@@ -326,8 +326,8 @@ function buildLocationLine(competition) {
 	if (competition.competitionSite) parts.push(competition.competitionSite);
 	if (competition.competitionCity) parts.push(competition.competitionCity);
 
-	const startDate = formatDateISO(competition.competitionDate);
-	const endDate = formatDateISO(competition.competitionEndDate);
+	const startDate = formatIsoDate(competition.competitionDate);
+	const endDate = formatIsoDate(competition.competitionEndDate);
 	if (startDate && endDate && startDate !== endDate) {
 		parts.push(`${startDate} - ${endDate}`);
 	} else if (startDate) {

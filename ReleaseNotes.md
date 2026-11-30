@@ -4,6 +4,12 @@
 > #### ⚠ It is recommended to update OWLCMS to the latest stable version when updating Tracker.
 
 ## 3.2
+- 3.2.2: Ranks use the same abbreviations as OWLCMS on the standard, lifting order and rankings scoreboards and in the IWF results book. An athlete below the category's qualifying total is shown as DNQ (localized, e.g. NQ in French), a finished bomb-out as DNF, and a doping or disciplinary disqualification as DSQ. Out-of-competition athletes keep the "extra/invited" label. These athletes are listed after the ranked athletes.
+- 3.2.2: The best-athlete lists in the results book leave out athletes who are not eligible for individual ranking or who are below the qualifying total.
+- 3.2.2: The results and start books show the full year of birth. Only the first digit was shown with OWLCMS 68 and later.
+- 3.2.2: Team rankings compute ages again with OWLCMS 68 and later (the age was 0, which affected age-adjusted team scores such as masters).
+- 3.2.2: The results and start books no longer show empty parentheses after a technical official who has no federation.
+- 3.2.2: Uses tracker-core 2.1.0.
 - 3.2.1: The `/proxy` endpoint uses `OWLCMS_URL` immediately when configured. Otherwise it derives the destination from the authenticated OWLCMS connection; requests return 503 with `Retry-After` before that connection is available.
 - 3.2.0: The OWLCMS `/proxy/displays/...` route can now be opened locally (for example from vMix, OBS, or a browser tab) in addition to same-origin Tracker frames such as Celebrations, using OWLCMS's own display access control (token in Accounts mode, display PIN or none in Simple Access mode). Non-display OWLCMS routes (officials and administration pages) and cross-site requests remain refused with 403.
 - 3.2.0: Proxied OWLCMS pages from older OWLCMS releases that request `/local/*` assets (such as sounds and fonts) outside `/proxy` are forwarded to OWLCMS based on the `Referer`, without affecting Tracker's own `/local/*` files.

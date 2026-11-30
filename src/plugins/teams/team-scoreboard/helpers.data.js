@@ -105,25 +105,6 @@ function normalizeKey(value) {
 }
 
 /**
- * Extract year of birth from fullBirthDate
- * Database format can be array [2001, 1, 18] or string "2001-01-18"
- * @param {Array|string} fullBirthDate - Birth date in database format
- * @returns {string} Year as string (e.g., "2001") or empty string
- */
-function extractYearOfBirth(fullBirthDate) {
-	if (!fullBirthDate) return '';
-	// Array format: [2001, 1, 18]
-	if (Array.isArray(fullBirthDate) && fullBirthDate.length > 0) {
-		return String(fullBirthDate[0]);
-	}
-	// String format: "2001-01-18"
-	if (typeof fullBirthDate === 'string') {
-		return fullBirthDate.substring(0, 4);
-	}
-	return '';
-}
-
-/**
  * Normalize lot number to string for consistent lookups
  * @deprecated Use normalizeKey() with athlete.key instead
  */
@@ -575,7 +556,7 @@ function teamAthleteFromSession(sessionAthlete, context = {}) {
 	const normalizedGender = normalizeGender(sessionAthlete.gender);
 	
 	// Get age for scoring systems that use it (SMHF, Q-Masters, GAMX)
-	const birthYear = parseInt(sessionAthlete.yearOfBirth || extractYearOfBirth(sessionAthlete.fullBirthDate) || 0);
+	const birthYear = parseInt(sessionAthlete.yearOfBirth || 0);
 	const currentYear = new Date().getFullYear();
 	const age = birthYear > 0 ? currentYear - birthYear : 0;
 
@@ -845,7 +826,7 @@ function teamAthleteFromDatabase(dbAthlete, context = {}) {
 	const athleteBodyWeight = parseFormattedNumber(dbAthlete.bodyWeight) || 0;
 	
 	// Get age for scoring systems that use it
-	const birthYear = parseInt(extractYearOfBirth(dbAthlete.fullBirthDate) || 0);
+	const birthYear = parseInt(dbAthlete.yearOfBirth || 0);
 	const currentYear = new Date().getFullYear();
 	const age = birthYear > 0 ? currentYear - birthYear : 0;
 
@@ -947,7 +928,7 @@ function teamAthleteFromDatabase(dbAthlete, context = {}) {
 		categoryName: categoryDisplay,
 		gender: dbAthlete.gender,
 		bodyWeight: athleteBodyWeight,
-		yearOfBirth: extractYearOfBirth(dbAthlete.fullBirthDate),
+		yearOfBirth: dbAthlete.yearOfBirth || '',
 		sessionName: dbAthlete.sessionName || '',
 		
 		// Computed attempts arrays (same format as session athlete)
