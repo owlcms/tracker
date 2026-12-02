@@ -15,6 +15,8 @@ const state = vi.hoisted(() => ({
 			'Results.DSQ': 'DSQ',
 			'Results.DNQ': 'NQ',
 			'Results.DNF': 'DNF',
+			'Results.Guest': 'inv.',
+			'Results.Extra': 'HC',
 			'Results.Extra/Invited': 'inv.'
 		},
 		ru: {
