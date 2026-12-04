@@ -4,6 +4,7 @@
 > #### ⚠ It is recommended to update OWLCMS to the latest stable version when updating Tracker.
 
 ## 3.2
+- 3.2.3: You can now put htm/html files in the local directory.  An example is added to load the OWLCMS attempt board and scoreboard in a page with two iframes, which relies on the proxy mechanism to get around sameorigin and cookie issues.
 - 3.2.2: Ranks use the same abbreviations as OWLCMS on the standard, lifting order and rankings scoreboards and in the IWF results book. An athlete below the category's qualifying total is shown as DNQ (localized, e.g. NQ in French), a finished bomb-out as DNF, and a doping or disciplinary disqualification as DSQ. Out-of-competition athletes keep the "extra/invited" label. These athletes are listed after the ranked athletes.
 - 3.2.2: The best-athlete lists in the results book leave out athletes who are not eligible for individual ranking or who are below the qualifying total.
 - 3.2.2: The results and start books show the full year of birth. Only the first digit was shown with OWLCMS 68 and later.

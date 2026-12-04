@@ -139,6 +139,8 @@ export async function handle({ event, resolve }) {
         const fileBuffer = fs.readFileSync(filePath);
         const ext = path.extname(filePath).toLowerCase();
         const mimeTypes = {
+          '.html': 'text/html; charset=utf-8',
+          '.htm': 'text/html; charset=utf-8',
           '.svg': 'image/svg+xml',
           '.png': 'image/png',
           '.jpg': 'image/jpeg',

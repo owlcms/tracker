@@ -206,6 +206,8 @@ export default defineConfig({
 function getMimeType(filePath) {
 	const ext = path.extname(filePath).toLowerCase();
 	const mimeTypes = {
+		'.html': 'text/html; charset=utf-8',
+		'.htm': 'text/html; charset=utf-8',
 		'.svg': 'image/svg+xml',
 		'.png': 'image/png',
 		'.jpg': 'image/jpeg',
