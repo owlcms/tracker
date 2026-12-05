@@ -27,7 +27,7 @@ src/plugins/celebrations/config-override.json5
 # holds the OWLCMS secret
 src/plugins/checkpoints/config-override.json5
 
-# Note: extensions/ now contains git submodules (e.g., tracker-France)
-# Submodules are tracked by git even though their contents are from other repos
+# Standalone extension checkouts (managed in their own git repositories)
+extensions/France/
 # Build-time generated version info
 src/lib/server/version.json
