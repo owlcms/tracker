@@ -29,5 +29,7 @@ src/plugins/checkpoints/config-override.json5
 
 # Standalone extension checkouts (managed in their own git repositories)
 extensions/France/
+src/plugins/OBS/
+src/plugins/books/
 # Build-time generated version info
 src/lib/server/version.json
