@@ -11,6 +11,10 @@
     "Command Prompt": null
   },
   
+  // Detect nested Git repositories (extensions/*, src/plugins/*) as separate repositories
+  "git.autoRepositoryDetection": true,
+  "git.repositoryScanMaxDepth": 3,
+
   // Dock the debug control bar instead of floating
   "debug.toolBarLocation": "commandCenter",
   
