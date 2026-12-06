@@ -14,7 +14,8 @@
 
 	// Reactive plate calculation
 	$: plates = computePlates(weight, barWeight, platform, lightBar);
-	$: sleeveMm = weight <= 150 ? 320 : weight <= 210 ? 350 : 420;
+	$: sleeveMm = barWeight >= 20 ? 415 : 320;
+	$: barMm = barWeight >= 20 ? 28 : 25;
 	$: console.log(`[PlatesElement] weight=${weight}, barWeight=${barWeight}, platform=${!!platform}, plates=${plates.length}`);
 
 	function isWeightPlate(plate) {
@@ -166,7 +167,7 @@
 	<plates-element
 		class="plates-element loadChart dark"
 		class:threeD={threeD}
-		style="--sleeve-mm: {sleeveMm};"
+		style="--sleeve-mm: {sleeveMm}; --bar-mm: {barMm};"
 	>
 		{#each plates as plate, index}
 			{#if plate.class === 'barOuter' && plates[index - 1]?.class !== 'barInner'}
@@ -339,7 +340,7 @@
 		--diameter: min(100cqh, calc(100cqw / var(--width-ratio)));
 		--face-aspect: 0.27;
 		--label-scale-x: 0.55;
-		--bar-diameter: calc(var(--diameter) * 32 / 450);
+		--bar-diameter: calc(var(--diameter) * var(--bar-mm, 25) / 450);
 		--flange-diameter: calc(var(--diameter) * 84 / 450);
 		--flange-width: calc(var(--diameter) * 30 / 450);
 		--sleeve-diameter: calc(var(--diameter) * 54 / 450);
@@ -412,7 +413,7 @@
 	}
 
 	.loadChart.threeD .plate::after {
-		content: 'KG';
+		content: 'kg';
 		position: absolute;
 		left: calc(100% - var(--rx));
 		top: calc(var(--diameter) * var(--size) * (var(--mark-top) + 0.084));
