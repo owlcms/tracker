@@ -1,4 +1,6 @@
 <script>
+  import '$lib/styles/lumo-ui.css';
+  import { colorScheme, initColorScheme, toggleColorScheme } from '$lib/theme.js';
   import { browser, dev } from '$app/environment';
   import { invalidateAll } from '$app/navigation';
   import { onMount } from 'svelte';
@@ -13,6 +15,22 @@
   let modalScoreboard = null;
   let modalFop = null;
   let activeOptionTab = null;
+
+  // Non-blocking toast notifications (replaces window.alert for plugin actions)
+  let toasts = [];
+  let nextToastId = 1;
+
+  function showToast(message, variant = 'info', durationMs = 5000) {
+    const id = nextToastId++;
+    toasts = [...toasts, { id, message, variant }];
+    if (durationMs > 0) {
+      setTimeout(() => dismissToast(id), durationMs);
+    }
+  }
+
+  function dismissToast(id) {
+    toasts = toasts.filter((t) => t.id !== id);
+  }
   
   // Collapse state for categories (accordion behavior - only one open at a time)
   let expandedCategory = null; // Start folded
@@ -325,7 +343,7 @@
       try {
         openReplaysPage(window, url, options.replayToken);
       } catch (error) {
-        alert(`Unable to open Replays: ${error.message}`);
+        showToast(`Unable to open Replays: ${error.message}`, 'error');
         return;
       }
     } else {
@@ -371,7 +389,7 @@
     // Find the export page key from config.pages
     const exportPageKey = scoreboard?.config?.pages?.find(p => p.component === 'page-export.svelte')?.key;
     if (!exportPageKey) {
-      alert('Export page not configured for this scoreboard');
+      showToast('Export page not configured for this scoreboard', 'error');
       return;
     }
     
@@ -395,6 +413,7 @@
 
   onMount(() => {
     if (!browser) return;
+    initColorScheme();
     const eventSource = new EventSource('/api/client-stream');
     const markConfirmed = () => {
       confirmedFops = true;
@@ -520,8 +539,7 @@
       event.preventDefault();
       showPdfModal = true;
     } else {
-      // Production mode: show "please be patient" alert
-      alert("Please be patient, PDF generation can take over a minute.");
+      showToast('PDF generation started — please be patient, this can take over a minute.', 'info', 8000);
     }
   }
 
@@ -613,14 +631,23 @@
       }
 
       if (result.success) {
-        alert(`✅ ${result.message || 'Action completed successfully'}`);
+        showToast(result.message || 'Action completed successfully', 'success');
       } else {
-        alert(`❌ ${result.message || 'Action failed'}`);
+        showToast(result.message || 'Action failed', 'error', 8000);
       }
       return result;
     } catch (error) {
-      if (!silent) alert(`❌ Error: ${error.message}`);
+      if (!silent) showToast(`Error: ${error.message}`, 'error', 8000);
       return { success: false, message: error.message };
+    }
+  }
+
+  function handleWindowKeydown(event) {
+    if (event.key !== 'Escape') return;
+    if (showPdfModal) {
+      closePdfModal();
+    } else if (showModal) {
+      closeModal();
     }
   }
 
@@ -644,106 +671,172 @@
   <title>{pageTitle}</title>
 </svelte:head>
 
-<div class="container">
-  <header class="header">
-    <h1><img src="/left.png" alt="OWLCMS" class="header-logo" /> {pageTitle}</h1>
+<svelte:window on:keydown={handleWindowKeydown} />
+
+<div class="lumo-app" data-color-scheme={$colorScheme}>
+  <header class="lumo-navbar">
+    <div class="lumo-navbar-inner">
+      <div class="lumo-navbar-brand">
+        <img src="/left.png" alt="OWLCMS" class="navbar-logo" />
+        <h1 class="lumo-navbar-title">{pageTitle}</h1>
+      </div>
+
+      <div class="lumo-navbar-actions">
+        {#if protocolError}
+          <span class="lumo-badge lumo-badge-error">Protocol mismatch</span>
+        {:else if confirmedFops}
+          <span class="lumo-badge lumo-badge-success">
+            Connected · {data.fops.length} {data.fops.length === 1 ? 'platform' : 'platforms'}
+          </span>
+        {:else}
+          <span class="lumo-badge lumo-badge-warning">Waiting for OWLCMS</span>
+        {/if}
+
+        {#if versionLabel}
+          <span class="lumo-text-secondary version-stamp" title={versionTitle}>{versionLabel}</span>
+        {/if}
+
+        <button
+          type="button"
+          class="lumo-btn lumo-btn-tertiary lumo-btn-icon"
+          on:click={toggleColorScheme}
+          title={$colorScheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+          aria-label={$colorScheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+        >
+          {#if $colorScheme === 'dark'}
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4" />
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+            </svg>
+          {:else}
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+            </svg>
+          {/if}
+        </button>
+      </div>
+    </div>
   </header>
 
-  {#if protocolError}
-    <div class="protocol-error">
-      <div class="protocol-error-content">
-        <h2>⚠️ Protocol Version Mismatch</h2>
-        <p class="error-reason">{protocolError.reason}</p>
-        {#if protocolError.received || protocolError.minimum}
-          <p class="error-details">
-            {#if protocolError.received}Received: <strong>{protocolError.received}</strong>{/if}
-            {#if protocolError.received && protocolError.minimum} | {/if}
-            {#if protocolError.minimum}Required: <strong>{protocolError.minimum}+</strong>{/if}
-          </p>
-        {/if}
+  <main class="lumo-main">
+    {#if protocolError}
+      <div class="lumo-banner lumo-banner-error" role="alert">
+        <div class="banner-body">
+          <div class="lumo-banner-title">Protocol Version Mismatch</div>
+          <p class="banner-text">{protocolError.reason}</p>
+          {#if protocolError.received || protocolError.minimum}
+            <p class="banner-meta">
+              {#if protocolError.received}Received: <strong>{protocolError.received}</strong>{/if}
+              {#if protocolError.received && protocolError.minimum} · {/if}
+              {#if protocolError.minimum}Required: <strong>{protocolError.minimum}+</strong>{/if}
+            </p>
+          {/if}
+        </div>
       </div>
-    </div>
-  {:else if !confirmedFops}
-    <div class="waiting">
-      <div class="waiting-content">
-        <h2>⏳ Waiting for Competition Data</h2>
-        <p class="waiting-note">This page will automatically update when data arrives.</p>
+    {:else if !confirmedFops}
+      <div class="lumo-banner lumo-banner-warning" role="status">
+        <div class="banner-body">
+          <div class="lumo-banner-title">Waiting for competition data</div>
+          <p class="banner-text">This page will automatically update when OWLCMS connects.</p>
+        </div>
       </div>
-    </div>
-  {/if}
+    {/if}
 
-    <main class="main">
+    <div class="categories-stack">
       {#each categorySections as section}
         <section
-          class="scoreboard-category collapsible"
+          class="lumo-section"
           class:documents-section={section.category === 'documents'}
           style:order={categoryOrder(section.category)}
         >
-          <!-- svelte-ignore a11y-click-events-have-key-events -->
-          <!-- svelte-ignore a11y-no-noninteractive-element-interactions -->
-          <h2 class="category-title clickable" on:click={() => toggleCategory(section.category)}>
-            <span class="toggle-icon">{expandedCategory === section.category ? '▼' : '▶'}</span>
-            {section.title}
-          </h2>
+          <button
+            type="button"
+            class="lumo-details-summary"
+            aria-expanded={expandedCategory === section.category}
+            on:click={() => toggleCategory(section.category)}
+          >
+            <svg
+              class="lumo-details-chevron"
+              viewBox="0 0 16 16"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M6 4l4 4-4 4" />
+            </svg>
+            <span class="category-heading">{section.title}</span>
+            <span class="lumo-badge category-count">{section.scoreboards.length}</span>
+          </button>
+
           {#if expandedCategory === section.category}
             <div class="scoreboards-grid">
               {#each section.scoreboards as scoreboard}
                 {#if section.category === 'documents'}
-                  <div class="scoreboard-card document-card">
-                    <h3>{scoreboard.name}</h3>
-                    <p class="description">
-                      {@html scoreboard.description}
-                    </p>
+                  <article class="lumo-card scoreboard-card document-card">
+                    <h3 class="card-title">{scoreboard.name}</h3>
+                    <p class="card-description">{@html scoreboard.description}</p>
                     <div class="fop-links">
                       {#if confirmedFops}
                         {#if scoreboard.fopRequired === false}
                           <div class="fop-list">
                             <div class="fop-row">
-                              <a 
+                              <a
                                 href={getScoreboardUrl(scoreboard.type, null)}
-                                class="fop-link"
+                                class="lumo-btn lumo-btn-primary fop-link"
                                 target="_blank"
                                 rel="noopener noreferrer"
                               >
                                 Generate
                               </a>
                               {#if scoreboard.additionalDependencies?.includes('puppeteer-core')}
-                              <div class="pdf-btn-container">
-                                <a 
-                                  href="/api/generate-pdf?type={scoreboard.type}"
-                                  class="pdf-btn"
-                                  class:disabled={dev}
-                                  title={dev 
-                                    ? "In dev mode, you have to use the browser print. Automated generation requires a build version, click for details" 
-                                    : "Please be patient, PDF generation can take a minute"}
-                                  on:click={(e) => handlePdfClick(e, scoreboard.type)}
-                                >
-                                  📄 PDF
-                                </a>
-                                {#if dev}
-                                  <span class="pdf-tooltip">In dev mode, you have to use the browser print<br/>Automated generation requires a build version, click for details</span>
-                                {/if}
-                              </div>
+                                <div class="pdf-btn-container">
+                                  <a
+                                    href="/api/generate-pdf?type={scoreboard.type}"
+                                    class="lumo-btn lumo-btn-error pdf-btn"
+                                    class:disabled={dev}
+                                    title={dev
+                                      ? 'In dev mode, you have to use the browser print. Automated generation requires a build version, click for details'
+                                      : 'Please be patient, PDF generation can take a minute'}
+                                    on:click={(e) => handlePdfClick(e, scoreboard.type)}
+                                  >
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                                      <polyline points="14 2 14 8 20 8" />
+                                    </svg>
+                                    PDF
+                                  </a>
+                                  {#if dev}
+                                    <span class="pdf-tooltip">In dev mode, you have to use the browser print<br />Automated generation requires a build version, click for details</span>
+                                  {/if}
+                                </div>
                               {/if}
                               {#if scoreboard.options && scoreboard.options.length > 0}
                                 <button
-                                  class="options-btn"
+                                  type="button"
+                                  class="lumo-btn lumo-btn-secondary options-btn"
                                   on:click={() => openOptionsModal(scoreboard, '')}
                                   title={getOptionsButtonTitle(scoreboard)}
                                 >
-                                  ⚙️ Options
+                                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <circle cx="12" cy="12" r="3" />
+                                    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+                                  </svg>
+                                  Options
                                 </button>
                               {/if}
                             </div>
                           </div>
                         {:else if scoreboard.fopRequired === 'optional'}
-                          <h4>Document Views:</h4>
+                          <div class="fop-subheading">Document Views</div>
                           <div class="fop-list">
                             {#each data.fops as fop}
                               <div class="fop-row">
-                                <a 
+                                <a
                                   href={getScoreboardUrl(scoreboard.type, fop)}
-                                  class="fop-link"
+                                  class="lumo-btn lumo-btn-primary fop-link"
                                   target="_blank"
                                   rel="noopener noreferrer"
                                 >
@@ -751,19 +844,24 @@
                                 </a>
                                 {#if scoreboard.options && scoreboard.options.length > 0}
                                   <button
-                                    class="options-btn"
+                                    type="button"
+                                    class="lumo-btn lumo-btn-secondary options-btn"
                                     on:click={() => openOptionsModal(scoreboard, fop)}
                                     title={getOptionsButtonTitle(scoreboard, fop)}
                                   >
-                                    ⚙️ Options
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                      <circle cx="12" cy="12" r="3" />
+                                      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+                                    </svg>
+                                    Options
                                   </button>
                                 {/if}
                               </div>
                             {/each}
                             <div class="fop-row">
-                              <a 
+                              <a
                                 href={getScoreboardUrl(scoreboard.type, null)}
-                                class="fop-link all-platforms"
+                                class="lumo-btn lumo-btn-secondary fop-link"
                                 target="_blank"
                                 rel="noopener noreferrer"
                               >
@@ -772,13 +870,13 @@
                             </div>
                           </div>
                         {:else}
-                          <h4>Document Views:</h4>
+                          <div class="fop-subheading">Document Views</div>
                           <div class="fop-list">
                             {#each data.fops as fop}
                               <div class="fop-row">
-                                <a 
+                                <a
                                   href={getScoreboardUrl(scoreboard.type, fop)}
-                                  class="fop-link"
+                                  class="lumo-btn lumo-btn-primary fop-link"
                                   target="_blank"
                                   rel="noopener noreferrer"
                                 >
@@ -786,11 +884,16 @@
                                 </a>
                                 {#if scoreboard.options && scoreboard.options.length > 0}
                                   <button
-                                    class="options-btn"
+                                    type="button"
+                                    class="lumo-btn lumo-btn-secondary options-btn"
                                     on:click={() => openOptionsModal(scoreboard, fop)}
                                     title={getOptionsButtonTitle(scoreboard, fop)}
                                   >
-                                    ⚙️ Options
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                      <circle cx="12" cy="12" r="3" />
+                                      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+                                    </svg>
+                                    Options
                                   </button>
                                 {/if}
                               </div>
@@ -799,25 +902,23 @@
                         {/if}
                       {:else}
                         <div class="fop-list">
-                          <div class="fop-link disabled">
-                            <span class="fop-wait">Awaiting OWLCMS connection...</span>
-                          </div>
+                          <div class="fop-wait-pill">Awaiting OWLCMS connection…</div>
                         </div>
                       {/if}
                     </div>
-                  </div>
+                  </article>
                 {:else}
-                  <div class="scoreboard-card">
-                    <h3>{scoreboard.name}</h3>
-                    <p class="description">{@html scoreboard.description}</p>
-                    
+                  <article class="lumo-card scoreboard-card">
+                    <h3 class="card-title">{scoreboard.name}</h3>
+                    <p class="card-description">{@html scoreboard.description}</p>
+
                     <div class="fop-links">
                       {#if scoreboard.standalone || isCompetitionWideScoreboard(scoreboard)}
                         <div class="fop-list">
                           <div class="fop-row">
-                            <a 
+                            <a
                               href={getScoreboardUrl(scoreboard.type, '')}
-                              class="fop-link"
+                              class="lumo-btn lumo-btn-primary fop-link"
                               target="_blank"
                               rel="noopener noreferrer"
                               on:click={(event) => {
@@ -831,23 +932,28 @@
                             </a>
                             {#if scoreboard.options && scoreboard.options.length > 0}
                               <button
-                                class="options-btn"
+                                type="button"
+                                class="lumo-btn lumo-btn-secondary options-btn"
                                 on:click={() => openOptionsModal(scoreboard, '')}
                                 title={getOptionsButtonTitle(scoreboard)}
                               >
-                                ⚙️ Options
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                  <circle cx="12" cy="12" r="3" />
+                                  <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+                                </svg>
+                                Options
                               </button>
                             {/if}
                           </div>
                         </div>
                       {:else if confirmedFops}
-                        <h4>Select Platform:</h4>
+                        <div class="fop-subheading">Select Platform</div>
                         <div class="fop-list">
                           {#each data.fops as fop}
                             <div class="fop-row">
-                              <a 
+                              <a
                                 href={getScoreboardUrl(scoreboard.type, fop)}
-                                class="fop-link"
+                                class="lumo-btn lumo-btn-primary fop-link"
                                 target="_blank"
                                 rel="noopener noreferrer"
                               >
@@ -855,11 +961,16 @@
                               </a>
                               {#if scoreboard.options && scoreboard.options.length > 0}
                                 <button
-                                  class="options-btn"
+                                  type="button"
+                                  class="lumo-btn lumo-btn-secondary options-btn"
                                   on:click={() => openOptionsModal(scoreboard, fop)}
                                   title={getOptionsButtonTitle(scoreboard, fop)}
                                 >
-                                  ⚙️ Options
+                                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <circle cx="12" cy="12" r="3" />
+                                    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+                                  </svg>
+                                  Options
                                 </button>
                               {/if}
                             </div>
@@ -867,826 +978,483 @@
                         </div>
                       {:else}
                         <div class="fop-list">
-                          <div class="fop-link disabled">
-                            <span class="fop-wait">Awaiting OWLCMS connection...</span>
-                          </div>
+                          <div class="fop-wait-pill">Awaiting OWLCMS connection…</div>
                         </div>
                       {/if}
                     </div>
-                  </div>
+                  </article>
                 {/if}
               {/each}
             </div>
           {/if}
         </section>
       {/each}
-    </main>
-    {#if versionLabel}
-      <div class="build-version" title={versionTitle}>{versionLabel}</div>
-    {/if}
-</div>
+    </div>
+  </main>
 
-<!-- Options Modal -->
-{#if showModal && modalScoreboard}
-  <!-- svelte-ignore a11y-click-events-have-key-events -->
-  <!-- svelte-ignore a11y-no-static-element-interactions -->
-  <div class="modal-overlay" on:click={closeModal}>
+  <!-- Options Modal -->
+  {#if showModal && modalScoreboard}
     <!-- svelte-ignore a11y-click-events-have-key-events -->
     <!-- svelte-ignore a11y-no-static-element-interactions -->
-    <div class="modal-content" on:click|stopPropagation>
-      <div class="modal-header">
-        <h3>{modalScoreboard.name} - {getModalContextLabel(modalScoreboard, modalFop)}</h3>
-        <button class="close-btn" on:click={closeModal}>×</button>
-      </div>
-      
-      <div class="modal-body">
-        {#if modalScoreboard.options && modalScoreboard.options.length > 0}
-          {@const optionTabs = getOptionTabs(modalScoreboard)}
-          {@const activeTab = optionTabs.find((tab) => tab.groupName === activeOptionTab) || optionTabs[0]}
-          <div class="options-tabs" role="tablist" aria-label="Configuration option groups">
-            {#each optionTabs as tab}
-              <button
-                type="button"
-                class:active-tab={activeTab?.groupName === tab.groupName}
-                class="option-tab"
-                role="tab"
-                aria-selected={activeTab?.groupName === tab.groupName}
-                on:click={() => activeOptionTab = tab.groupName}
-              >
-                {formatTabLabel(tab.groupLabel)}
-              </button>
-            {/each}
-          </div>
-          {#if activeTab}
-            <div class={getTabPanelClass(activeTab.groupName)} role="tabpanel">
-              {#each activeTab.options as option}
-                {#if !option.hidden}
-                <div class="option-field" class:disabled-option={isOptionDisabled(option, scoreboardOptions[modalScoreboard.type][modalFop])}>
-                  <label for="{modalScoreboard.type}-{modalFop}-{option.key}">
-                    {option.label}
-                  </label>
+    <div class="lumo-dialog-backdrop" on:click={closeModal}>
+      <div
+        class="lumo-dialog options-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="options-dialog-title"
+        tabindex="-1"
+        on:click|stopPropagation
+      >
+        <div class="lumo-dialog-header">
+          <h3 id="options-dialog-title" class="lumo-dialog-title">
+            {modalScoreboard.name} — {getModalContextLabel(modalScoreboard, modalFop)}
+          </h3>
+          <button
+            type="button"
+            class="lumo-btn lumo-btn-tertiary lumo-btn-icon"
+            on:click={closeModal}
+            aria-label="Close"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+          </button>
+        </div>
 
-                  {#if option.type === 'select'}
-                    <div class="select-row" class:with-refresh={option.refreshAction}>
-                      <select
-                        id="{modalScoreboard.type}-{modalFop}-{option.key}"
-                        bind:value={scoreboardOptions[modalScoreboard.type][modalFop][option.key]}
-                        disabled={isOptionDisabled(option, scoreboardOptions[modalScoreboard.type][modalFop])}
-                      >
-                        {#each getOptionChoices(option) as choice}
-                          {#if choice && typeof choice === 'object' && Array.isArray(choice.options)}
-                            <optgroup label={choice.group || 'Options'}>
-                              {#each choice.options as nested}
-                                <option value={nested.value}>{nested.label}</option>
-                              {/each}
-                            </optgroup>
-                          {:else}
-                            <option value={choice.value}>{choice.label}</option>
+        <div class="lumo-dialog-body">
+          {#if modalScoreboard.options && modalScoreboard.options.length > 0}
+            {@const optionTabs = getOptionTabs(modalScoreboard)}
+            {@const activeTab = optionTabs.find((tab) => tab.groupName === activeOptionTab) || optionTabs[0]}
+            {#if optionTabs.length > 1}
+              <div class="lumo-tabs" role="tablist" aria-label="Configuration option groups">
+                {#each optionTabs as tab}
+                  <button
+                    type="button"
+                    class="lumo-tab"
+                    role="tab"
+                    aria-selected={activeTab?.groupName === tab.groupName}
+                    on:click={() => activeOptionTab = tab.groupName}
+                  >
+                    {formatTabLabel(tab.groupLabel)}
+                  </button>
+                {/each}
+              </div>
+            {/if}
+            {#if activeTab}
+              <div class={getTabPanelClass(activeTab.groupName)} role="tabpanel">
+                {#each activeTab.options as option}
+                  {#if !option.hidden}
+                    <div class="lumo-field" class:disabled-option={isOptionDisabled(option, scoreboardOptions[modalScoreboard.type][modalFop])}>
+                      <label for="{modalScoreboard.type}-{modalFop}-{option.key}">
+                        {option.label}
+                      </label>
+
+                      {#if option.type === 'select'}
+                        <div class="select-row" class:with-refresh={option.refreshAction}>
+                          <select
+                            id="{modalScoreboard.type}-{modalFop}-{option.key}"
+                            bind:value={scoreboardOptions[modalScoreboard.type][modalFop][option.key]}
+                            disabled={isOptionDisabled(option, scoreboardOptions[modalScoreboard.type][modalFop])}
+                          >
+                            {#each getOptionChoices(option) as choice}
+                              {#if choice && typeof choice === 'object' && Array.isArray(choice.options)}
+                                <optgroup label={choice.group || 'Options'}>
+                                  {#each choice.options as nested}
+                                    <option value={nested.value}>{nested.label}</option>
+                                  {/each}
+                                </optgroup>
+                              {:else}
+                                <option value={choice.value}>{choice.label}</option>
+                              {/if}
+                            {/each}
+                          </select>
+                          {#if option.refreshAction}
+                            <button
+                              type="button"
+                              class="lumo-btn lumo-btn-secondary lumo-btn-icon"
+                              title="Re-read the list from OBS"
+                              disabled={refreshingOptionKeys.has(option.key)}
+                              on:click={() => refreshOptionChoices(option)}
+                            >
+                              {refreshingOptionKeys.has(option.key) ? '…' : '⟳'}
+                            </button>
                           {/if}
-                        {/each}
-                      </select>
-                      {#if option.refreshAction}
-                        <button
-                          type="button"
-                          class="refresh-option-btn"
-                          title="Re-read the list from OBS"
-                          disabled={refreshingOptionKeys.has(option.key)}
-                          on:click={() => refreshOptionChoices(option)}
-                        >
-                          {refreshingOptionKeys.has(option.key) ? '…' : '⟳'}
-                        </button>
-                      {/if}
-                    </div>
-                  {:else if option.type === 'hidden'}
-                    <input
-                      type="hidden"
-                      id="{modalScoreboard.type}-{modalFop}-{option.key}"
-                      bind:value={scoreboardOptions[modalScoreboard.type][modalFop][option.key]}
-                    />
-                  {:else if option.type === 'boolean'}
-                    {@const opts = scoreboardOptions[modalScoreboard.type][modalFop]}
-                    {@const isDisabled = isOptionDisabled(option, opts)}
-                    {@const boolValue = effectiveBooleanValue(option, opts)}
-                    <div class="checkbox-wrapper">
-                      {#if isDisabled}
-                        <input 
-                          type="checkbox" 
+                        </div>
+                      {:else if option.type === 'hidden'}
+                        <input
+                          type="hidden"
                           id="{modalScoreboard.type}-{modalFop}-{option.key}"
-                          checked={boolValue}
-                          disabled
+                          bind:value={scoreboardOptions[modalScoreboard.type][modalFop][option.key]}
+                        />
+                      {:else if option.type === 'boolean'}
+                        {@const opts = scoreboardOptions[modalScoreboard.type][modalFop]}
+                        {@const isDisabled = isOptionDisabled(option, opts)}
+                        {@const boolValue = effectiveBooleanValue(option, opts)}
+                        <div class="lumo-checkbox">
+                          {#if isDisabled}
+                            <input
+                              type="checkbox"
+                              id="{modalScoreboard.type}-{modalFop}-{option.key}"
+                              checked={boolValue}
+                              disabled
+                            />
+                          {:else}
+                            <input
+                              type="checkbox"
+                              id="{modalScoreboard.type}-{modalFop}-{option.key}"
+                              bind:checked={scoreboardOptions[modalScoreboard.type][modalFop][option.key]}
+                            />
+                          {/if}
+                          <label for="{modalScoreboard.type}-{modalFop}-{option.key}">
+                            {boolValue
+                              ? getModalText(modalScoreboard, 'booleanTrue', 'Yes')
+                              : getModalText(modalScoreboard, 'booleanFalse', 'No')}
+                          </label>
+                        </div>
+                      {:else if option.type === 'number'}
+                        <input
+                          type="number"
+                          id="{modalScoreboard.type}-{modalFop}-{option.key}"
+                          bind:value={scoreboardOptions[modalScoreboard.type][modalFop][option.key]}
+                          min={option.min}
+                          max={option.max}
+                          disabled={isOptionDisabled(option, scoreboardOptions[modalScoreboard.type][modalFop])}
                         />
                       {:else}
-                        <input 
-                          type="checkbox" 
+                        <input
+                          type={option.type === 'password' ? 'password' : 'text'}
                           id="{modalScoreboard.type}-{modalFop}-{option.key}"
-                          bind:checked={scoreboardOptions[modalScoreboard.type][modalFop][option.key]}
+                          bind:value={scoreboardOptions[modalScoreboard.type][modalFop][option.key]}
+                          disabled={isOptionDisabled(option, scoreboardOptions[modalScoreboard.type][modalFop])}
                         />
                       {/if}
-                      <label for="{modalScoreboard.type}-{modalFop}-{option.key}" class="checkbox-label">
-                          {boolValue
-                            ? getModalText(modalScoreboard, 'booleanTrue', 'Yes')
-                            : getModalText(modalScoreboard, 'booleanFalse', 'No')}
-                      </label>
+
+                      {#if option.description}
+                        <p class="lumo-field-helper">{option.description}</p>
+                      {/if}
                     </div>
-                  {:else if option.type === 'number'}
-                    <input 
-                      type="number" 
-                      id="{modalScoreboard.type}-{modalFop}-{option.key}"
-                      bind:value={scoreboardOptions[modalScoreboard.type][modalFop][option.key]}
-                      min={option.min}
-                      max={option.max}
-                      disabled={isOptionDisabled(option, scoreboardOptions[modalScoreboard.type][modalFop])}
-                    />
-                  {:else}
-                    <input 
-                      type={option.type === 'password' ? 'password' : 'text'}
-                      id="{modalScoreboard.type}-{modalFop}-{option.key}"
-                      bind:value={scoreboardOptions[modalScoreboard.type][modalFop][option.key]}
-                      disabled={isOptionDisabled(option, scoreboardOptions[modalScoreboard.type][modalFop])}
-                    />
                   {/if}
-
-                  {#if option.description}
-                    <p class="option-description">{option.description}</p>
-                  {/if}
-                </div>
-                {/if}
-              {/each}
-            </div>
+                {/each}
+              </div>
+            {/if}
           {/if}
-        {/if}
-      </div>
-      
-      <div class="modal-footer">
-        {#if canPersistOptions(modalScoreboard)}
-          <button
-            class="action-btn"
-            on:click={saveOptionDefaults}
-            title={getModalText(modalScoreboard, 'saveDefaultsTitle', 'Save the current values as defaults for this plugin (applies to all FOPs).')}
-          >
-            💾 {getModalText(modalScoreboard, 'saveDefaults', 'Save as Defaults')}
-          </button>
-        {/if}
-        {#each getModalActions(modalScoreboard) as actionDef}
-          <button
-            class="action-btn"
-            on:click={() => runModalAction(actionDef)}
-            title={actionDef.title || actionDef.label}
-          >
-            {#if actionDef.icon}{actionDef.icon} {/if}{actionDef.label}
-          </button>
-        {/each}
-        {#if modalScoreboard?.config?.pages?.length > 0}
-          <button 
-            class="action-btn" 
-            on:click={() => openExportPage(modalScoreboard.type, modalFop)}
-            title="Export team results to Excel"
-          >
-            📊 {getModalText(modalScoreboard, 'exportResults', 'Export Results')}
-          </button>
-        {/if}
-        <button class="btn-secondary" on:click={closeModal}>{getModalText(modalScoreboard, 'cancel', 'Cancel')}</button>
-        <button class="btn-primary" on:click={() => openScoreboard(modalScoreboard.type, modalFop, true)}>
-          {getModalText(modalScoreboard, 'openScoreboard', 'Open')}
-        </button>
-      </div>
-    </div>
-  </div>
-{/if}
+        </div>
 
-{#if showPdfModal}
-  <div class="modal-overlay" role="dialog" tabindex="0" on:click={closePdfModal} on:keydown={(e) => e.key === 'Escape' && closePdfModal()}>
-    <div class="modal-content" role="none" on:click|stopPropagation>
-      <div class="modal-header">
-        <h3>PDF Generation (dev mode)</h3>
-        <button class="close-btn" on:click={closePdfModal}>×</button>
-      </div>
-      <div class="modal-body">
-        <p><strong>In dev mode, you have to use the browser print.</strong><br/>Open the document in your browser and use <strong>Print → Save as PDF</strong>.</p>
-        <p>Automated generation requires a build version. To generate PDFs automatically:</p>
-        <ol>
-          <li>Build the app: <code>npm run build</code></li>
-          <li>Run production: <code>node start-with-ws.js</code></li>
-          <li>Then use the PDF generation</li>
-        </ol>
-      </div>
-      <div class="modal-footer">
-        <button class="btn-primary" on:click={closePdfModal}>OK</button>
+        <div class="lumo-dialog-footer">
+          <div class="lumo-dialog-footer-start">
+            {#if canPersistOptions(modalScoreboard)}
+              <button
+                type="button"
+                class="lumo-btn lumo-btn-secondary"
+                on:click={saveOptionDefaults}
+                title={getModalText(modalScoreboard, 'saveDefaultsTitle', 'Save the current values as defaults for this plugin (applies to all FOPs).')}
+              >
+                {getModalText(modalScoreboard, 'saveDefaults', 'Save as Defaults')}
+              </button>
+            {/if}
+            {#each getModalActions(modalScoreboard) as actionDef}
+              <button
+                type="button"
+                class="lumo-btn lumo-btn-secondary"
+                on:click={() => runModalAction(actionDef)}
+                title={actionDef.title || actionDef.label}
+              >
+                {actionDef.label}
+              </button>
+            {/each}
+            {#if modalScoreboard?.config?.pages?.length > 0}
+              <button
+                type="button"
+                class="lumo-btn lumo-btn-secondary"
+                on:click={() => openExportPage(modalScoreboard.type, modalFop)}
+                title="Export team results to Excel"
+              >
+                {getModalText(modalScoreboard, 'exportResults', 'Export Results')}
+              </button>
+            {/if}
+          </div>
+
+          <div class="lumo-dialog-footer-end">
+            <button type="button" class="lumo-btn lumo-btn-tertiary" on:click={closeModal}>
+              {getModalText(modalScoreboard, 'cancel', 'Cancel')}
+            </button>
+            <button type="button" class="lumo-btn lumo-btn-primary" on:click={() => openScoreboard(modalScoreboard.type, modalFop, true)}>
+              {getModalText(modalScoreboard, 'openScoreboard', 'Open')}
+            </button>
+          </div>
+        </div>
       </div>
     </div>
-  </div>
-{/if}
+  {/if}
+
+  {#if showPdfModal}
+    <!-- svelte-ignore a11y-click-events-have-key-events -->
+    <!-- svelte-ignore a11y-no-static-element-interactions -->
+    <div class="lumo-dialog-backdrop" on:click={closePdfModal}>
+      <div class="lumo-dialog pdf-dialog" role="dialog" aria-modal="true" aria-labelledby="pdf-dialog-title" tabindex="-1" on:click|stopPropagation>
+        <div class="lumo-dialog-header">
+          <h3 id="pdf-dialog-title" class="lumo-dialog-title">PDF Generation (dev mode)</h3>
+          <button type="button" class="lumo-btn lumo-btn-tertiary lumo-btn-icon" on:click={closePdfModal} aria-label="Close">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+          </button>
+        </div>
+        <div class="lumo-dialog-body pdf-dialog-body">
+          <p><strong>In dev mode, use the browser print dialog.</strong> Open the document and choose <strong>Print → Save as PDF</strong>.</p>
+          <p>Automated PDF generation requires a production build:</p>
+          <ol>
+            <li>Build the app: <code>npm run build</code></li>
+            <li>Run production: <code>node start-with-ws.js</code></li>
+            <li>Use the PDF button again</li>
+          </ol>
+        </div>
+        <div class="lumo-dialog-footer">
+          <div class="lumo-dialog-footer-start"></div>
+          <div class="lumo-dialog-footer-end">
+            <button type="button" class="lumo-btn lumo-btn-primary" on:click={closePdfModal}>OK</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  {/if}
+
+  {#if toasts.length > 0}
+    <div class="lumo-toast-container" aria-live="polite">
+      {#each toasts as toast (toast.id)}
+        <div class="lumo-toast lumo-toast-{toast.variant}" role="status">
+          <span>{toast.message}</span>
+          <button
+            type="button"
+            class="lumo-toast-close"
+            aria-label="Dismiss notification"
+            on:click={() => dismissToast(toast.id)}
+          >
+            ×
+          </button>
+        </div>
+      {/each}
+    </div>
+  {/if}
+</div>
 
 <style>
-  :global(body) {
-    margin: 0;
-    padding: 0;
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
-    background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
-    color: #ffffff;
-    min-height: 100vh;
-  }
-  
-  .container {
-    max-width: 1600px;
-    margin: 0 auto;
-    padding: 2rem;
-    min-height: 100vh;
-    display: flex;
-    flex-direction: column;
-  }
-  
-  .header {
-    text-align: center;
-    margin-bottom: 1rem;
-    padding: 2rem 0;
-  }
-  
-  .header h1 {
-    font-size: 3rem;
-    margin: 0 0 1rem 0;
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    background-clip: text;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.5rem;
-  }
-  
-  .header-logo {
-    height: 2.5rem;
+  .navbar-logo {
+    height: 1.75rem;
     width: auto;
+    display: block;
   }
-  
-  .main {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-  }
-  
-  .build-version {
-    position: fixed;
-    right: 0.9rem;
-    bottom: 0.7rem;
-    text-align: right;
-    font-size: 0.65rem;
-    line-height: 1;
-    color: #ffffff;
-    opacity: 0.55;
+
+  .version-stamp {
+    font-size: var(--lumo-font-size-xs);
     user-select: none;
     cursor: default;
-    z-index: 5;
   }
-  
-  .description {
-    color: #a0aec0;
-    font-size: 0.95rem;
-  }
-  
-  .scoreboard-category {
-    margin-bottom: 1.5rem;
-  }
-  
-  .category-title {
-    font-size: 1.4rem;
-    margin-bottom: 0.5rem;
-    color: #e2e8f0;
-    padding-bottom: 0.25rem;
-    border-bottom: 2px solid rgba(102, 126, 234, 0.3);
-  }
-  
-  .category-title.clickable {
-    cursor: pointer;
-    user-select: none;
+
+  .banner-body {
     display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    transition: color 0.2s;
+    flex-direction: column;
+    gap: 0.15rem;
   }
-  
-  .category-title.clickable:hover {
-    color: #667eea;
+
+  .banner-text,
+  .banner-meta {
+    margin: 0;
+    font-size: var(--lumo-font-size-s);
+    color: inherit;
   }
-  
-  .toggle-icon {
-    font-size: 1rem;
-    transition: transform 0.3s;
+
+  .categories-stack {
+    display: flex;
+    flex-direction: column;
+    gap: var(--lumo-space-m);
   }
-  
+
+  .category-heading {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .category-count {
+    font-variant-numeric: tabular-nums;
+  }
+
   .scoreboards-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-    gap: 1rem;
-    margin-top: 0.75rem;
+    gap: var(--lumo-space-m);
+    padding: var(--lumo-space-s) var(--lumo-space-l) var(--lumo-space-l);
   }
-  
+
   .documents-section .scoreboards-grid {
     grid-template-columns: repeat(auto-fit, minmax(280px, max-content));
-    margin-top: 0.75rem;
   }
 
   .scoreboard-card {
-    background: rgba(255, 255, 255, 0.05);
-    border-radius: 8px;
-    padding: 1rem;
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    transition: transform 0.2s, box-shadow 0.2s;
-  }
-  
-  .scoreboard-card:hover {
-    transform: translateY(-4px);
-    box-shadow: 0 12px 24px rgba(0, 0, 0, 0.3);
-    border-color: rgba(102, 126, 234, 0.5);
-  }
-  
-  .scoreboard-card h3 {
-    font-size: 1.5rem;
-    margin: 0 0 0.5rem 0;
-    color: #667eea;
-  }
-  
-  .scoreboard-card .description {
-    font-size: 0.95rem;
-    margin-bottom: 1.5rem;
-    min-height: 3em;
+    display: flex;
+    flex-direction: column;
+    gap: var(--lumo-space-s);
   }
 
-  .document-card {
-    background: rgba(255, 255, 255, 0.08);
-    border-color: rgba(255, 255, 255, 0.2);
+  .card-title {
+    margin: 0;
+    font-size: var(--lumo-font-size-l);
+    font-weight: 600;
+    line-height: var(--lumo-line-height-xs);
+    color: var(--lumo-header-text-color);
+  }
+
+  .card-description {
+    margin: 0;
+    font-size: var(--lumo-font-size-s);
+    color: var(--lumo-secondary-text-color);
+    line-height: var(--lumo-line-height-s);
+    flex: 1;
+  }
+
+  .document-card .card-description {
+    max-width: 300px;
+  }
+
+  .fop-links {
+    margin-top: var(--lumo-space-xs);
+  }
+
+  .fop-subheading {
+    font-size: var(--lumo-font-size-xs);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--lumo-secondary-text-color);
+    margin-bottom: var(--lumo-space-xs);
+  }
+
+  .fop-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--lumo-space-xs);
+  }
+
+  .fop-row {
+    display: flex;
+    align-items: center;
+    gap: var(--lumo-space-xs);
+    flex-wrap: wrap;
+  }
+
+  .fop-link {
+    flex: 1;
+    min-width: 0;
   }
 
   .document-card .fop-link {
     flex: 0 0 auto;
   }
 
-  .document-card .description {
-    max-width: 280px;
-  }
-  
-  .fop-list {
-    display: flex;
-    flex-direction: column;
-    gap: 0.75rem;
-  }
-  
-  .fop-row {
-    display: flex;
+  .fop-wait-pill {
+    display: inline-flex;
     align-items: center;
-    gap: 0.5rem;
+    min-height: var(--lumo-size-m);
+    padding: 0 var(--lumo-space-m);
+    border-radius: var(--lumo-border-radius-m);
+    background: var(--lumo-contrast-5pct);
+    color: var(--lumo-disabled-text-color);
+    font-size: var(--lumo-font-size-s);
+    font-weight: 500;
   }
 
-  .fop-link {
-    flex: 1;
-    min-width: 0;
-    display: block;
-    padding: 0.75rem 1.5rem;
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-    color: white;
-    text-decoration: none;
-    border-radius: 8px;
-    font-weight: 600;
-    transition: transform 0.2s, box-shadow 0.2s;
-    font-size: 0.95rem;
-    text-align: center;
-  }
-  
-  .fop-link:hover {
-    transform: scale(1.02);
-    box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
-  }
-
-  .fop-link.disabled {
-    background: rgba(255, 255, 255, 0.15);
-    cursor: not-allowed;
-    pointer-events: none;
-    opacity: 0.65;
-  }
-
-  .fop-wait {
-    display: block;
-    margin-top: 0.35rem;
-    font-size: 0.75rem;
-    color: #cbd5e0;
-    font-weight: 400;
-  }
-  
-  .options-btn {
-    width: auto;
-    height: 2.5rem;
-    padding: 0 1rem;
-    background: rgba(255, 255, 255, 0.1);
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    border-radius: 8px;
-    color: white;
-    font-size: 0.95rem;
-    cursor: pointer;
-    transition: all 0.2s;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.5rem;
-  }
-  
-  .options-btn:hover {
-    background: rgba(102, 126, 234, 0.3);
-    border-color: #667eea;
-    transform: scale(1.05);
-  }
-  
-  .action-btn {
-    width: auto;
-    height: 2.5rem;
-    padding: 0 1rem;
-    background: rgba(102, 234, 126, 0.2);
-    border: 1px solid rgba(102, 234, 126, 0.4);
-    border-radius: 8px;
-    color: white;
-    font-size: 0.95rem;
-    cursor: pointer;
-    transition: all 0.2s;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.5rem;
-  }
-  
-  .action-btn:hover {
-    background: rgba(102, 234, 126, 0.4);
-    border-color: #66ea7e;
-    transform: scale(1.05);
-  }
-  
+  .options-btn,
   .pdf-btn {
-    width: auto;
-    height: 2.5rem;
-    padding: 0 1rem;
-    background: rgba(234, 102, 102, 0.2);
-    border: 1px solid rgba(234, 102, 102, 0.4);
-    border-radius: 8px;
-    color: white;
-    font-size: 0.95rem;
-    cursor: pointer;
-    transition: all 0.2s;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.5rem;
-    text-decoration: none;
-  }
-  
-  .pdf-btn:hover {
-    background: rgba(234, 102, 102, 0.4);
-    border-color: #ea6666;
-    transform: scale(1.05);
+    flex: 0 0 auto;
   }
 
   .pdf-btn.disabled {
-    opacity: 0.4;
-    cursor: not-allowed;
+    opacity: 0.55;
   }
 
   .pdf-btn-container {
     position: relative;
-    display: inline-block;
+    display: inline-flex;
   }
 
   .pdf-tooltip {
     position: absolute;
-    top: calc(100% + 6px);
+    bottom: calc(100% + 6px);
     left: 50%;
     transform: translateX(-50%);
-    background: #000;
-    color: #fff;
+    background: var(--lumo-contrast);
+    color: var(--lumo-base-color);
     padding: 6px 8px;
-    border-radius: 6px;
-    font-size: 0.8rem;
+    border-radius: var(--lumo-border-radius-m);
+    font-size: var(--lumo-font-size-xs);
     white-space: nowrap;
     opacity: 0;
     pointer-events: none;
     transition: opacity 0.15s ease;
-    z-index: 5;
-    box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+    z-index: 50;
+    box-shadow: var(--lumo-box-shadow-m);
   }
 
   .pdf-btn-container:hover .pdf-tooltip {
     opacity: 1;
   }
 
-  /* Modal Styles */
-  .modal-overlay {
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background: rgba(0, 0, 0, 0.7);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    z-index: 1000;
-    backdrop-filter: blur(4px);
+  /* Options dialog layout */
+  .options-dialog {
+    width: min(94vw, 960px);
+    max-height: 88vh;
   }
-  
-  .modal-content {
-    background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
-    border-radius: 12px;
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    width: min(96vw, 1240px);
-    height: min(88vh, 820px);
-    min-height: min(88vh, 820px);
-    max-height: 95vh;
+
+  .pdf-dialog {
+    width: min(92vw, 520px);
+  }
+
+  .pdf-dialog-body {
     display: flex;
     flex-direction: column;
-    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
-    /* Ensure native form controls (selects, inputs) render in dark mode */
-    color-scheme: dark;
+    gap: var(--lumo-space-s);
+    font-size: var(--lumo-font-size-m);
   }
-  
-  .modal-header {
-    padding: 1.5rem;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-  }
-  
-  .modal-header h3 {
+
+  .pdf-dialog-body p {
     margin: 0;
-    color: #667eea;
-    font-size: 1.3rem;
-  }
-  
-  .close-btn {
-    background: none;
-    border: none;
-    color: #a0aec0;
-    font-size: 2rem;
-    cursor: pointer;
-    padding: 0;
-    width: 2rem;
-    height: 2rem;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 4px;
-    transition: all 0.2s;
-  }
-  
-  .close-btn:hover {
-    background: rgba(255, 255, 255, 0.1);
-    color: white;
-  }
-  
-  .modal-body {
-    padding: 1.5rem;
-    overflow-y: auto;
-    flex: 1;
-    min-height: 0;
-    color: #e2e8f0;
   }
 
-  .modal-body ol {
-    padding-left: 1.5rem;
-    margin: 0.5rem 0 1rem;
-  }
-
-  .modal-body code {
-    background: rgba(255, 255, 255, 0.08);
-    padding: 2px 6px;
-    border-radius: 4px;
-    color: #fbd38d;
-  }
-  
-  .modal-footer {
-    padding: 1.5rem;
-    border-top: 1px solid rgba(255, 255, 255, 0.1);
-    display: flex;
-    justify-content: flex-end;
-    gap: 1rem;
-  }
-  
-  .btn-primary,
-  .btn-secondary {
-    padding: 0.75rem 1.5rem;
-    border: none;
-    border-radius: 8px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: all 0.2s;
-    font-size: 0.95rem;
-  }
-  
-  .btn-primary {
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-    color: white;
-  }
-  
-  .btn-primary:hover {
-    transform: scale(1.05);
-    box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
-  }
-  
-  .btn-secondary {
-    background: rgba(255, 255, 255, 0.05);
-    color: #a0aec0;
-    border: 1px solid rgba(255, 255, 255, 0.2);
-  }
-  
-  .btn-secondary:hover {
-    background: rgba(255, 255, 255, 0.1);
-    color: white;
-  }
-  
-  .options-grid {
+  .pdf-dialog-body ol {
+    margin: 0;
+    padding-left: 1.4rem;
     display: flex;
     flex-direction: column;
-    gap: 1rem;
+    gap: var(--lumo-space-xs);
   }
 
-  .options-tabs {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0;
-    margin-bottom: 1.25rem;
-    padding-bottom: 0;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-  }
-
-  .option-tab {
-    border: none;
-    border-bottom: 3px solid transparent;
-    background: transparent;
-    color: #94a3b8;
-    padding: 0.9rem 1.15rem 0.8rem;
-    margin-bottom: -1px;
-    cursor: pointer;
-    font-size: 0.95rem;
-    font-weight: 600;
-    transition: all 0.2s ease;
-  }
-
-  .option-tab:hover {
-    color: #e2e8f0;
-    background: rgba(255, 255, 255, 0.04);
-  }
-
-  .option-tab.active-tab {
-    color: #ffffff;
-    border-bottom-color: #7c9cff;
-    background: linear-gradient(180deg, rgba(124, 156, 255, 0.14) 0%, rgba(124, 156, 255, 0.02) 100%);
+  .pdf-dialog-body code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: var(--lumo-font-size-s);
+    padding: 0.1rem 0.35rem;
+    border-radius: var(--lumo-border-radius-s);
+    background: var(--lumo-contrast-10pct);
+    color: var(--lumo-body-text-color);
   }
 
   .options-tab-panel {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: 1rem 1.25rem;
+    gap: var(--lumo-space-m) var(--lumo-space-l);
     align-content: start;
-    justify-content: start;
   }
 
   .options-tab-panel-two-column {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: start;
   }
-  
-  .options-columns {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-    gap: 2rem;
-  }
-  
-  .options-column {
-    display: flex;
-    flex-direction: column;
-    gap: 1rem;
-  }
-  
-  .column-title {
-    font-size: 0.95rem;
-    color: #667eea;
-    margin: 0 0 0.5rem 0;
-    padding-bottom: 0.5rem;
-    border-bottom: 1px solid rgba(102, 126, 234, 0.3);
-    font-weight: 600;
-  }
-  
-  .disabled-option {
-    opacity: 0.5;
-    pointer-events: none;
-  }
-  
-  .disabled-option input,
-  .disabled-option select {
-    background: #2a2a3a;
-    cursor: not-allowed;
-  }
-  
-  @media (max-width: 900px) {
-    .modal-content {
-      width: min(96vw, 1100px);
-      height: min(90vh, 760px);
-      min-height: min(90vh, 760px);
-    }
-
-    .options-tab-panel-two-column {
-      grid-template-columns: 1fr;
-    }
-
-    .options-columns {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 1.5rem;
-    }
-  }
-
-  @media (max-width: 600px) {
-    .modal-content {
-      width: 100vw;
-      height: 100vh;
-      min-height: 100vh;
-      max-height: 100vh;
-      border-radius: 0;
-      border-left: none;
-      border-right: none;
-    }
-
-    .options-tabs {
-      flex-wrap: nowrap;
-      overflow-x: auto;
-      scrollbar-width: thin;
-    }
-
-    .option-tab {
-      flex: 1 0 auto;
-      text-align: center;
-      padding-left: 0.9rem;
-      padding-right: 0.9rem;
-    }
-
-    .options-columns {
-      grid-template-columns: 1fr;
-      gap: 1.25rem;
-    }
-  }
-  
-  .option-field {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-    width: min(100%, 34rem);
-  }
-  
-  .option-field > label {
-    font-size: 0.9rem;
-    color: #cbd5e0;
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    font-weight: 500;
-  }
-  
-  .option-description {
-    margin: -0.15rem 0 0;
-    color: #cbd5e0;
-    font-size: 0.8rem;
-    line-height: 1.35;
-  }
-  
-  .option-field select,
-  .option-field input[type="text"],
-  .option-field input[type="password"],
-  .option-field input[type="number"] {
-    padding: 0.75rem;
-    background: rgba(255, 255, 255, 0.05);
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    border-radius: 8px;
-    color: white;
-    font-size: 0.95rem;
-  }
-
-  /* Fix: readable dropdown list items in dark modal (Windows/Chromium/Firefox) */
-  .option-field select option {
-    background-color: #0f172a; /* slate-900 */
-    color: #e5e7eb;            /* slate-200 */
-  }
-  .option-field select option:checked {
-    background-color: #4f46e5; /* indigo-600 */
-    color: #ffffff;
-  }
-  
-  .option-field select:focus,
-  .option-field input:focus {
-    outline: none;
-    border-color: #667eea;
-    background: rgba(255, 255, 255, 0.1);
-  }
 
   .select-row {
     display: flex;
     align-items: stretch;
-    gap: 0.5rem;
+    gap: var(--lumo-space-xs);
   }
 
   .select-row select {
@@ -1694,130 +1462,22 @@
     min-width: 0;
   }
 
-  .refresh-option-btn {
-    padding: 0 0.85rem;
-    background: rgba(255, 255, 255, 0.05);
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    border-radius: 8px;
-    color: #e5e7eb;
-    font-size: 1rem;
-    cursor: pointer;
+  .disabled-option {
+    opacity: 0.55;
+    pointer-events: none;
   }
 
-  .refresh-option-btn:hover:not(:disabled) {
-    background: rgba(255, 255, 255, 0.12);
-    border-color: #667eea;
-  }
-
-  .refresh-option-btn:disabled {
-    opacity: 0.5;
-    cursor: default;
-  }
-  
-  .checkbox-wrapper {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-  }
-  
-  .option-field input[type="checkbox"] {
-    width: 1.5rem;
-    height: 1.5rem;
-    cursor: pointer;
-  }
-  
-  .checkbox-label {
-    font-size: 0.9rem;
-    color: #a0aec0;
-  }
-  
-  .fop-links h4 {
-    font-size: 0.9rem;
-    color: #a0aec0;
-    margin: 0 0 0.75rem 0;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-  }
-  
-  .protocol-error {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 0 0 2rem 0;
-    width: 100%;
-  }
-  
-  .protocol-error-content {
-    max-width: 700px;
-    text-align: center;
-    background: rgba(127, 29, 29, 0.3);
-    padding: 3rem;
-    border-radius: 12px;
-    border: 2px solid #7f1d1d;
-    color: #fecaca;
-  }
-  
-  .protocol-error-content h2 {
-    font-size: 2rem;
-    margin-bottom: 1rem;
-    color: #fecaca;
-  }
-  
-  .error-reason {
-    font-size: 1.2rem;
-    margin: 1rem 0;
-    font-weight: 500;
-  }
-  
-  .error-details {
-    font-size: 1rem;
-    margin: 1rem 0;
-    color: #fca5a5;
-  }
-  
-  .waiting {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 0 0 2rem 0;
-    width: 100%;
-  }
-  
-  .waiting-content {
-    max-width: 600px;
-    text-align: center;
-    background: rgba(255, 255, 255, 0.05);
-    padding: 3rem;
-    border-radius: 12px;
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    color: #e2e8f0;
-  }
-  
-  .waiting-content h2 {
-    font-size: 2rem;
-    margin-bottom: 1rem;
-    color: #e2e8f0;
-  }
-  
-  .waiting-note {
-    margin-top: 1.5rem;
-    font-size: 1.1rem;
-    color: #a0aec0;
-    font-style: italic;
-  }
-  
   @media (max-width: 768px) {
-    .container {
-      padding: 1rem;
-    }
-    .header h1 {
-      font-size: 2rem;
-    }
     .scoreboards-grid {
       grid-template-columns: 1fr;
     }
-    .waiting-content {
-      padding: 2rem 1.5rem;
+
+    .options-tab-panel-two-column {
+      grid-template-columns: 1fr;
+    }
+
+    .version-stamp {
+      display: none;
     }
   }
 </style>
