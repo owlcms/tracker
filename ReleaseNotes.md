@@ -3,6 +3,10 @@
 
 > #### ⚠ It is recommended to update OWLCMS to the latest stable version when updating Tracker.
 
+## 3.3
+- 3.3.0 Use the Vaadin Lumo colors and typography so Tracker looks to be part of the OWLCMS family
+  - Dark mode by default to keep the yin-yang dynamics
+
 ## 3.2
 - 3.2.4: Fixed 3D barbell rendering on the attempt board to use accurate sleeve lengths and bar diameter.
 - 3.2.3: You can now put htm/html files in the local directory.  An example is added to load the OWLCMS attempt board and scoreboard in a page with two iframes, which relies on the proxy mechanism to get around sameorigin and cookie issues.
