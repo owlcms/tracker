@@ -1,4 +1,4 @@
-<!-- markdownlint-disable -->
+f<!-- markdownlint-disable -->
 # Scoreboard Architecture - Multi-FOP, Multi-Scoreboard System
 
 ## System Architecture Overview
