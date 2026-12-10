@@ -4,6 +4,8 @@
 > #### ⚠ It is recommended to update OWLCMS to the latest stable version when updating Tracker.
 
 ## 3.3
+- 3.3.2: Security update. Files in the archives received from OWLCMS (flags, pictures, logos, GAMX parameters) can no longer be written outside the tracker's local folders. Uses tracker-core 2.2.1.
+- 3.3.2: Updated `adm-zip` and `ws` to fix known vulnerabilities that let a crafted ZIP archive or WebSocket traffic exhaust the tracker's memory.
 - 3.3.1: Use OWLCMS rules for handling championship medaling and ranking policy, as well as registration statuses (Guest, Extra) and in-event participation status changes (DNF, DSQ)
 - 3.3.0 Use the Vaadin Lumo colors and typography so Tracker looks to be part of the OWLCMS family
   - Dark mode by default to keep the yin-yang dynamics
