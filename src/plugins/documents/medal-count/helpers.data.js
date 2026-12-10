@@ -10,9 +10,8 @@
 
 import { competitionHub } from '$lib/server/competition-hub.js';
 import { buildCacheKey, registerCache } from '$lib/server/cache-utils.js';
-import { compareIsoDateTimes, formatIsoDate, formatIsoTime } from '@owlcms/tracker-core/utils';
+import { buildMedalLiftsResolver, compareIsoDateTimes, formatIsoDate, formatIsoTime } from '@owlcms/tracker-core/utils';
 import { formatCategoryDisplay } from '@owlcms/tracker-core';
-import { buildMedalLiftsResolver } from '$lib/medal-policy.js';
 
 const medalCountCache = new Map();
 registerCache(medalCountCache);

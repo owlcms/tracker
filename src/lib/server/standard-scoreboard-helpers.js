@@ -536,7 +536,7 @@ function buildRankContext(databaseState, lang) {
 		}
 	}
 	return {
-		competition: databaseState?.competition || null,
+		database: databaseState || null,
 		rankLabels,
 		categoryByCode,
 		athleteByKey
@@ -567,7 +567,7 @@ function localizeEntryRanks(entry, rankContext) {
 	const common = {
 		athlete: athleteForRules,
 		category,
-		competition: rankContext.competition,
+		database: rankContext.database,
 		labels: rankContext.rankLabels,
 		inProgress: '-'
 	};

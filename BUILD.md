@@ -126,7 +126,7 @@ The release workflow (`.github/workflows/release.yaml`) performs:
 
 ## Custom Zip Plugin Selection
 
-The zip packager uses additive selectors. `--standard` adds the built-in plugins from the default checkout, and the other selectors add extra plugins, extensions, or full submodules on top.
+The zip packager uses additive selectors. `--standard` adds the built-in plugins from the default checkout, and the other selectors add extra plugins, extensions, whole submodules, or whole nested clones on top.
 
 Use the npm argument separator `--` before the tracker version and selector options. Without this separator, npm consumes the arguments and the zip script will not receive the version or selectors.
 
@@ -169,21 +169,23 @@ npm run zip -- 2.17.2 --standard
 npm run zip -- 2.17.2 --standard --include-categories documents,remote-control
 ```
 
-`--include` can be repeated, and `--include-category`/`--include-categories` plus `--submodule`/`--submodules` both accept singular or plural forms.
+`--include` can be repeated, and `--include-category`/`--include-categories` plus `--submodule`/`--submodules` and `--checkout`/`--checkouts` accept singular or plural forms.
 
 ```bash
-npm run zip -- 2.17.2 --standard --include-category remote-control --include-categories team --submodule France
+npm run zip -- 2.17.2 --standard --include-category remote-control --include-categories team --checkout France
 ```
 
 Selector notes:
 - `--include` matches plugin display names only, for example `Referee Assignments` or `France - Équipes`.
 - `--include-categories` matches the `category` declared in each plugin or extension `config.js`, for example `documents`, `remote-control`, or `team`.
-- `--submodule` selects whole submodules such as `books`, `OBS`, or `France`.
-- `--standard` includes only the built-in plugins present in the default checkout. It does not include runtime extensions or initialized submodules by itself.
+- `--submodule` selects a whole git submodule registered in `.gitmodules`.
+- `--checkout` selects a whole nested clone: a folder under `src/plugins/` or `extensions/` with its own `.git` folder that is not registered as a submodule, such as `books`, `OBS`, or `France`.
+- `.git` folders are never packaged.
+- `--standard` includes only the built-in plugins present in the default checkout. It never includes runtime extensions, submodules, or nested clones.
 - Any build that adds selectors beyond plain `--standard` writes a package-root `.custom-build` marker so the OWLCMS control panel can warn before replacing a customized tracker install.
-- Selecting a category pulls in every plugin or extension whose `config.js` uses that category. If those matches live in plugin submodules or delegated extensions, the required backing content is included automatically.
+- Selecting a category pulls in every plugin or extension whose `config.js` uses that category. If those matches live in plugin submodules, nested clones, or delegated extensions, the required backing content is included automatically.
 - Selecting an extension automatically includes the plugin it delegates to via `delegateTo`, even if that base plugin was not named explicitly.
-- Extensions are never included implicitly; they must be named by `--include`, `--include-categories`, or `--submodule`.
+- Extensions are never included implicitly; they must be named by `--include`, `--include-categories`, `--submodule`, or `--checkout`.
 - `npm run zip -- <version>` currently behaves like `npm run zip -- <version> --standard`.
 
 ## Coordinated Releases (tracker-core + owlcms-tracker)

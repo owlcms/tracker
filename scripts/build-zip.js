@@ -71,7 +71,8 @@ Package name metadata:
 
 Selectors:
   --standard
-      Include the built-in plugins from the default checkout.
+      Include the built-in plugins from the default checkout. Submodules and
+      nested clones are never included by --standard.
 
   --include <name>[,<name>...]
       Add plugins or extensions by display name.
@@ -82,7 +83,12 @@ Selectors:
 
   --submodule <name>[,<name>...]
   --submodules <name>[,<name>...]
-      Add whole submodules such as books, OBS, or France.
+      Add whole git submodules registered in .gitmodules.
+
+  --checkout <name>[,<name>...]
+  --checkouts <name>[,<name>...]
+      Add whole nested clones with their own .git folder under src/plugins or
+      extensions, such as books, OBS, or France.
 
   --help
       Show this message.
@@ -95,8 +101,8 @@ Examples:
       only include documents and jury categories
   npm run zip -- 2.17.2 --include "France - Équipes"
       include according to the display name
-  npm run zip -- 2.17.2 --submodule books --submodule OBS
-      include these two submodules`);
+  npm run zip -- 2.17.2 --standard --checkout books --checkout OBS
+      add these two nested clones to the standard kit`);
 }
 
 function pad2(value) {
@@ -164,7 +170,9 @@ function validateSelectorArgs(parsed) {
     '--include-categories',
     '--name',
     '--submodule',
-    '--submodules'
+    '--submodules',
+    '--checkout',
+    '--checkouts'
   ]);
 
   const unsupportedFlags = Array.from(parsed.flags).filter((flag) => !allowedFlags.has(flag));
@@ -194,6 +202,10 @@ async function main() {
     ...(parsed.options.get('--submodule') || []),
     ...(parsed.options.get('--submodules') || [])
   ]);
+  const selectedCheckouts = parseCsvOption([
+    ...(parsed.options.get('--checkout') || []),
+    ...(parsed.options.get('--checkouts') || [])
+  ]);
   const selectedPlugins = parseCsvOption([
     ...(parsed.options.get('--include') || [])
   ]);
@@ -201,7 +213,7 @@ async function main() {
     ...(parsed.options.get('--include-category') || []),
     ...(parsed.options.get('--include-categories') || [])
   ]);
-  const hasExplicitSelections = selectedSubmodules.length > 0 || selectedPlugins.length > 0 || selectedPluginCategories.length > 0;
+  const hasExplicitSelections = selectedSubmodules.length > 0 || selectedCheckouts.length > 0 || selectedPlugins.length > 0 || selectedPluginCategories.length > 0;
   const includeStandardPlugins = includeStandard || !hasExplicitSelections;
   const positional = parsed.positional;
   const baseVersion = positional[0] || DEFAULT_TRACKER_VERSION;
@@ -234,6 +246,7 @@ async function main() {
     version: VERSION,
     trackerCoreVersion,
     selectedSubmodules,
+    selectedCheckouts,
     selectedPlugins,
     selectedPluginCategories,
     includeStandard: includeStandardPlugins

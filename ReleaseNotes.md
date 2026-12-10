@@ -4,6 +4,7 @@
 > #### ⚠ It is recommended to update OWLCMS to the latest stable version when updating Tracker.
 
 ## 3.3
+- 3.3.1: Use OWLCMS rules for handling championship medaling and ranking policy, as well as registration statuses (Guest, Extra) and in-event participation status changes (DNF, DSQ)
 - 3.3.0 Use the Vaadin Lumo colors and typography so Tracker looks to be part of the OWLCMS family
   - Dark mode by default to keep the yin-yang dynamics
 

@@ -342,6 +342,7 @@ function readGitSubmodules(gitmodulesPath = '.gitmodules') {
     }
 
     return {
+      kind: 'submodule',
       name,
       path: submodulePath,
       type,
@@ -349,6 +350,33 @@ function readGitSubmodules(gitmodulesPath = '.gitmodules') {
       baseName: path.basename(submodulePath)
     };
   });
+}
+
+// Separately cloned repositories under src/plugins or extensions that are not registered in .gitmodules.
+function discoverNestedCheckouts() {
+  const submodulePaths = new Set(readGitSubmodules().map((submodule) => submodule.path));
+  const roots = [
+    { rootDir: path.join('src', 'plugins'), type: 'plugin' },
+    { rootDir: 'extensions', type: 'extension' }
+  ];
+
+  return roots.flatMap(({ rootDir, type }) => listDirectoryNames(rootDir)
+    .map((dir) => ({ dir, checkoutPath: path.join(rootDir, dir).split(path.sep).join('/') }))
+    .filter(({ checkoutPath }) => !submodulePaths.has(checkoutPath)
+      && fs.existsSync(path.join(checkoutPath, '.git'))
+      && fs.statSync(path.join(checkoutPath, '.git')).isDirectory())
+    .map(({ dir, checkoutPath }) => ({
+      kind: 'checkout',
+      name: checkoutPath,
+      path: checkoutPath,
+      type,
+      topLevel: dir,
+      baseName: dir
+    })));
+}
+
+function discoverSeparateRepos() {
+  return [...readGitSubmodules(), ...discoverNestedCheckouts()];
 }
 
 function normalizeRequestedSubmodules(selectedSubmodules = []) {
@@ -512,11 +540,13 @@ function formatAvailablePluginNames(sourcePlugins, extensionPlugins) {
 export function isCustomBuild({
   includeStandard = false,
   selectedSubmodules = [],
+  selectedCheckouts = [],
   selectedPlugins = [],
   selectedPluginCategories = []
 } = {}) {
   return !includeStandard
     || selectedSubmodules.length > 0
+    || selectedCheckouts.length > 0
     || selectedPlugins.length > 0
     || selectedPluginCategories.length > 0;
 }
@@ -582,24 +612,17 @@ function addPluginPathSelection(pluginPath, {
   missingPaths.push(path.join('src', 'plugins', pluginPath));
 }
 
-function resolveSelectedSubmodules(selectedSubmodules = []) {
-  const allSubmodules = readGitSubmodules();
-  const requested = normalizeRequestedSubmodules(selectedSubmodules);
+function resolveRequestedRepos(requestedValues, available, label) {
+  const requested = normalizeRequestedSubmodules(requestedValues);
   const aliasMap = new Map();
 
-  for (const submodule of allSubmodules) {
-    const aliases = new Set([
-      submodule.name,
-      submodule.path,
-      submodule.baseName
-    ]);
-
-    if (submodule.topLevel) {
-      aliases.add(submodule.topLevel);
+  for (const repo of available) {
+    const aliases = new Set([repo.name, repo.path, repo.baseName]);
+    if (repo.topLevel) {
+      aliases.add(repo.topLevel);
     }
-
     for (const alias of aliases) {
-      aliasMap.set(alias.toLowerCase(), submodule);
+      aliasMap.set(alias.toLowerCase(), repo);
     }
   }
 
@@ -616,26 +639,34 @@ function resolveSelectedSubmodules(selectedSubmodules = []) {
   }
 
   if (missing.length > 0) {
-    const available = allSubmodules.map((submodule) => submodule.path).join(', ') || '(none)';
-    throw new Error(`Requested submodule(s) not found: ${missing.join(', ')}. Available: ${available}`);
+    const availablePaths = available.map((repo) => repo.path).join(', ') || '(none)';
+    throw new Error(`Requested ${label}(s) not found: ${missing.join(', ')}. Available: ${availablePaths}`);
   }
 
-  const uniqueResolved = requested.length === 0
-    ? allSubmodules.filter((submodule) => fs.existsSync(submodule.path))
-    : Array.from(new Map(resolved.map((submodule) => [submodule.path, submodule])).values());
-
-  const missingPaths = uniqueResolved
-    .filter((submodule) => !fs.existsSync(submodule.path))
-    .map((submodule) => submodule.path);
+  const missingPaths = resolved
+    .filter((repo) => !fs.existsSync(repo.path))
+    .map((repo) => repo.path);
 
   if (missingPaths.length > 0) {
-    throw new Error(`Selected submodule path(s) are not available in this workspace: ${missingPaths.join(', ')}`);
+    throw new Error(`Selected ${label} path(s) are not available in this workspace: ${missingPaths.join(', ')}`);
   }
 
+  return resolved;
+}
+
+// --submodule selects repositories registered in .gitmodules; --checkout selects nested clones with their own .git directory.
+function resolveSelectedSubmodules(selectedSubmodules = [], selectedCheckouts = []) {
+  const submodules = readGitSubmodules();
+  const checkouts = discoverNestedCheckouts();
+  const resolved = [
+    ...resolveRequestedRepos(selectedSubmodules, submodules, 'submodule'),
+    ...resolveRequestedRepos(selectedCheckouts, checkouts, 'checkout')
+  ];
+
   return {
-    all: allSubmodules,
-    selected: uniqueResolved,
-    hasSelection: requested.length > 0
+    all: [...submodules, ...checkouts],
+    selected: Array.from(new Map(resolved.map((repo) => [repo.path, repo])).values()),
+    hasSelection: resolved.length > 0
   };
 }
 
@@ -643,7 +674,7 @@ export function resolveSelectedPlugins({
   selectedPlugins = [],
   selectedPluginCategories = []
 } = {}) {
-  const allSubmodules = readGitSubmodules();
+  const allSubmodules = discoverSeparateRepos();
   const requestedNames = normalizeRequestedPlugins(selectedPlugins);
   const requestedCategories = normalizeRequestedPlugins(selectedPluginCategories);
   const sourcePlugins = discoverSourcePlugins();
@@ -767,10 +798,11 @@ function computeAllowedTopLevelDirs({
   rootDir,
   type,
   selectedSubmodules = [],
+  selectedCheckouts = [],
   explicitSelectedTopLevels = []
 }) {
   const currentDirs = listDirectoryNames(rootDir);
-  const submodules = resolveSelectedSubmodules(selectedSubmodules);
+  const submodules = resolveSelectedSubmodules(selectedSubmodules, selectedCheckouts);
   const selectedTopLevels = new Set(
     (submodules.hasSelection ? submodules.selected : [])
       .filter((submodule) => submodule.type === type && submodule.topLevel)
@@ -842,11 +874,12 @@ function isPluginTestPath(parts) {
 
 export function computeBuildSelection({
   selectedSubmodules = [],
+  selectedCheckouts = [],
   explicitPluginSelection = null,
   includeStandard = false,
   allowedExtensionDirs = []
 }) {
-  const submodules = resolveSelectedSubmodules(selectedSubmodules);
+  const submodules = resolveSelectedSubmodules(selectedSubmodules, selectedCheckouts);
   const pluginSelection = explicitPluginSelection || resolveSelectedPlugins();
   const explicitlySelectedSubmodules = submodules.hasSelection ? submodules.selected : [];
   const pluginSubmoduleTopLevels = new Set(
@@ -884,8 +917,12 @@ export function shouldCopyWorkspaceEntry(relativePath, isDirectory, selection) {
     return true;
   }
 
+  if (parts.includes('.git')) {
+    return false;
+  }
+
   const topLevel = parts[0];
-  if (['.git', 'node_modules', 'build', 'dist', '.svelte-kit', '.vite', '.idea', '.vscode'].includes(topLevel)) {
+  if (['node_modules', 'build', 'dist', '.svelte-kit', '.vite', '.idea', '.vscode'].includes(topLevel)) {
     return false;
   }
 
@@ -1129,6 +1166,7 @@ export async function buildAndPackage({
   trackerCoreVersion,
   updateDistDependency = true,
   selectedSubmodules = [],
+  selectedCheckouts = [],
   selectedPlugins = [],
   selectedPluginCategories = [],
   includeStandard = false
@@ -1139,6 +1177,7 @@ export async function buildAndPackage({
   const customBuild = isCustomBuild({
     includeStandard,
     selectedSubmodules,
+    selectedCheckouts,
     selectedPlugins,
     selectedPluginCategories
   });
@@ -1150,10 +1189,12 @@ export async function buildAndPackage({
     rootDir: 'extensions',
     type: 'extension',
     selectedSubmodules,
+    selectedCheckouts,
     explicitSelectedTopLevels: Array.from(explicitPluginSelection.selectedExtensionSubmoduleTopLevels)
   });
   const buildSelection = computeBuildSelection({
     selectedSubmodules,
+    selectedCheckouts,
     explicitPluginSelection,
     includeStandard,
     allowedExtensionDirs

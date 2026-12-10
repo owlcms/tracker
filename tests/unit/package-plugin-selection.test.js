@@ -76,6 +76,36 @@ describe('Zip packaging plugin selection', () => {
     expect(shouldCopyWorkspaceEntry('src/plugins/scoreboards/lifting-order/config.js', false, selection)).toBe(false);
   });
 
+  it.skipIf(!(hasBooks && hasOBS))('leaves nested plugin checkouts out of a standard build', () => {
+    const standard = computeBuildSelection({
+      selectedSubmodules: [],
+      explicitPluginSelection: resolveSelectedPlugins(),
+      includeStandard: true,
+      allowedExtensionDirs: []
+    });
+
+    expect(shouldCopyWorkspaceEntry('src/plugins/books', true, standard)).toBe(false);
+    expect(shouldCopyWorkspaceEntry('src/plugins/books/iwf-results/config.js', false, standard)).toBe(false);
+    expect(shouldCopyWorkspaceEntry('src/plugins/OBS/streaming/config.js', false, standard)).toBe(false);
+
+    const withBooks = computeBuildSelection({
+      selectedSubmodules: [],
+      selectedCheckouts: ['books'],
+      explicitPluginSelection: resolveSelectedPlugins(),
+      includeStandard: true,
+      allowedExtensionDirs: []
+    });
+
+    expect(shouldCopyWorkspaceEntry('src/plugins/books/iwf-results/config.js', false, withBooks)).toBe(true);
+    expect(shouldCopyWorkspaceEntry('src/plugins/OBS/streaming/config.js', false, withBooks)).toBe(false);
+    expect(shouldCopyWorkspaceEntry('src/plugins/books/.git', true, withBooks)).toBe(false);
+  });
+
+  it.skipIf(!hasBooks || existsSync('.gitmodules'))('selects a nested clone with --checkout, not --submodule', () => {
+    expect(() => computeBuildSelection({ selectedSubmodules: ['books'], includeStandard: true }))
+      .toThrow(/Requested submodule\(s\) not found: books/);
+  });
+
   it.skipIf(!(hasBooks && hasOBS))('adds selected category extras on top of standard plugins when standard is enabled', () => {
     const explicitPluginSelection = resolveSelectedPlugins({ selectedPluginCategories: ['remote-control'] });
     const selection = computeBuildSelection({
@@ -118,6 +148,7 @@ describe('Zip packaging plugin selection', () => {
     expect(isCustomBuild({ includeStandard: true, selectedPlugins: ['Referee Assignments'] })).toBe(true);
     expect(isCustomBuild({ includeStandard: true, selectedPluginCategories: ['documents'] })).toBe(true);
     expect(isCustomBuild({ includeStandard: true, selectedSubmodules: ['books'] })).toBe(true);
+    expect(isCustomBuild({ includeStandard: true, selectedCheckouts: ['books'] })).toBe(true);
   });
 
   it('removes development dependencies from the runtime package manifest', () => {
