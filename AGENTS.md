@@ -1,4 +1,4 @@
-# 📋 Context for GitHub Copilot: Olympic Weightlifting Competition Display
+# 📋 Agent Guidance: Olympic Weightlifting Competition Display
 
 You are helping build a **SvelteKit application** that displays the state of an Olympic weightlifting competition in real time.
 
@@ -6,9 +6,9 @@ You are helping build a **SvelteKit application** that displays the state of an 
 
 **READ THESE FIRST** when working on this project:
 
-1. **[README.md](../README.md)** - Project overview & setup
-2. **[CREATE_YOUR_OWN.md](../CREATE_YOUR_OWN.md)** - Create custom scoreboards
-3. **[docs/SCOREBOARD_ARCHITECTURE.md](../docs/SCOREBOARD_ARCHITECTURE.md)** - Complete system architecture
+1. **[README.md](README.md)** - Project overview & setup
+2. **[CREATE_YOUR_OWN.md](CREATE_YOUR_OWN.md)** - Create custom scoreboards
+3. **[docs/SCOREBOARD_ARCHITECTURE.md](docs/SCOREBOARD_ARCHITECTURE.md)** - Complete system architecture
 4. **WEBSOCKET_MESSAGE_SPEC.md** (in `@owlcms/tracker-core`) - WebSocket message format & responses
 
 
@@ -54,7 +54,7 @@ EOF
 
 ### ✅ Preferred alternatives
 
-**Option 1: Use the `create_file` / edit tools** (always first choice)
+**Option 1: Use the agent's file creation and edit tools** (always first choice)
 
 **Option 2: Node.js one-liner for simple replacements** (portable everywhere)
 ```bash
@@ -72,7 +72,7 @@ node scripts/fix_script.cjs
 ```
 
 **REMEMBER:**
-- Always prefer creating files via the `create_file` tool
+- Always prefer creating files with the file tools
 - For complex multi-line scripts, create the file first, then execute
 - Test on a backup copy before modifying important files
 ------
@@ -94,7 +94,7 @@ Competition Hub (src/lib/server/competition-hub.js)
   • getAvailableFOPs() - discovers FOP names
   ↓
 Scoreboard System
-  • Registry auto-discovers plugins in src/plugins/*/
+  • Registry auto-discovers plugins in src/plugins/<category>/<plugin>/
   • SSE triggers data refresh: /api/scoreboard?type=lifting-order&fop=Platform_A
   • Dynamic routes: /scoreboard-{type}?fop={name}&{options}
   ↓
@@ -138,14 +138,13 @@ Set to: `ws://localhost:8095/ws` (or your tracker host with `ws://` or `wss://` 
 
 ------
 
-## 📂 Project Structure (Current)
+## 📂 Project Structure
 
 ```
 src/
 ├── lib/
 │   ├── server/
 │   │   ├── competition-hub.js         # Central state storage
-│   │   ├── websocket-server.js        # WebSocket message handler
 │   │   ├── embedded-database.js       # Parse bundled database payloads
 │   │   └── scoreboard-registry.js     # Auto-discovers scoreboard plugins
 │   ├── components/
@@ -153,22 +152,20 @@ src/
 │   │   └── SystemStatus.svelte        # Connection status
 │   └── stores.js                      # Client-side reactive stores
 ├── routes/
-│   ├── [scoreboard]/                  # Dynamic scoreboard routes
+│   ├── [scoreboard=scoreboard]/       # Dynamic scoreboard routes
 │   │   ├── +page.server.js            # Route handler
 │   │   └── +page.svelte               # Generic wrapper
+│   ├── ws/+server.js                  # WebSocket endpoint for OWLCMS
 │   └── api/
 │       ├── scoreboard/+server.js      # Unified scoreboard API
-│       └── client-stream/+server.js   # SSE for legacy support
-└── plugins/
-    ├── scoreboard-lifting-order/      # Example scoreboard plugin
-    │   ├── config.js                  # Metadata & options
-    │   ├── helpers.data.js            # Server-side processing
-    │   ├── page-simple.svelte         # Display component
-    │   └── README.md                  # AI prompts
-    ├── results/            # (Future) Results board
-    └── team-rankings/      # (Future) Team rankings
+│       └── client-stream/+server.js   # SSE for browsers
+└── plugins/<category>/<plugin>/       # e.g. scoreboards/lifting-order, teams/team-rankings
+    ├── config.js                      # Metadata & options
+    ├── helpers.data.js                # Server-side processing
+    ├── page.svelte                    # Display component
+    └── README.md                      # AI prompts
 
-tests/                      # Test scripts and utilities
+tests/                      # Shared system and integration checks (see Test Placement Rules)
 ├── test-428-response.js    # Tests 428 status with missing preconditions
 ├── check-websocket.js      # WebSocket connection verification
 ├── test-load-sample.js     # Sample data loader
@@ -176,6 +173,8 @@ tests/                      # Test scripts and utilities
 ├── test-sample-data.sh     # Shell script for integration testing
 └── README.md               # Test documentation
 ```
+
+The WebSocket message handling itself lives in `@owlcms/tracker-core`.
 
 ## Test Placement Rules
 
@@ -206,7 +205,7 @@ tests/                      # Test scripts and utilities
 ### Key Principles
 
 - **Server-side (helpers.data.js):** Parse JSON, filter/sort, extract fields, compute ALL data transformations
-- **Client-side (page-simple.svelte):** Map data to screen, apply styles - **ZERO data manipulation**
+- **Client-side (page.svelte):** Map data to screen, apply styles - **ZERO data manipulation**
 - **No business logic in browser:** OWLCMS computes rankings, lifts, etc.
 - **URL-based options:** Every preference as query parameter
 - **Caching for scale:** Server processes once, caches result, serves hundreds of browsers
@@ -246,22 +245,21 @@ tests/                      # Test scripts and utilities
 
 ### `/compliance` - Temporary Working Files (Gitignored)
 - Change logs, compliance checks, refactoring notes
-- **Only README.md is committed** - all other files are gitignored
 - Use for temporary AI context during long coding sessions
 - Each developer maintains their own local working files
 - Can be deleted when work is complete
 
-### `/tests` - Test Scripts and Utilities (Committed)
+### `/tests` - Shared Test Scripts and Utilities (Committed)
 - WebSocket connection tests, response validation
 - Sample data loading and sending utilities
 - Shell scripts for integration testing
-- **All test files go here** - see `tests/README.md` for details
-- Run tests from project root: `node tests/test-name.js`
+- Plugin-owned tests live with their plugin - see Test Placement Rules above
+- Run scripts from project root: `node tests/test-name.js`; run the Vitest suite with `npm test`
 
 **When to use each:**
 - ✅ Permanent reference → `/docs` (e.g., SCOREBOARD_ARCHITECTURE.md)
 - ✅ Temporary change log → `/compliance` (e.g., TERMINOLOGY_UPDATE.md)
-- ✅ Test scripts → `/tests` (e.g., test-428-response.js)
+- ✅ Shared test scripts → `/tests` (e.g., test-428-response.js)
 
 ------
 
@@ -287,7 +285,7 @@ When creating or modifying document generation plugins (printable start books, r
 
 ## 🎯 AI-Assisted Development Target
 
-This architecture is **designed for AI pair programming**. A novice programmer using GitHub Copilot should be able to:
+This architecture is **designed for AI pair programming**. A novice programmer using an AI coding assistant should be able to:
 
 1. Create new scoreboard types by describing requirements in plain English
 2. Modify existing scoreboards without understanding SSE/WebSocket internals
