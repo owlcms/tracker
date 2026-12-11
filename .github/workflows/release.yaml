@@ -100,7 +100,7 @@ jobs:
           echo "Docker Username: ${{ secrets.DOCKER_USER }}"
       
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: '22'
           cache: 'npm'
@@ -134,17 +134,17 @@ jobs:
         run: node scripts/build-zip.js "${{ env.REVISION }}" "${{ env.TRACKER_CORE_VERSION }}" --standard
       
       - name: Setup Docker buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@v4
       
       - name: Log in to Docker Registry
-        uses: docker/login-action@v3
+        uses: docker/login-action@v4
         with:
           registry: ${{ vars.DOCKER_REG }}
           username: ${{ secrets.DOCKER_USER }}
           password: ${{ secrets.DOCKER_TOKEN }}
       
       - name: Build and Push Docker Image
-        uses: docker/build-push-action@v5
+        uses: docker/build-push-action@v7
         with:
           context: .
           push: true
@@ -159,7 +159,7 @@ jobs:
           cache-to: type=gha,mode=max
       
       - name: Upload package artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: owlcms-tracker
           path: dist/owlcms-tracker_${{ env.REVISION }}.zip
