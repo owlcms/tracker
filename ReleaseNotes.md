@@ -3,6 +3,9 @@
 
 > #### ⚠ It is recommended to update OWLCMS to the latest stable version when updating Tracker.
 
+## 3.4
+- 3.4.0: Added a new Credentials plugin. Documentation added in OWLCMS docs, will be published with next OWLCMS prerelease.
+
 ## 3.3
 - 3.3.2: Security update. Files in the archives received from OWLCMS (flags, pictures, logos, GAMX parameters) can no longer be written outside the tracker's local folders. Uses tracker-core 2.2.1.
 - 3.3.2: Updated `adm-zip` and `ws` to fix known vulnerabilities that let a crafted ZIP archive or WebSocket traffic exhaust the tracker's memory.
