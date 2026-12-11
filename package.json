@@ -47,6 +47,7 @@
   "dependencies": {
     "@owlcms/tracker-core": "github:owlcms/tracker-core#2.2.1",
     "adm-zip": "^0.6.1",
+    "angular-expressions": "^1.7.2",
     "gsap": "^3.13.0",
     "http-proxy-middleware": "^3.0.5",
     "json5": "^2.2.3",

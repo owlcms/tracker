@@ -97,6 +97,29 @@
     return (option.options || []).map((opt) => ({ value: opt, label: getDisplayName(opt, option.key) }));
   }
 
+  // multiselect options: the value is a comma-separated list of the checked choices
+  function getMultiselectChoices(option) {
+    const runtime = runtimeOptionChoices[modalScoreboard?.type]?.[modalFop]?.[option.key];
+    if (Array.isArray(runtime) && runtime.length) return runtime;
+    return (option.options || []).map((opt) => ({ value: opt, label: getDisplayName(opt, option.key) }));
+  }
+
+  function getMultiselectValues(value) {
+    return String(value ?? '').split(',').filter((item) => item !== '');
+  }
+
+  function setMultiselectValues(option, values) {
+    scoreboardOptions[modalScoreboard.type][modalFop][option.key] = values.join(',');
+  }
+
+  function toggleMultiselectValue(option, value, checked) {
+    const current = getMultiselectValues(scoreboardOptions[modalScoreboard.type][modalFop][option.key]);
+    const values = checked ? [...current.filter((item) => item !== value), value] : current.filter((item) => item !== value);
+    // keep the order of the choices
+    const order = getMultiselectChoices(option).map((choice) => choice.value);
+    setMultiselectValues(option, values.sort((a, b) => order.indexOf(a) - order.indexOf(b)));
+  }
+
   async function refreshOptionChoices(option) {
     if (!modalScoreboard || !option?.refreshAction) return;
     refreshingOptionKeys = new Set(refreshingOptionKeys).add(option.key);
@@ -203,6 +226,11 @@
       : `Configure options for Platform ${fop}`;
   }
 
+  function getModalTitle(scoreboard, fop = '') {
+    const contextLabel = getModalContextLabel(scoreboard, fop);
+    return contextLabel ? `${scoreboard.name} — ${contextLabel}` : scoreboard.name;
+  }
+
   function getModalContextLabel(scoreboard, fop = '') {
     if (scoreboard?.type === 'iwf-results') {
       return 'Extract';
@@ -212,7 +240,12 @@
       return 'Options';
     }
 
-    if (!fop || scoreboard?.fopRequired === false) {
+    // Competition-wide plugins do not depend on a platform: no label
+    if (scoreboard?.fopRequired === false) {
+      return '';
+    }
+
+    if (!fop) {
       return 'All Platforms';
     }
 
@@ -350,7 +383,8 @@
       window.open(url, '_blank', 'noopener,noreferrer');
     }
 
-    if (withOptions) {
+    // keepOptionsOpen: the dialog stays open, to produce other documents with the same choices
+    if (withOptions && !data.scoreboards.find((scoreboard) => scoreboard.type === type)?.config?.keepOptionsOpen) {
       closeModal();
     }
   }
@@ -651,11 +685,43 @@
     }
   }
 
+  /** Let the user choose a file; resolves to null if the choice is cancelled. */
+  function pickFile(accept) {
+    return new Promise((resolve) => {
+      const input = document.createElement('input');
+      input.type = 'file';
+      if (accept) input.accept = accept;
+      input.addEventListener('change', () => resolve(input.files?.[0] || null), { once: true });
+      input.addEventListener('cancel', () => resolve(null), { once: true });
+      input.click();
+    });
+  }
+
+  async function fileToBase64(file) {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    let binary = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) {
+      binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    }
+    return btoa(binary);
+  }
+
   async function runModalAction(actionDef) {
     if (!modalScoreboard || !actionDef?.action) return;
 
+    // Actions send the current options plus their params; upload actions also send
+    // the chosen file (fileName, fileContent in base64)
+    const currentOptions = scoreboardOptions[modalScoreboard.type]?.[getOptionContextKey(modalFop)] || {};
+    let optionValues = actionDef.params ? { ...currentOptions, ...actionDef.params } : null;
+    if (actionDef.upload === true) {
+      const file = await pickFile(actionDef.accept);
+      if (!file) return;
+      optionValues = { ...currentOptions, ...(actionDef.params || {}), fileName: file.name, fileContent: await fileToBase64(file) };
+    }
+
     const result = await callPluginAction(modalScoreboard.type, actionDef.action, modalFop, {
-      download: actionDef.download === true
+      download: actionDef.download === true,
+      optionValues
     });
     if (result?.success && (actionDef.refreshDataOnSuccess || result.refreshData)) {
       await invalidateAll();
@@ -1007,7 +1073,7 @@
       >
         <div class="lumo-dialog-header">
           <h3 id="options-dialog-title" class="lumo-dialog-title">
-            {modalScoreboard.name} — {getModalContextLabel(modalScoreboard, modalFop)}
+            {getModalTitle(modalScoreboard, modalFop)}
           </h3>
           <button
             type="button"
@@ -1051,7 +1117,7 @@
                       </label>
 
                       {#if option.type === 'select'}
-                        <div class="select-row" class:with-refresh={option.refreshAction}>
+                        <div class="select-row" class:with-refresh={option.refreshAction && option.refreshButton !== false}>
                           <select
                             id="{modalScoreboard.type}-{modalFop}-{option.key}"
                             bind:value={scoreboardOptions[modalScoreboard.type][modalFop][option.key]}
@@ -1069,7 +1135,8 @@
                               {/if}
                             {/each}
                           </select>
-                          {#if option.refreshAction}
+                          <!-- refreshButton: false keeps the refresh when the dialog opens, without the button -->
+                          {#if option.refreshAction && option.refreshButton !== false}
                             <button
                               type="button"
                               class="lumo-btn lumo-btn-secondary lumo-btn-icon"
@@ -1080,6 +1147,42 @@
                               {refreshingOptionKeys.has(option.key) ? '…' : '⟳'}
                             </button>
                           {/if}
+                          <!-- buttons acting on this option's value (same definitions as modalActions) -->
+                          {#each option.actions || [] as actionDef}
+                            <button
+                              type="button"
+                              class="lumo-btn lumo-btn-secondary"
+                              title={actionDef.title || actionDef.label}
+                              on:click={() => runModalAction(actionDef)}
+                            >
+                              {actionDef.label}
+                            </button>
+                          {/each}
+                        </div>
+                      {:else if option.type === 'multiselect'}
+                        {@const checkedValues = getMultiselectValues(scoreboardOptions[modalScoreboard.type][modalFop][option.key])}
+                        <div class="checkbox-list" id="{modalScoreboard.type}-{modalFop}-{option.key}">
+                          {#each getMultiselectChoices(option) as choice (choice.value)}
+                            <label class="checkbox-list-item">
+                              <input
+                                type="checkbox"
+                                checked={checkedValues.includes(choice.value)}
+                                disabled={isOptionDisabled(option, scoreboardOptions[modalScoreboard.type][modalFop])}
+                                on:change={(event) => toggleMultiselectValue(option, choice.value, event.currentTarget.checked)}
+                              />
+                              <span>{choice.label}</span>
+                            </label>
+                          {:else}
+                            <span class="checkbox-list-empty">—</span>
+                          {/each}
+                        </div>
+                        <div class="checkbox-list-actions">
+                          <button
+                            type="button"
+                            class="lumo-btn lumo-btn-tertiary"
+                            on:click={() => setMultiselectValues(option, getMultiselectChoices(option).map((choice) => choice.value))}
+                          >All</button>
+                          <button type="button" class="lumo-btn lumo-btn-tertiary" on:click={() => setMultiselectValues(option, [])}>None</button>
                         </div>
                       {:else if option.type === 'hidden'}
                         <input
@@ -1460,6 +1563,34 @@
   .select-row select {
     flex: 1;
     min-width: 0;
+  }
+
+  /* four items visible, the others by scrolling */
+  .checkbox-list {
+    max-height: calc(4 * 1.6em + 2 * var(--lumo-space-xs));
+    overflow-y: auto;
+    border: 1px solid var(--lumo-contrast-20pct);
+    border-radius: var(--lumo-border-radius-m);
+    padding: var(--lumo-space-xs) var(--lumo-space-s);
+  }
+
+  .checkbox-list-item {
+    display: flex;
+    align-items: center;
+    min-height: 1.6em;
+    line-height: 1.6em;
+    gap: var(--lumo-space-xs);
+    font-weight: normal;
+    cursor: pointer;
+  }
+
+  .checkbox-list-empty {
+    color: var(--lumo-secondary-text-color);
+  }
+
+  .checkbox-list-actions {
+    display: flex;
+    gap: var(--lumo-space-xs);
   }
 
   .disabled-option {
