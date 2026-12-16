@@ -44,6 +44,8 @@ export function reviewLabelKey(decisionState) {
 	const review = decisionState?.review;
 	if (!review || review === 'none') return null;
 	if (review === 'challenge') return 'PublicMsg.CHALLENGE';
+	// JURY.Summon (OWLCMS 69): the jury break started by summoning the referees, until the vote is called
+	if (decisionState.summonBreak === true && decisionState.reviewVoteCalled !== true) return 'PublicMsg.JuryRefereeDiscussion';
 	return decisionState.panelReview ? 'PublicMsg.AdjudicationPanelReview' : 'PublicMsg.JuryDeliberation';
 }
 

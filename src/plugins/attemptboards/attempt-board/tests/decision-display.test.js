@@ -127,6 +127,8 @@ describe('review label', () => {
 		expect(reviewLabelKey(state({ review: 'deliberation' }))).toBe('PublicMsg.JuryDeliberation');
 		expect(reviewLabelKey(state({ review: 'deliberation', panelReview: true }))).toBe('PublicMsg.AdjudicationPanelReview');
 		expect(reviewLabelKey(state({ review: 'challenge' }))).toBe('PublicMsg.CHALLENGE');
+		expect(reviewLabelKey(state({ review: 'deliberation', summonBreak: true }))).toBe('PublicMsg.JuryRefereeDiscussion');
+		expect(reviewLabelKey(state({ review: 'deliberation', summonBreak: true, reviewVoteCalled: true }))).toBe('PublicMsg.JuryDeliberation');
 		expect(reviewLabelKey(state({ review: 'none' }))).toBeNull();
 		expect(reviewLabelKey(null)).toBeNull();
 	});
