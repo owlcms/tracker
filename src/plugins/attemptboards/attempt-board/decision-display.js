@@ -39,14 +39,25 @@ export function resolveCardSeconds(value) {
 	return Number.isFinite(seconds) && seconds >= 0 ? seconds : DEFAULT_CARD_SECONDS;
 }
 
-/** translation key of the review label for a decisionState, null when there is no review */
+/**
+ * Translation key of the review label for a decisionState, null when there is no review.
+ *
+ * The same rule as OWLCMS (ReviewLabels.key), checked in the same order: once the vote is called, the
+ * vote of the panel or of the jury; otherwise Challenge, then the jury discussion with the referees for a
+ * break started by summoning them, the Adjudication Panel Review under the seven-person procedure, the
+ * Jury Review for an automatic stop, and the Jury Deliberation.
+ */
 export function reviewLabelKey(decisionState) {
 	const review = decisionState?.review;
 	if (!review || review === 'none') return null;
+	if (decisionState.reviewVoteCalled === true) {
+		return decisionState.panelProcedure === true ? 'PublicMsg.AdjudicationPanelVote' : 'PublicMsg.JuryVote';
+	}
 	if (review === 'challenge') return 'PublicMsg.CHALLENGE';
-	// JURY.Summon (OWLCMS 69): the jury break started by summoning the referees, until the vote is called
-	if (decisionState.summonBreak === true && decisionState.reviewVoteCalled !== true) return 'PublicMsg.JuryRefereeDiscussion';
-	return decisionState.panelReview ? 'PublicMsg.AdjudicationPanelReview' : 'PublicMsg.JuryDeliberation';
+	if (decisionState.summonBreak === true) return 'PublicMsg.JuryRefereeDiscussion';
+	if (decisionState.panelReview || decisionState.panelProcedure === true) return 'PublicMsg.AdjudicationPanelReview';
+	if (decisionState.juryReview === true) return 'PublicMsg.JuryReview';
+	return 'PublicMsg.JuryDeliberation';
 }
 
 export function isJuryBreak(breakType) {

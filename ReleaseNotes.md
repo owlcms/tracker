@@ -4,6 +4,9 @@
 > #### ⚠ It is recommended to update OWLCMS to the latest stable version when updating Tracker.
 
 ## 3.4
+- 3.4.1: The attempt board shows the same jury and Adjudication Panel labels as OWLCMS, including the new discussion label, and the vote label once the vote is called.
+- 3.4.1: `/api/status` now lists the current HTTP and WebSocket endpoints and methods, and reports live WebSocket message counts instead of stale endpoint names and zeroes.
+- 3.4.1: Updated GitHub Actions workflows to use Node.js 24.
 - 3.4.0: Added a new Credentials plugin. Documentation added in OWLCMS docs, will be published with next OWLCMS prerelease.
 
 ## 3.3

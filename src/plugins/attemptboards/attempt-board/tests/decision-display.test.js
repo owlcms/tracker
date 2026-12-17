@@ -122,14 +122,46 @@ describe('decision area during a jury or challenge break', () => {
 	});
 });
 
+// The labels follow OWLCMS (ReviewLabels.key): one case per kind of review, before and after the vote is called.
 describe('review label', () => {
-	it('picks the OWLCMS translation key', () => {
-		expect(reviewLabelKey(state({ review: 'deliberation' }))).toBe('PublicMsg.JuryDeliberation');
-		expect(reviewLabelKey(state({ review: 'deliberation', panelReview: true }))).toBe('PublicMsg.AdjudicationPanelReview');
-		expect(reviewLabelKey(state({ review: 'challenge' }))).toBe('PublicMsg.CHALLENGE');
+	const vote = { reviewVoteCalled: true };
+	const panel = { panelProcedure: true };
+
+	it('is the jury discussion with the referees, then the jury vote, for a break started by summoning them', () => {
 		expect(reviewLabelKey(state({ review: 'deliberation', summonBreak: true }))).toBe('PublicMsg.JuryRefereeDiscussion');
-		expect(reviewLabelKey(state({ review: 'deliberation', summonBreak: true, reviewVoteCalled: true }))).toBe('PublicMsg.JuryDeliberation');
+		expect(reviewLabelKey(state({ review: 'deliberation', summonBreak: true, ...vote }))).toBe('PublicMsg.JuryVote');
+	});
+
+	it('is the jury deliberation, then the jury vote, for a deliberation started by the Chair', () => {
+		expect(reviewLabelKey(state({ review: 'deliberation' }))).toBe('PublicMsg.JuryDeliberation');
+		expect(reviewLabelKey(state({ review: 'deliberation', ...vote }))).toBe('PublicMsg.JuryVote');
+	});
+
+	it('is the jury review, then the jury vote, for an automatic stop', () => {
+		expect(reviewLabelKey(state({ review: 'deliberation', juryReview: true }))).toBe('PublicMsg.JuryReview');
+		expect(reviewLabelKey(state({ review: 'deliberation', juryReview: true, ...vote }))).toBe('PublicMsg.JuryVote');
+	});
+
+	it('is the panel review, then the panel vote, under the seven-person procedure', () => {
+		// the automatic panel review, and a deliberation started by the Chair under the panel procedure
+		expect(reviewLabelKey(state({ review: 'deliberation', panelReview: true }))).toBe('PublicMsg.AdjudicationPanelReview');
+		expect(reviewLabelKey(state({ review: 'deliberation', ...panel }))).toBe('PublicMsg.AdjudicationPanelReview');
+		expect(reviewLabelKey(state({ review: 'deliberation', ...panel, ...vote }))).toBe('PublicMsg.AdjudicationPanelVote');
+		// summoning the referees is still the discussion with them under the panel procedure
+		expect(reviewLabelKey(state({ review: 'deliberation', summonBreak: true, ...panel }))).toBe('PublicMsg.JuryRefereeDiscussion');
+		expect(reviewLabelKey(state({ review: 'deliberation', summonBreak: true, ...panel, ...vote }))).toBe('PublicMsg.AdjudicationPanelVote');
+	});
+
+	it('is the challenge, then the vote of the jury or of the panel', () => {
+		expect(reviewLabelKey(state({ review: 'challenge' }))).toBe('PublicMsg.CHALLENGE');
+		expect(reviewLabelKey(state({ review: 'challenge', ...panel }))).toBe('PublicMsg.CHALLENGE');
+		expect(reviewLabelKey(state({ review: 'challenge', ...vote }))).toBe('PublicMsg.JuryVote');
+		expect(reviewLabelKey(state({ review: 'challenge', ...panel, ...vote }))).toBe('PublicMsg.AdjudicationPanelVote');
+	});
+
+	it('is absent when there is no review', () => {
 		expect(reviewLabelKey(state({ review: 'none' }))).toBeNull();
+		expect(reviewLabelKey(state({ review: 'none', ...vote }))).toBeNull();
 		expect(reviewLabelKey(null)).toBeNull();
 	});
 });
