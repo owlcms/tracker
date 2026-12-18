@@ -4,7 +4,7 @@
 			"path": "."
 		},
 		{
-			"path": "../owlcms_v23"
+			"path": "../tracker-core"
 		}
 	],
 	"settings": {

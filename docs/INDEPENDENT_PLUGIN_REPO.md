@@ -50,7 +50,7 @@ The saved file looks like this. Paths are relative to the file's own location, s
 
 The workspace file lives in your own repository, so commit it to `ohio` and it travels with your clone. Tracker ignores the containing `custom` folder.
 
-Put any VS Code settings you want in the `"settings"` block of this file, or in `src/plugins/custom/ohio/.vscode/settings.json`. Do not edit `tracker/.vscode/settings.json` or `tracker/owlcms-tracker.code-workspace` — those are tracked upstream and will conflict on pull.
+Put any VS Code settings you want in the `"settings"` block of this file, or in `src/plugins/custom/ohio/.vscode/settings.json`. Do not edit `tracker/.vscode/settings.json` or `tracker/tracker.code-workspace` — those are tracked upstream and will conflict on pull.
 
 The Source Control view lists two repositories. Use the picker at the top of the view to choose which one you are committing to.
 
