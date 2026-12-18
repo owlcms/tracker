@@ -23,7 +23,8 @@
     "clean": "node scripts/clean-plugin.js",
     "init": "node scripts/init-submodule.js",
     "deinit": "node scripts/deinit-submodule.js",
-    "relink": "node scripts/relink-tracker-core.js"
+    "relink": "node scripts/relink-tracker-core.js",
+    "postinstall": "node -e \"const fs=require('fs');if(fs.existsSync('scripts/relink-tracker-core.js')&&fs.existsSync('../tracker-core/package.json'))import('./scripts/relink-tracker-core.js')\""
   },
   "devDependencies": {
     "@sveltejs/adapter-auto": "^3.2.5",

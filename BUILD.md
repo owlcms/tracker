@@ -25,7 +25,7 @@ npm run dev
 
 Changes to tracker-core will be immediately reflected in owlcms-tracker.
 
-> Note: If you run `npm install` (or `npm ci`) in `owlcms-tracker` later, npm may replace the symlink with the locked GitHub dependency. If that happens, just run `npm link @owlcms/tracker-core` again.
+> Note: `npm install` and `npm ci` can replace the symlink with the locked GitHub dependency. A `postinstall` step restores it when `../tracker-core` exists. Installing a single package (`npm install <name>`) does not run that step, so run `npm run relink` afterwards.
 
 ### Checking Link Status
 
