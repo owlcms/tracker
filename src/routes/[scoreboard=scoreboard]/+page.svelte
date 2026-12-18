@@ -23,6 +23,14 @@
 	let latestDecisionDisplayMode = null;
 	let latestDecisionBlockSse = null;
 	let serverClockOffsetMs = 0;
+	let fetchSequence = 0;
+	let appliedSequence = 0;
+
+	// Plugins that compute their decision or jury display on the server (config.refreshOnDecision) are refreshed
+	// on decision and timer messages too; the others only use the content of these messages.
+	function refreshOnDecision() {
+		if (data.config?.refreshOnDecision === true) fetchData();
+	}
 	
 	// Check if this plugin manages its own SSE or doesn't need live updates
 	// - documents: static content, no live updates needed
@@ -126,9 +134,13 @@
 		// Capture timestamp before the async fetch so we can detect if a decision SSE
 		// arrived while we were waiting for the response.
 		const fetchStart = Date.now();
+		const sequence = ++fetchSequence;
 		try {
 			const response = await fetch(apiUrl);
 			const result = await response.json();
+			// a newer request was already answered
+			if (sequence < appliedSequence) return;
+			appliedSequence = sequence;
 			
 			if (result.success) {
 				// console.log('[Scoreboard] API returned:', result.data?.currentAttempt?.weight || result.data?.weight || 'no weight');
@@ -238,6 +250,7 @@
 							serverClockOffsetMs
 						};
 					}
+					refreshOnDecision();
 					return;
 				}
 				
@@ -274,6 +287,7 @@
 							recordStatus
 						};
 					}
+					refreshOnDecision();
 					return;
 				}
 				
