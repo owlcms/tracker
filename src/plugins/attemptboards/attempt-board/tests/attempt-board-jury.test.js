@@ -242,4 +242,25 @@ describe('Attempt board jury data', () => {
 			expect(getScoreboardData('A', {}).breakMessage).toBe('Jury Deliberation');
 		});
 	});
+
+	it('shows the athlete under review during a jury break, as OWLCMS does', () => {
+		mocks.competitionHub.getSessionAthletes.mockReturnValue([{
+			athleteKey: '7',
+			fullName: 'DOE, Jane',
+			sattempts: [{ liftStatus: 'good', stringValue: '80' }, { liftStatus: 'bad', stringValue: '(83)' }],
+			cattempts: []
+		}]);
+		mocks.competitionHub.getFopUpdate.mockReturnValue(fopUpdate({
+			fopState: 'BREAK',
+			mode: 'INTERRUPTION',
+			break: 'true',
+			breakType: 'JURY',
+			decisionState: cells({ review: 'deliberation' })
+		}));
+
+		const data = getScoreboardData('A', {});
+
+		expect(data.review).toMatchObject({ lastName: 'DOE', firstName: 'Jane', label: 'Jury Deliberation', weight: '83' });
+		expect(data.review.attempt).toContain('2');
+	});
 });

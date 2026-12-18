@@ -20,6 +20,8 @@ export default {
 	category: 'attempt-board',
 	order: 30,
 	requiresPictures: false,
+	// the athlete under review and the review label are computed on the server
+	refreshOnDecision: true,
 	
 	options: [
 		{

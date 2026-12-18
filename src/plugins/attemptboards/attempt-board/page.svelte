@@ -52,18 +52,21 @@
 	$: breakMessage = data.breakMessage || '';
 	
 	// What to show in name areas
-	$: displayLastName = isBreak ? breakTitle : (currentAttempt?.lastName || '');
-	$: displayFirstName = isBreak ? breakMessage : (currentAttempt?.firstName || '');
+	// during a jury or challenge review: the athlete under review, the review label on the team row
+	$: review = data.review || null;
+	$: displayLastName = review ? review.lastName : isBreak ? breakTitle : (currentAttempt?.lastName || '');
+	$: displayFirstName = review ? review.firstName : isBreak ? breakMessage : (currentAttempt?.firstName || '');
+	$: displayWeight = review ? review.weight : (currentAttempt?.weight || '');
 	
 	// Element visibility based on mode (matching OWLCMS)
 	// the decision area does not use the team row: the team stays during decisions, as on the OWLCMS attempt board
-	$: showTeamName = !isBreak;
+	$: showTeamName = !isBreak || Boolean(review);
 	$: showTeamFlag = !isBreak && isCurrentAthlete;
 	// the picture ends above the two bottom rows used by the decision area: it stays during decisions
 	$: showAthletePicture = isCurrentAthlete;
 	$: showStartNumber = !isBreak;
 	$: showAttempt = !isBreak && !decisionVisible;
-	$: showWeight = mode === 'LIFT_COUNTDOWN' || isCurrentAthlete || (mode === 'INTERRUPTION' && breakType === 'TECHNICAL');
+	$: showWeight = Boolean(review?.weight) || mode === 'LIFT_COUNTDOWN' || isCurrentAthlete || (mode === 'INTERRUPTION' && breakType === 'TECHNICAL');
 	$: showBarbell = (mode === 'LIFT_COUNTDOWN' || (isCurrentAthlete && !decisionVisible) || (mode === 'INTERRUPTION' && breakType === 'TECHNICAL'));
 	$: showAthleteTimer = isCurrentAthlete && !decisionVisible;
 	$: showBreakTimer = isCountdown && data.breakTimer?.visible === true;
@@ -178,7 +181,7 @@
 			
 			<!-- Team Name (hidden during breaks) -->
 			{#if showTeamName}
-				<div class="team-name">{currentAttempt?.teamName || ''}</div>
+				<div class="team-name" class:review-label={review}>{review ? review.label : currentAttempt?.teamName || ''}</div>
 			{/if}
 			
 			<!-- Start Number (hidden during breaks) -->
@@ -189,14 +192,14 @@
 			{/if}
 			
 			<!-- Category (hidden during breaks) -->
-			{#if showAttempt}
-				<div class="category">{currentAttempt?.categoryName || ''}</div>
+			{#if showAttempt || review}
+				<div class="category">{review ? review.attempt : currentAttempt?.categoryName || ''}</div>
 			{/if}
 			
 			<!-- Weight (visible during lift countdowns, current athlete, and technical breaks) -->
 			{#if showWeight}
 				<div class="weight">
-					<span class="weight-value">{currentAttempt?.weight || ''}</span>
+					<span class="weight-value">{displayWeight}</span>
 					<span class="weight-unit">kg</span>
 				</div>
 			{/if}
@@ -395,6 +398,11 @@
 		max-width: 70vw;
 	}
 	
+	.team-name.review-label {
+		color: #fbbf24;
+		font-weight: bold;
+	}
+
 	/* Team Flag */
 	.flag {
 		grid-area: firstname-start / timer-start / teamname-end / timer-end;

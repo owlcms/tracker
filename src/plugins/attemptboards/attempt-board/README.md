@@ -35,7 +35,7 @@ With OWLCMS 69 the cells are drawn from `decisionState`, as computed by OWLCMS (
 
 - **Referee cells**: `empty`, `voted` (gray), `white`, `red`.
 - **Jury circles**: one per juror below the referee cells, same states, when `showJuryVotes` is on.
-- **Review break** (jury deliberation, adjudication panel review, challenge): the decision area is shown when a review vote is open or cells are shown. The break message becomes the review label (`PublicMsg.JuryDeliberation`, `PublicMsg.AdjudicationPanelReview` or `PublicMsg.CHALLENGE`).
+- **Review break** (jury deliberation, adjudication panel review, challenge): the board shows the athlete under review, with the attempted lift and weight; the decision area is shown when a review vote is open or cells are shown. The team row becomes the review label (`PublicMsg.JuryDeliberation`, `PublicMsg.AdjudicationPanelReview` or `PublicMsg.CHALLENGE`).
 - **Jury card**: after a jury Good Lift / No Lift (`adjudicationDecision`, not for Speaker-only notifications) a card shows Reversal / Confirmed, the decision ("New Record!" instead of Good Lift when the decision makes a record), athlete, judged attempt and, for a No Lift, the rule (`<code> - Jury.incorrect.<code>`). It stays for `juryCardSeconds`, counted from the arrival of the decision.
 
 With an older OWLCMS (no `decisionState`) only the referee decision is shown, as before.

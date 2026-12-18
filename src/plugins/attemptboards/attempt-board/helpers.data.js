@@ -19,6 +19,7 @@ import {
 	resolveShowJuryVotes,
 	reviewLabelKey
 } from './decision-display.js';
+import { getJuryReview } from '$lib/server/jury-review.js';
 
 /**
  * Get the full database state - SERVER-SIDE ONLY
@@ -278,6 +279,23 @@ function isEnabledOption(value) {
 }
 
 /**
+ * The athlete under review with the attempted lift, shown during a jury or challenge break as on the OWLCMS attempt
+ * board; null when unknown.
+ */
+function buildReview(fopName, fopUpdate, label, lang) {
+	const review = getJuryReview(fopName, fopUpdate, { lang });
+	if (review?.kind !== 'review') return null;
+	const [lastName, ...rest] = review.athlete.fullName.split(',');
+	return {
+		lastName: lastName.trim(),
+		firstName: rest.join(',').trim(),
+		label,
+		attempt: review.texts.attempt,
+		weight: review.weight
+	};
+}
+
+/**
  * Get formatted scoreboard data for SSR/API (SERVER-SIDE ONLY)
  */
 export function getScoreboardData(fopName = 'A', options = {}) {
@@ -462,6 +480,10 @@ export function getScoreboardData(fopName = 'A', options = {}) {
 		logger.debug(`[Attempt Board] Break: breakType="${breakType}", breakTitle="${breakTitle}", breakMessage="${breakMessage}"`);
 	}
 
+	const review = inBreak && reviewLabel && isJuryBreak(breakType)
+		? buildReview(fopName, fopUpdate, reviewLabel, lang)
+		: null;
+
 	// Determine overall status
 	const hasData = !!(fopUpdate || databaseState);
 	const status = hasData ? 'ready' : 'waiting';
@@ -494,6 +516,7 @@ export function getScoreboardData(fopName = 'A', options = {}) {
 		breakTitle,      // Shows in lastName position during breaks
 		breakMessage,    // Shows in firstName position during breaks
 		reviewLabel,
+		review,
 		// Jury card: texts, identity and age (server clock) of the latest adjudicationDecision
 		juryLabels: buildJuryLabels(translations),
 		adjudicationKey: adjudicationKey(decision?.adjudicationDecision, adjudicationReceivedAt),
