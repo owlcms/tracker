@@ -64,7 +64,7 @@
 					{:else}
 						<div class="reviewDecisions" class:threeJurors={board.juryDecisions?.length === 3}>
 							<VoteLights cells={board.decisions || []} shape="rect" />
-							<VoteLights cells={board.juryDecisions || []} marks />
+							<VoteLights cells={board.juryDecisions || []} />
 						</div>
 					{/if}
 				</div>
@@ -270,9 +270,6 @@
 		height: 100%;
 		padding-inline: 0.3em;
 		--light-size: 1.5em;
-		--light-border: white;
-		--light-empty-border: white;
-		--light-red: red;
 		--light-mark: var(--videoHeaderBackgroundColor);
 	}
 
@@ -285,7 +282,6 @@
 	.reviewDecisions :global(.vote-lights.rect .light) {
 		width: 30%;
 		height: 80%;
-		border-radius: 5%;
 	}
 
 	/* three jurors: each circle centered under a referee rectangle */
@@ -294,10 +290,6 @@
 		grid-template-columns: repeat(3, 30%);
 		justify-items: center;
 		align-content: center;
-	}
-
-	.reviewDecisions :global(.vote-lights.circle .light) {
-		border-width: 1px;
 	}
 
 	.attempts {

@@ -1,13 +1,15 @@
 <script>
 	import { onMount, onDestroy } from 'svelte';
 	import { createTimer } from '$lib/timer-logic';
-	import { formatTime, getDecisionClass } from './helpers.client.js';
+	import VoteLights from '$lib/components/VoteLights.svelte';
+	import { createJuryReviewDisplay } from '$lib/jury-review-display.js';
+	import { createResultHold } from './result-hold.js';
 
 	export let data = {};
 
 	// Timer management
 	const timer = createTimer();
-	let timerState = { seconds: 0, isRunning: false, isWarning: false, display: '0:00' };
+	let timerState = { display: '0:00' };
 
 	const unsubscribe = timer.subscribe((state) => {
 		timerState = state;
@@ -46,11 +48,38 @@
 	$: showBreakTimer = displayMode === 'break';
 	$: showDecisions = displayMode === 'decision';
 	
+	// Jury review and verdict replace the current athlete and the clock; a verdict goes away when it expires
+	const juryReview = createJuryReviewDisplay();
+	onDestroy(() => juryReview.stop());
+	$: juryReview.set(data.juryReview, data.serverClockOffsetMs);
+	$: review = $juryReview;
+
+	// The current athlete; no lights yet during the down signal
+	const NO_LIGHTS = { referees: [], jury: [] };
+	$: info = data.currentAthleteInfo;
+	$: current = info?.attempt && !showBreakTimer
+		? { athlete: info, decisions: showDecisions ? { referees: ['empty', 'empty', 'empty'], jury: data.juryCells || [] } : NO_LIGHTS, review: null, clock: showDecisions ? data.stoppedClock : '' }
+		: null;
+	$: reviewCard = review
+		? {
+			athlete: { ...review.athlete, attempt: review.texts.attempt, weight: review.weight },
+			decisions: review.initial,
+			review,
+			clock: data.stoppedClock
+		}
+		: null;
+	// the result people are waiting for: the jury verdict, or the decision on the lift
+	$: result = review?.kind === 'verdict'
+		? { key: review.key, final: true, card: reviewCard }
+		: data.liftDecision
+			? { key: data.liftDecision.key, final: data.liftDecision.final, card: { ...data.liftDecision, review: null, clock: data.stoppedClock } }
+			: null;
+
 	// Check if displaying interruption message (STOP/STOPP text)
 	$: isInterruption = Boolean(data.breakTimer?.displayText);
 
 	// For break timer, we need to start countdown from break timer data
-	let breakTimerState = { seconds: 0, isRunning: false, isWarning: false, display: '0:00' };
+	let breakTimerState = { display: '0:00' };
 	const breakTimer = createTimer();
 	
 	const breakUnsubscribe = breakTimer.subscribe((state) => {
@@ -69,6 +98,25 @@
 		breakTimer.stop();
 		breakUnsubscribe();
 	});
+
+	// A result stays while the jury votes, then for a minimum time
+	const resultHold = createResultHold();
+	onDestroy(() => resultHold.stop());
+	$: underReview = review?.kind === 'review';
+	$: resultHold.set({
+		current: underReview ? reviewCard : current,
+		result,
+		millis: (Number(data.options?.holdSeconds) || 0) * 1000,
+		clockRunning: data.timer?.state === 'running',
+		release: underReview || isInterruption
+	});
+	$: shown = $resultHold.card;
+
+	// the clock is on the second line of the card; with a decision, a review or a held result, where it was stopped
+	$: clock = $resultHold.held || underReview || showDecisions ? shown?.clock || ''
+		: showBreakTimer ? data.breakTimer?.displayText || breakTimerState.display
+		: showAthleteTimer && data.timer?.visible && info ? timerState.display
+		: '';
 </script>
 
 <script context="module">
@@ -79,57 +127,61 @@ export function shouldRenderFlag(url) {
 }
 </script>
 
-<div class="lower-third-overlay {positionClass} {fontSizeClass}" class:interruption={isInterruption}>
-	<!-- Left: Athlete Name Card -->
-	{#if data.currentAthleteInfo}
-		<div class="info-card name-card" class:during-break={showBreakTimer}>
-			<div class="name-content">
-				<span class="athlete-name">{data.currentAthleteInfo.fullName}</span>
-				<!-- During break/interruption: no separators, team, or weight -->
-				{#if !showBreakTimer}
-					<span class="separator">•</span>
-					{#if data.currentAthleteInfo.flagUrl}
-						{#if shouldRenderFlag(data.currentAthleteInfo.flagUrl)}
-							<img src={data.currentAthleteInfo.flagUrl} alt={data.currentAthleteInfo.teamName} class="team-flag" />
-						{/if}
-					{/if}
-					<span class="team">{data.currentAthleteInfo.teamName}</span>
-					<span class="separator">•</span>
-					<span class="weight">{data.currentAthleteInfo.weight}kg</span>
+<div class="lower-third-overlay {positionClass} {fontSizeClass}">
+	{#if shown}
+		<!-- The athlete card; it grows upwards as lines are added -->
+		<div class="athlete-card">
+			<div class="card-line">
+				<span class="card-name">{shown.athlete.fullName}</span>
+				{#if shouldRenderFlag(shown.athlete.flagUrl)}
+					<img src={shown.athlete.flagUrl} alt={shown.athlete.teamName} class="team-flag" />
 				{/if}
+				<span class="card-team">{shown.athlete.teamName}</span>
 			</div>
-		</div>
-	{/if}
-
-	<!-- Right: Timer OR Decision (never both) -->
-	<!-- Decision has priority when visible -->
-	{#if showDecisions}
-		<div class="info-card decision-card">
-			<div class="decision-lights">
-				{#if !data.decision?.isSingleReferee}
-					<div class="referee-light {getDecisionClass(data.decision?.ref1)}"></div>
-				{/if}
-				<div class="referee-light {getDecisionClass(data.decision?.ref2)}"></div>
-				{#if !data.decision?.isSingleReferee}
-					<div class="referee-light {getDecisionClass(data.decision?.ref3)}"></div>
-				{/if}
+			<div class="card-line card-lift">
+				<span>{shown.athlete.category}</span>
+				<span>{shown.athlete.attempt}</span>
+				{#if shown.athlete.weight}<span class="card-weight">{shown.athlete.weight}{data.labels?.kg || ''}</span>{/if}
+				{#if clock}<span class="card-clock" class:break={showBreakTimer && !shown.clock}>{clock}</span>{/if}
 			</div>
-		</div>
-	{:else if showBreakTimer}
-		<!-- Break timer or interruption status -->
-		<div class="info-card timer-card" class:warning={breakTimerState.isWarning && !data.breakTimer?.displayText}>
-			{#if data.breakTimer?.displayText}
-				<!-- Show "STOP"/"STOPP" text during interruption instead of countdown -->
-				<div class="timer-display">{data.breakTimer.displayText}</div>
-			{:else}
-				<!-- Show countdown for regular break -->
-				<div class="timer-display">{breakTimerState.display}</div>
+			{#if shown.athlete.attempts?.length}
+				<div class="card-line attempts-line">
+					<span class="lift-name">{@html data.labels?.snatch || ''}</span>
+					{#each shown.athlete.attempts.slice(0, 3) as attempt}<span class="attempt {attempt.status}">{attempt.value}</span>{/each}
+					<span class="lift-name second">{@html data.labels?.cleanJerk || ''}</span>
+					{#each shown.athlete.attempts.slice(3) as attempt}<span class="attempt {attempt.status}">{attempt.value}</span>{/each}
+				</div>
+			{/if}
+			{#if shown.decisions.referees.length || shown.decisions.jury.length}
+				<div class="card-line votes-line">
+					<span class="votes-label">{data.labels?.decisions || ''}</span>
+					<VoteLights cells={shown.decisions.referees} shape="rect" />
+					<div class="jury-votes" class:shown={shown.decisions.jury.length}><VoteLights cells={shown.decisions.jury} /></div>
+				</div>
+			{/if}
+			{#if shown.review?.revote}
+				<div class="card-line votes-line" class:voting={!shown.review.verdict}>
+					<span class="votes-label">{shown.review.texts.revote}</span>
+					<VoteLights cells={shown.review.revote.referees} shape="rect" />
+					<div class="jury-votes" class:shown={shown.review.revote.jury.length}><VoteLights cells={shown.review.revote.jury} /></div>
+				</div>
+			{/if}
+			{#if shown.review?.verdict}
+				<div class="card-line result-line {shown.review.texts.verdictClass}">
+					<span class="result">{shown.review.texts.verdict}</span>
+					{#if shown.review.texts.rule}<span class="reason">{shown.review.texts.rule}</span>{/if}
+				</div>
 			{/if}
 		</div>
-	{:else if showAthleteTimer && data.timer?.visible && data.currentAthleteInfo}
-		<!-- Athlete timer -->
-		<div class="info-card timer-card" class:warning={timerState.isWarning}>
-			<div class="timer-display">{timerState.display}</div>
+	{:else if info || clock}
+		<!-- Break or interruption: the message, then the countdown on the second line -->
+		<div class="athlete-card" class:interruption={isInterruption}>
+			{#if info}
+				<div class="card-line"><span class="card-name">{info.fullName}</span></div>
+			{/if}
+			{#if clock}
+				<div class="card-line card-lift"><span class="card-clock" class:break={showBreakTimer}>{clock}</span></div>
+			{/if}
 		</div>
 	{/if}
 </div>
@@ -139,22 +191,10 @@ export function shouldRenderFlag(url) {
 	.lower-third-overlay {
 		position: fixed;
 		display: flex;
-		justify-content: space-between;
-		align-items: center;
-		gap: 1rem;
+		align-items: flex-end;
 		padding: 5rem;
 		z-index: 9999;
 		pointer-events: none; /* Allow click-through */
-	}
-
-	/* Red background during interruption */
-	.lower-third-overlay.interruption .info-card {
-		background: rgba(220, 38, 38, 0.95);
-		border: 1px solid rgba(255, 255, 255, 0.2);
-	}
-
-	.lower-third-overlay.interruption .info-card.decision-card {
-		background: rgba(220, 38, 38, 0.95);
 	}
 
 	/* Position classes */
@@ -171,78 +211,17 @@ export function shouldRenderFlag(url) {
 	}
 
 	.top-right {
+		align-items: flex-start;
 		top: 0;
 		right: 0;
 		left: 0;
 	}
 
 	.top-left {
+		align-items: flex-start;
 		top: 0;
 		left: 0;
 		right: 0;
-	}
-
-	/* Info cards with semi-transparent background */
-	.info-card {
-		background: rgba(0, 0, 0, 0.85);
-		border-radius: 8px;
-		padding: 0.75rem 1.25rem;
-		box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
-		backdrop-filter: blur(10px);
-		border: 1px solid rgba(255, 255, 255, 0.1);
-		height: 4.5rem;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-	}
-
-	/* Athlete/Name card - Left side */
-	.name-card {
-		/* Size to content: do not grow to fill space; background will expand
-		   to fit the text. */
-		flex: 0 0 auto;
-		min-width: auto;
-		max-width: none;
-	}
-
-	.name-card.during-break {
-		/* During break: just show athlete name, no team info */
-		background: rgba(0, 0, 0, 0.85);
-	}
-
-	.name-content {
-		display: flex;
-		align-items: center;
-		gap: 8px;
-		flex-wrap: nowrap;
-		/* Let the content determine the card width so the background matches the text */
-		white-space: nowrap;
-	}
-
-	.athlete-name {
-		color: #ffffff;
-		font-weight: 700;
-		font-size: 1.75rem;
-		letter-spacing: 0.5px;
-		white-space: nowrap;
-	}
-
-	.athlete-details {
-		color: #e0e0e0;
-		display: flex;
-		gap: 8px;
-		align-items: center;
-	}
-
-	.separator {
-		color: #888;
-		font-size: 1.5rem;
-	}
-
-	.team {
-		color: #e0e0e0;
-		font-size: 1.5rem;
-		white-space: nowrap;
 	}
 
 	.team-flag {
@@ -252,134 +231,182 @@ export function shouldRenderFlag(url) {
 	}
 	.team-flag[src^="data:image/"] { display: none; }
 
-	.weight {
-		color: #fbbf24;
-		font-weight: 600;
-		font-size: 1.75rem;
+	/* Athlete card: one line per step */
+	.athlete-card {
+		min-width: min(44em, 100%);
+		max-width: 100%;
+		overflow: hidden;
+		background: rgba(0, 0, 0, 0.85);
+		border: 1px solid rgba(255, 255, 255, 0.1);
+		border-radius: 8px;
+		box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+		backdrop-filter: blur(10px);
+		color: #ffffff;
+	}
+
+	.card-line {
+		display: flex;
+		align-items: center;
+		gap: 1em;
+		padding: 0.4em 1.25em;
+		font-size: 1.25em;
+	}
+
+	.card-line + .card-line {
+		border-top: 1px solid rgba(255, 255, 255, 0.12);
+	}
+
+	.card-name {
+		font-size: 1.25em;
+		font-weight: 700;
 		white-space: nowrap;
 	}
 
-	/* Timer card - Right side */
-	.timer-card {
-		flex: 0 0 auto;
-		min-width: 150px;
+	.card-team {
+		color: #e0e0e0;
 	}
 
-	.timer-display {
-		color: #ffffff;
+	.card-lift {
+		gap: 2em;
+	}
+
+	/* the weight and clock colours of the OWLCMS "no grid" style (css/nogrid/colors.css) */
+	.card-lift {
+		min-height: 2.9em;
+	}
+
+	.card-weight {
+		color: #2597f1;
+		font-size: 1.6em;
 		font-weight: 700;
-		font-size: 1.5rem;
-		font-family: 'Courier New', monospace;
-		letter-spacing: 2px;
+		line-height: 1;
 	}
 
-	.timer-card.warning {
-		background: rgba(239, 68, 68, 0.9);
-		animation: pulse 1s ease-in-out infinite;
+	.card-clock {
+		margin-inline-start: auto;
+		color: #fde047;
+		font-size: 1.6em;
+		font-weight: 700;
+		line-height: 1;
+		font-variant-numeric: tabular-nums;
 	}
 
-	@keyframes pulse {
-		0%, 100% { opacity: 1; }
-		50% { opacity: 0.7; }
+	.card-clock.break {
+		color: skyblue;
 	}
 
-	/* Decision card - Right side */
-	.decision-card {
-		flex: 0 0 auto;
-		min-width: 200px;
+	.athlete-card.interruption {
+		background: rgba(220, 38, 38, 0.95);
 	}
 
-	.decision-lights {
-		display: flex;
-		gap: 0.75rem;
-		justify-content: center;
-		align-items: center;
+	/* the six attempts; good and failed lifts as in the OWLCMS "no grid" style */
+	.attempts-line {
+		gap: 0.3em;
 	}
 
-	.referee-light {
-		width: 3rem;
-		height: 3rem;
-		border-radius: 50%;
-		border: 2px solid rgba(255, 255, 255, 0.3);
-		box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+	.lift-name {
+		margin-inline-end: 0.4em;
+		white-space: nowrap;
 	}
 
-	.decision-good {
-		background: #ffffff;
-		border-color: #e5e7eb;
-		box-shadow: 0 0 20px rgba(255, 255, 255, 0.8);
+	.lift-name.second {
+		margin-inline-start: auto;
+		padding-inline-start: 1em;
 	}
 
-	.decision-bad {
-		background: #ef4444;
-		border-color: #dc2626;
-		box-shadow: 0 0 20px rgba(239, 68, 68, 0.6);
+	.attempt {
+		width: 3.2em;
+		min-height: 1.5em;
+		border-radius: 4px;
+		background: rgba(255, 255, 255, 0.1);
+		line-height: 1.5;
+		text-align: center;
 	}
 
-	.decision-none {
-		background: #6b7280;
-		border-color: #4b5563;
+	.attempt.good {
+		background: #edf1f5;
+		color: #111827;
+		font-weight: 700;
 	}
 
-	/* Font size variants */
-	.font-small .athlete-name {
-		font-size: 1.1rem;
+	.attempt.bad {
+		background: darkred;
+		font-weight: 700;
 	}
 
-	.font-small .athlete-details {
+	.attempt.current {
+		color: #fde047;
+		font-weight: 700;
+	}
+
+	.attempt.request,
+	.attempt.next {
+		font-style: italic;
+	}
+
+	/* label, referees, jury: the lights line up from one line to the next */
+	.votes-line {
+		display: grid;
+		grid-template-columns: minmax(12em, 1fr) 8em auto;
+		--light-size: 1.5em;
+		--light-radius: 0.25em;
+		--light-mark: #111111;
+	}
+
+	.votes-label {
+		grid-column: 1;
+	}
+
+	.jury-votes {
+		grid-column: 3;
+		min-height: var(--light-size);
+	}
+
+	.jury-votes.shown {
+		padding-inline-start: 1em;
+		border-inline-start: 1px solid rgba(255, 255, 255, 0.4);
+	}
+
+	.votes-line.voting .votes-label {
+		color: #fbbf24;
+		font-weight: 700;
+	}
+
+	.result-line {
+		flex-wrap: wrap;
+		gap: 0 1.5em;
+	}
+
+	.result-line.good {
+		background: #f5f5f5;
+		color: #111111;
+	}
+
+	.result-line.fail {
+		background: #c82837;
+	}
+
+	.result {
+		font-size: 1.3em;
+		font-weight: 700;
+		text-transform: uppercase;
+	}
+
+	.font-small .athlete-card {
 		font-size: 0.85rem;
 	}
 
-	.font-small .timer-display {
-		font-size: 2rem;
-	}
-
-	.font-medium .athlete-name {
-		font-size: 1.4rem;
-	}
-
-	.font-medium .athlete-details {
+	.font-medium .athlete-card {
 		font-size: 1rem;
 	}
 
-	.font-medium .timer-display {
-		font-size: 2.5rem;
+	.font-large .athlete-card {
+		font-size: 1.25rem;
 	}
 
-	.font-large .athlete-name {
-		font-size: 1.8rem;
-	}
-
-	.font-large .athlete-details {
-		font-size: 1.2rem;
-	}
-
-	.font-large .timer-display {
-		font-size: 3rem;
-	}
-
-	/* Responsive adjustments */
 	@media (max-width: 768px) {
 		.lower-third-overlay {
 			padding: 10px;
-			gap: 8px;
-		}
-
-		.info-card {
-			padding: 8px 15px;
-		}
-
-		.name-card {
-			min-width: 200px;
-			max-width: 60%;
-		}
-
-		.timer-card {
-			min-width: 100px;
-		}
-		
-		.decision-card {
-			min-width: 150px;
 		}
 	}
 </style>

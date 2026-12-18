@@ -6,8 +6,8 @@ A transparent overlay scoreboard designed for live video streaming. Shows minima
 
 - **Transparent Background** - Semi-transparent cards with blur effect for professional overlay look
 - **Current Athlete** - Name, team, requested weight, and lift type
-- **Countdown Timer** - Only displayed when running (hidden when stopped)
-- **Decision Lights** - Replaces timer when decisions are visible
+- **Clock** - On the second line of the card
+- **Decision Lights** - Added to the athlete card when decisions are visible, and held long enough to be read
 - **Session-Aware** - Automatically hides when session is complete
 - **Click-Through** - Overlay doesn't block mouse clicks on underlying content
 
@@ -25,6 +25,7 @@ http://localhost:8096/lower-third?fop=Platform_A
 | `fop` | string | `A` | Field of play name (required) |
 | `position` | string | `bottom-right` | Overlay position: `bottom-right`, `bottom-left`, `top-right`, `top-left` |
 | `fontSize` | string | `medium` | Text size: `small`, `medium`, `large` |
+| `holdSeconds` | number | `8` | How long the final call stays: `5`, `8`, `10`, `15` |
 
 ### Examples
 
@@ -50,29 +51,30 @@ http://localhost:8096/lower-third?fop=Platform_A&position=top-right&fontSize=sma
 
 ## Display States
 
+There is a single card, on the left. Its bottom edge does not move (top edge for the `top-` positions): it grows as
+lines are added.
+
+People watching wait for the result, so the card does not go back to the current athlete as fast as the boards on the
+platform:
+
+- while jury votes are missing, the lift stays without time limit and the jury circles fill in;
+- the final call (all the jury votes, the verdict, or the referees' decision without a jury) stays `holdSeconds`, 8 by
+  default. When the next clock starts, it still stays 5 seconds.
+
+A clock start ends the wait for missing votes. A review or an interruption replaces the card at once.
+
 ### 1. Athlete Announced
-Shows when athlete is called to the platform:
-- **Athlete Card**: Name, team, requested weight, lift type
-- Always visible when athlete is active
+Name and team; category, attempt, weight and clock; then the six attempts. The weight and clock colours are those of the OWLCMS "no grid"
+style.
 
-### 2. Timer Running
-Replaces decision card with countdown:
-- **Timer Card**: Large countdown display (MM:SS)
-- Turns red and pulses when the active timer enters its configured warning threshold
-- Automatically hides when timer stops
+### 2. Decision Visible
+The referee rectangles, then the jury circles, are added as a line of the card. The clock stays where it was stopped, also while waiting for the jury.
 
-### 3. Decision Visible
-Replaces timer card with referee lights:
-- **Decision Card**: Three circular lights for referee decisions
-- Green = Good lift
-- Red = No lift
-- Gray = Not decided yet
-- Automatically shows when OWLCMS displays decision
+### 3. Review
+The jury or panel vote and the result are added to the same card (see "Jury review and verdict").
 
-### 4. Between Lifts
-Only athlete card visible:
-- Timer hidden (not running)
-- Decision hidden (not visible)
+### 4. Breaks
+The break message, then the countdown; the card turns red during an interruption.
 
 ## OBS Studio Integration
 
@@ -106,11 +108,11 @@ Platform C: http://localhost:8096/lower-third?fop=Platform_C
 ## Styling
 
 The overlay uses semi-transparent black cards with white text:
-- **Background**: `rgba(0, 0, 0, 0.85)` with blur effect
+- **Background**: `rgba(0, 0, 0, 0.85)` with blur effect; the clock and weight colours are the OWLCMS "no grid" ones
 - **Text**: White with shadow for readability
 - **Border**: Subtle white border for definition
-- **Weight**: Highlighted in yellow/gold
-- **Warning State**: Red background with pulse animation
+- **Weight**: blue `#2597f1`; **clock**: yellow `#fde047`, break clock sky blue
+- **Interruption**: red card
 
 ## Data Sources
 
@@ -180,3 +182,18 @@ OWLCMS → WebSocket → Competition Hub
 - [ ] Record attempt indicator (national/world record)
 - [ ] Competition name display option
 - [ ] Custom CSS via URL parameter
+
+## Jury review and verdict (OWLCMS 69)
+
+During a jury deliberation, an adjudication panel review or a challenge, the review lines are added to the
+athlete card. The clock stays where it was stopped.
+
+1. Athlete and team
+2. Category, attempt and weight
+3. The six attempts
+4. The original decision: referees, then jury
+5. The review: its label on the left (deliberation, panel review, challenge, vote...), the lights of its vote on the right, empty until people vote. Every review has this look, only the label changes
+6. The verdict (Good Lift / No Lift / New Record) with its reason
+
+The verdict stays for `holdSeconds`, as any final call. Jury circles and review votes follow the OWLCMS
+"jury decisions on scoreboard" setting.

@@ -22,17 +22,22 @@ vi.mock('$lib/server/timer-decision-helpers.js', async () => {
 
 import { createJuryReviewDisplay } from '$lib/jury-review-display.js';
 import { getScoreboardData as attemptBar } from '../helpers.data.js';
+import { getScoreboardData as lowerThird } from '../../../video-overlays/lower-third/helpers.data.js';
 
 const translations = {
 	'PublicMsg.JuryDeliberation': 'Jury Deliberation',
 	'PublicMsg.JuryVote': 'Jury Vote',
+	'PublicMsg.AdjudicationPanelReview': 'Adjudication Panel Review',
+	'PublicMsg.AdjudicationPanelVote': 'Adjudication Panel Vote',
 	'JuryDialog.BadLiftLabel': 'No Lift',
 	'JuryNotification.Confirmed': 'Jury Confirmation',
 	'Jury.incorrect.5': 'Press-out',
 	'Scoreboard.Snatch': 'Snatch',
 	'Snatch_number': 'Snatch #{0}',
 	'AttemptBoard_attempt_number': '{0}<sup>{0,choice,1#st|2#nd|3#rd}</sup> att.',
-	'Group_number': 'Session {0}'
+	'Group_number': 'Session {0}',
+	'RefereeDecisions': 'Referee Decisions',
+	'Scoreboard.KgSymbol': '\\u00a0kg'
 };
 
 const athlete = {
@@ -99,7 +104,7 @@ const verdict = (extra = {}) => ({
 	...extra
 });
 
-describe('attempt bar during a jury review', () => {
+describe('attempt bar and lower third during a jury review', () => {
 	beforeEach(() => {
 		hub.getDatabaseState.mockReturnValue({});
 		hub.getTranslations.mockReturnValue(translations);
@@ -159,6 +164,10 @@ describe('attempt bar during a jury review', () => {
 			fullName: 'ZHAMALOV, Mirlanbek', lift: '1<sup>st</sup> att.', weight: '120', showDecisions: true, down: false,
 			decisions: ['red', 'white', 'red'], juryDecisions: ['voted', 'empty', 'empty', 'empty']
 		});
+		expect(lowerThird('A', {}).liftDecision).toMatchObject({ key: '7:0' });
+		expect(lowerThird('A', {}).currentAthleteInfo).toMatchObject({
+			fullName: 'ZHAMALOV, Mirlanbek', weight: '120', category: 'M 75', attempt: 'Snatch #1'
+		});
 	});
 
 	it('drops a verdict at its time, and does not bring it back from a cached answer', () => {
@@ -176,10 +185,92 @@ describe('attempt bar during a jury review', () => {
 		vi.useRealTimers();
 	});
 
+	it('shows the original decision and the jury vote on the lower third', () => {
+		hub.getFopUpdate.mockReturnValue(verdict());
+		const { juryReview, labels } = lowerThird('A', {});
+		expect(juryReview.initial).toEqual({ referees: ['red', 'white', 'red'], jury: ['red', 'red', 'white', 'red'] });
+		expect(juryReview.revote).toMatchObject({ referees: [], jury: ['red', 'red', 'red', 'red'], round: 1 });
+		expect(juryReview.texts).toMatchObject({ reversal: 'Jury Confirmation', verdict: 'No Lift', revote: 'Jury Vote' });
+		expect(juryReview.texts.attempt).toBe('Snatch #1');
+		expect(labels).toMatchObject({ decisions: 'Referee Decisions', kg: '\u00a0kg' });
+		expect(juryReview.athlete.attempts.map((a) => a.value)).toEqual(['(120)', '120', '', '', '', '']);
+		hub.getTranslations.mockReturnValue({ ...translations, Decisions: 'Decisions' });
+		expect(lowerThird('A', {}).labels.decisions).toBe('Decisions');
+	});
+
+	it('shows the category, attempt and weight of the current athlete on the lower third, not during a break', () => {
+		hub.getFopUpdate.mockReturnValue({ ...base, liftTypeKey: 'Snatch', attemptNumber: '2', mode: 'CURRENT_ATHLETE' });
+		expect(lowerThird('A', {}).currentAthleteInfo).toMatchObject({
+			fullName: 'NEXT, Athlete', category: 'M 75', attempt: 'Snatch #2', weight: '121'
+		});
+		hub.getFopUpdate.mockReturnValue({ ...base, fullName: 'Session C', mode: 'LIFT_COUNTDOWN' });
+		expect(lowerThird('A', {}).currentAthleteInfo.attempt).toBe('');
+	});
+
+	it('stays on the lift on the lower third until the jury has voted, after OWLCMS went on', () => {
+		const lastDecision = { athleteKey: '7', liftIndex: 0, weight: '120', referees: ['red', 'white', 'red'] };
+		// OWLCMS has already cleared the referee lights
+		const after = (jury, extra = {}) => ({
+			...base,
+			fopState: 'CURRENT_ATHLETE_DISPLAYED',
+			mode: 'CURRENT_ATHLETE',
+			decisionState: { athleteKey: 7, visible: false, review: 'none', refs: ['empty', 'empty', 'empty'], jury },
+			lastDecision: { ...lastDecision, jury },
+			...extra
+		});
+		hub.getFopUpdate.mockReturnValue(after(['voted', 'empty', 'empty', 'empty']));
+		const data = lowerThird('A', {});
+		expect(data.currentAthleteInfo.fullName).toBe('NEXT, Athlete');
+		expect(data.liftDecision).toMatchObject({
+			key: '7:0', final: false, athlete: { fullName: 'ZHAMALOV, Mirlanbek', attempt: 'Snatch #1', weight: '120' },
+			decisions: { referees: ['red', 'white', 'red'], jury: ['voted', 'empty', 'empty', 'empty'] }
+		});
+
+		hub.getFopUpdate.mockReturnValue(after(['red', 'red', 'white', 'red']));
+		expect(lowerThird('A', {}).liftDecision).toMatchObject({ key: '7:0', final: true });
+		// no jury: the referees' decision is the final call
+		hub.getFopUpdate.mockReturnValue(after([]));
+		expect(lowerThird('A', {}).liftDecision.final).toBe(true);
+		// hidden jury votes are still waited for
+		hub.getFopUpdate.mockReturnValue(after(['voted', 'empty', 'empty', 'empty'], { juryDecisionsOnScoreboard: 'false' }));
+		expect(lowerThird('A', {}).liftDecision).toMatchObject({ final: false, decisions: { jury: [] } });
+
+		hub.getFopUpdate.mockReturnValue(after([], { lastDecision: undefined }));
+		expect(lowerThird('A', {}).liftDecision).toBeNull();
+		// the verdict on this lift replaces the decision
+		hub.getFopUpdate.mockReturnValue(after([], { adjudicationDecision: verdict().adjudicationDecision }));
+		expect(lowerThird('A', {}).liftDecision).toBeNull();
+	});
+
+	it('shows an adjudication panel review like its vote, with another label', () => {
+		const panel = (extra) => ({
+			...review,
+			decisionState: { ...review.decisionState, review: 'panel', panelReview: true, panelProcedure: true, ...extra }
+		});
+		hub.getFopUpdate.mockReturnValue(panel({ reviewVoteOpen: false }));
+		const before = lowerThird('A', {}).juryReview;
+		expect(before.revote).toMatchObject({ referees: ['empty', 'empty', 'empty'], jury: ['empty', 'empty', 'empty', 'empty'] });
+		expect(before.texts).toMatchObject({ revote: 'Adjudication Panel Review', status: 'Adjudication Panel Review' });
+
+		hub.getFopUpdate.mockReturnValue(panel({ reviewVoteOpen: true, reviewVoteCalled: true, jury: ['empty', 'empty', 'empty', 'empty'] }));
+		const voting = lowerThird('A', {}).juryReview;
+		expect(voting.revote.referees.concat(voting.revote.jury)).toEqual(before.revote.referees.concat(before.revote.jury));
+		expect(voting.texts.revote).toBe('Adjudication Panel Vote');
+
+		hub.getFopUpdate.mockReturnValue({ ...panel({ reviewVoteOpen: false }), juryDecisionsOnScoreboard: 'false' });
+		expect(lowerThird('A', {}).juryReview).toMatchObject({
+			revote: { referees: [], jury: [] }, texts: { revote: 'Adjudication Panel Review' }
+		});
+	});
+
 	it('keeps the jury votes private when the OWLCMS setting hides them', () => {
 		hub.getFopUpdate.mockReturnValue({ ...review, juryDecisionsOnScoreboard: 'false' });
 		const { reviewBoard } = attemptBar('A', {});
 		// as OWLCMS LowerThirdReview: no lights at all while the hidden vote is open
 		expect(reviewBoard).toMatchObject({ juryDecisions: [], decisions: [], juryLabel: 'Jury Deliberation' });
+		const { juryReview } = lowerThird('A', {});
+		expect(juryReview).toMatchObject({ revote: { referees: [], jury: [] }, texts: { revote: 'Jury Deliberation' } });
+		expect(juryReview.initial.jury).toEqual([]);
+		expect(juryReview.initial.referees).toEqual(['red', 'white', 'red']);
 	});
 });

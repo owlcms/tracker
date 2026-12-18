@@ -13,6 +13,9 @@ export default {
 	
 	// Whether this scoreboard requires athlete pictures
 	requiresPictures: false,
+
+	// the jury review is computed on the server, also for jury votes
+	refreshOnDecision: true,
 	
 	options: [
 		{
@@ -30,6 +33,14 @@ export default {
 			options: ['small', 'medium', 'large'],
 			default: 'medium',
 			description: 'Text size for athlete name and weight'
+		},
+		{
+			key: 'holdSeconds',
+			label: 'Result Hold (seconds)',
+			type: 'select',
+			options: ['5', '8', '10', '15'],
+			default: '8',
+			description: 'How long the final call stays before the current athlete returns'
 		}
 	]
 };
