@@ -3,6 +3,12 @@
 
 > #### ⚠ It is recommended to update OWLCMS to the latest stable version when updating Tracker.
 
+## 3.5
+- 3.5.0: The lower third shows the six attempts, the referee and jury decisions, and jury reviews with their votes, verdict and reason. It stays on the lift until the jury has voted, then for 8 seconds (`holdSeconds`).
+- 3.5.0: The attempt bar has the same layout as the OWLCMS current athlete display, and shows jury reviews and verdicts. The `showLeaders` and `showRecords` options, which no longer apply, were removed.
+- 3.5.0: During a jury review or a challenge, the attempt board shows the athlete under review with the attempt and weight.
+- 3.5.0: Uses tracker-core 2.3.0. With OWLCMS 69.2, a lift reversed by the jury is corrected as soon as the verdict is given.
+
 ## 3.4
 - 3.4.1: The attempt board shows the same jury and Adjudication Panel labels as OWLCMS, including the new discussion label, and the vote label once the vote is called.
 - 3.4.1: `/api/status` now lists the current HTTP and WebSocket endpoints and methods, and reports live WebSocket message counts instead of stale endpoint names and zeroes.
