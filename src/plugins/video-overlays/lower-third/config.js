@@ -1,6 +1,6 @@
 export default {
-	name: 'Lower Third - Minimal Status',
-	description: 'Minimal overlay showing current athlete, weight, timer, and decision lights. Transparent background for video overlay.',
+	name: 'Lower Third',
+	description: 'Lower third with current attempt, attempt results, decisions and review status.',
 	
 	// Category for grouping in the UI
 	category: 'video-overlay',
@@ -49,6 +49,50 @@ export default {
 			options: ['5', '8', '10', '15'],
 			default: '8',
 			description: 'How long the final call stays before the current athlete returns'
+		},
+		{
+			key: 'backgroundColor',
+			label: 'Background',
+			type: 'color',
+			default: '#000000',
+			group: 'colors',
+			groupLabel: 'colors'
+		},
+		{
+			key: 'backgroundOpacity',
+			label: 'Background Opacity (%)',
+			type: 'number',
+			// a slider beside this color box, without a header of its own
+			attachTo: 'backgroundColor',
+			min: 0,
+			max: 100,
+			default: 85,
+			group: 'colors',
+			groupLabel: 'colors'
+		},
+		{
+			key: 'timerColor',
+			label: 'Athlete Timer',
+			type: 'color',
+			default: '#fde047',
+			group: 'colors',
+			groupLabel: 'colors'
+		},
+		{
+			key: 'breakTimerColor',
+			label: 'Break Timer',
+			type: 'color',
+			default: '#87ceeb',
+			group: 'colors',
+			groupLabel: 'colors'
+		},
+		{
+			key: 'weightColor',
+			label: 'Requested Weight',
+			type: 'color',
+			default: '#2597f1',
+			group: 'colors',
+			groupLabel: 'colors'
 		}
 	]
 };

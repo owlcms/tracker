@@ -1110,7 +1110,7 @@
             {#if activeTab}
               <div class={getTabPanelClass(activeTab.groupName)} role="tabpanel">
                 {#each activeTab.options as option}
-                  {#if !option.hidden}
+                  {#if !option.hidden && !option.attachTo}
                     <div class="lumo-field" class:disabled-option={isOptionDisabled(option, scoreboardOptions[modalScoreboard.type][modalFop])}>
                       <label for="{modalScoreboard.type}-{modalFop}-{option.key}">
                         {option.label}
@@ -1214,6 +1214,27 @@
                               ? getModalText(modalScoreboard, 'booleanTrue', 'Yes')
                               : getModalText(modalScoreboard, 'booleanFalse', 'No')}
                           </label>
+                        </div>
+                      {:else if option.type === 'color'}
+                        <div style="display: flex; align-items: center; gap: 0.75rem">
+                          <input
+                            type="color"
+                            id="{modalScoreboard.type}-{modalFop}-{option.key}"
+                            bind:value={scoreboardOptions[modalScoreboard.type][modalFop][option.key]}
+                            disabled={isOptionDisabled(option, scoreboardOptions[modalScoreboard.type][modalFop])}
+                          />
+                          <!-- percent sliders attached to this color (opacity) -->
+                          {#each activeTab.options.filter((o) => o.attachTo === option.key) as attached (attached.key)}
+                            <input
+                              type="range"
+                              aria-label={attached.label}
+                              title={attached.label}
+                              bind:value={scoreboardOptions[modalScoreboard.type][modalFop][attached.key]}
+                              min={attached.min}
+                              max={attached.max}
+                            />
+                            <span>{scoreboardOptions[modalScoreboard.type][modalFop][attached.key]}%</span>
+                          {/each}
                         </div>
                       {:else if option.type === 'number'}
                         <input

@@ -35,6 +35,17 @@ function liftIndexOf(liftTypeKey, attemptNumber) {
 	return (String(liftTypeKey).toUpperCase() === 'SNATCH' ? 0 : 3) + Number(attemptNumber) - 1;
 }
 
+/** during a break: the session and its description, then the reason (OWLCMS sends "Session F1 &ndash; reason") */
+function breakInfo(fopUpdate) {
+	const parts = decodeEntities(fopUpdate.fullName).split(/\s+[–—]\s+/);
+	const session = parts.length > 1 ? parts.shift() : fopUpdate.sessionName || '';
+	return {
+		session,
+		description: decodeEntities(fopUpdate.sessionDescription),
+		reason: parts.join(' – ')
+	};
+}
+
 /** "Snatch #2", as during a review */
 function attemptLabel(liftIndex, lang) {
 	return formatLiftLabel(liftIndex, buildJuryReviewLabels(competitionHub.getTranslations({ locale: lang }) || {}));
@@ -87,7 +98,8 @@ function liftInfo(lift, lang) {
 		weight: lift.weight,
 		category: decodeEntities(lift.athlete.category),
 		attempt: attemptLabel(lift.liftIndex, lang),
-		attempts: attemptCells(lift.athlete)
+		attempts: attemptCells(lift.athlete),
+		total: lift.athlete.total ?? ''
 	};
 }
 
@@ -139,8 +151,9 @@ function juryBoards(fopUpdate, fopName, decision, lang) {
 	const labels = {
 		// the line has the referees and the jury; OWLCMS versions without the key have the referee label only
 		decisions: competitionHub.getTranslations({ locale: lang })?.Decisions || t('RefereeDecisions'),
-		snatch: t('Scoreboard.Snatch'),
-		cleanJerk: t('Scoreboard.Clean_and_Jerk'),
+		snatch: t('Snatch_short'),
+		cleanJerk: t('Clean_and_Jerk_short'),
+		total: t('Scoreboard.Total'),
 		kg: t('Scoreboard.KgSymbol').replace(/\\u00a0/g, '\u00a0')
 	};
 	const athletes = competitionHub.getSessionAthletes({ fopName }) || [];
@@ -161,6 +174,20 @@ function juryBoards(fopUpdate, fopName, decision, lang) {
 	return boards;
 }
 
+const DEFAULT_COLORS = { backgroundColor: '#000000', timerColor: '#fde047', breakTimerColor: '#87ceeb', weightColor: '#2597f1' };
+
+/** colours come from the URL and end up in a style attribute: only #rrggbb is accepted */
+function colorOptions(options) {
+	return Object.fromEntries(Object.entries(DEFAULT_COLORS).map(([key, fallback]) =>
+		[key, /^#[0-9a-f]{6}$/i.test(options[key]) ? options[key] : fallback]));
+}
+
+/** percent, 0 to 100 */
+function opacityOption(value) {
+	const percent = Number(value ?? 85);
+	return value === '' || !Number.isFinite(percent) ? 85 : Math.min(100, Math.max(0, percent));
+}
+
 export function getScoreboardData(fopName = 'A', options = {}) {
 	const fopUpdate = competitionHub.getFopUpdate({ fopName });
 	const databaseState = competitionHub.getDatabaseState();
@@ -173,8 +200,10 @@ export function getScoreboardData(fopName = 'A', options = {}) {
 	const holdSeconds = Number(options.holdSeconds ?? 8);
 	const lang = options.lang || options.language || 'en';
 
+	const colors = { ...colorOptions(options), backgroundOpacity: opacityOption(options.backgroundOpacity) };
+
 	// Build cache key based on competition data
-	const cacheKey = buildCacheKey({ fopName, includeFop: true, opts: { position, fontSize, lang, holdSeconds } });
+	const cacheKey = buildCacheKey({ fopName, includeFop: true, opts: { position, fontSize, lang, holdSeconds, ...colors } });
 
 	if (lowerThirdCache.has(cacheKey)) {
 		const cached = lowerThirdCache.get(cacheKey);
@@ -203,7 +232,7 @@ export function getScoreboardData(fopName = 'A', options = {}) {
 		displayMode: 'none',
 		sessionStatus: { isDone: false, sessionName: '', lastActivity: 0 },
 		status: 'waiting',
-		options: { position, fontSize, holdSeconds }
+		options: { position, fontSize, holdSeconds, ...colors }
 	};
 	}
 
@@ -216,23 +245,18 @@ export function getScoreboardData(fopName = 'A', options = {}) {
 	// Extract current athlete info
 	let currentAthleteInfo = null;
 	
-	// During interruption: use the break message from fullName
-	if (fopUpdate?.mode === 'INTERRUPTION' && fopUpdate?.fullName) {
-		let displayName = decodeEntities(fopUpdate.fullName);
-		// Then split on ndash or mdash and take the last part
-		const parts = displayName.split(/\s*[–—]\s*/);
-		if (parts.length > 1) {
-			displayName = parts[parts.length - 1];
-		}
+	const inBreak = fopUpdate?.mode === 'INTERRUPTION' || fopUpdate?.fopState === 'BREAK';
+	if (inBreak && fopUpdate?.fullName && (fopUpdate.mode === 'INTERRUPTION' || !sessionStatus.isDone)) {
+		const info = breakInfo(fopUpdate);
 		currentAthleteInfo = {
-			fullName: displayName,
+			fullName: info.reason,
 			teamName: '',
 			flagUrl: null,
-			weight: ''
+			weight: '',
+			break: info
 		};
 	} else if (fopUpdate?.fullName && !sessionStatus.isDone && fopUpdate?.mode !== 'INTERRUPTION') {
 		// Normal mode: use fullName from fopUpdate (athlete info)
-		// Only use fullName if mode is NOT interruption (avoid stale jury deliberation text)
 		// attempt: only when an athlete is announced; the other modes show a message
 		const lifting = !fopUpdate.mode || fopUpdate.mode === 'CURRENT_ATHLETE';
 		const athlete = findSessionAthlete(competitionHub.getSessionAthletes({ fopName }) || [], fopUpdate.currentAthleteKey);
@@ -243,7 +267,8 @@ export function getScoreboardData(fopName = 'A', options = {}) {
 			weight: fopUpdate.weight || '',
 			category: decodeEntities(athlete?.category || fopUpdate.categoryName),
 			attempt: lifting && fopUpdate.attemptNumber ? attemptLabel(liftIndexOf(fopUpdate.liftTypeKey, fopUpdate.attemptNumber), lang) : '',
-			attempts: attemptCells(athlete, true)
+			attempts: attemptCells(athlete, true),
+			total: athlete?.total ?? ''
 		};
 	}
 
@@ -260,7 +285,7 @@ export function getScoreboardData(fopName = 'A', options = {}) {
 		sessionStatus,
 		...juryBoards(fopUpdate, fopName, decision, lang),
 		status: 'ready',
-		options: { position, fontSize, holdSeconds }
+		options: { position, fontSize, holdSeconds, ...colors }
 	};
 
 	// Cache result (exclude volatile fields)
@@ -269,7 +294,7 @@ export function getScoreboardData(fopName = 'A', options = {}) {
 		currentAthleteInfo,
 		sessionStatus,
 		status: 'ready',
-		options: { position, fontSize, holdSeconds }
+		options: { position, fontSize, holdSeconds, ...colors }
 	});
 
 	if (lowerThirdCache.size > 3) {

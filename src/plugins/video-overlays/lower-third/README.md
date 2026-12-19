@@ -1,4 +1,4 @@
-# Lower Third - Minimal Status Overlay
+# Lower Third
 
 A transparent overlay scoreboard designed for live video streaming. Shows minimal information in the lower corner of the screen.
 

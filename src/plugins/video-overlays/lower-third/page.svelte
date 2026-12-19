@@ -127,7 +127,12 @@ export function shouldRenderFlag(url) {
 }
 </script>
 
-<div class="lower-third-overlay {positionClass} {fontSizeClass}">
+<div class="lower-third-overlay {positionClass} {fontSizeClass}"
+	style:--card-color={data.options?.backgroundColor}
+	style:--card-opacity={`${data.options?.backgroundOpacity ?? 85}%`}
+	style:--timer-color={data.options?.timerColor}
+	style:--break-timer-color={data.options?.breakTimerColor}
+	style:--weight-color={data.options?.weightColor}>
 	{#if shown}
 		<!-- The athlete card; it grows upwards as lines are added -->
 		<div class="athlete-card">
@@ -150,6 +155,8 @@ export function shouldRenderFlag(url) {
 					{#each shown.athlete.attempts.slice(0, 3) as attempt}<span class="attempt {attempt.status}">{attempt.value}</span>{/each}
 					<span class="lift-name second">{@html data.labels?.cleanJerk || ''}</span>
 					{#each shown.athlete.attempts.slice(3) as attempt}<span class="attempt {attempt.status}">{attempt.value}</span>{/each}
+					<span class="lift-name total-label">{@html data.labels?.total || ''}</span>
+					<span class="attempt total">{shown.athlete.total || ''}</span>
 				</div>
 			{/if}
 			{#if shown.decisions.referees.length || shown.decisions.jury.length}
@@ -173,14 +180,28 @@ export function shouldRenderFlag(url) {
 				</div>
 			{/if}
 		</div>
+	{:else if info?.break}
+		<!-- Break or interruption: the session on the first line, then the reason and the countdown -->
+		<div class="athlete-card">
+			{#if info.break.session || info.break.description}
+				<div class="card-line">
+					<span class="break-session">{info.break.session}</span>
+					<span class="break-session">{info.break.description}</span>
+				</div>
+			{/if}
+			<div class="card-line card-lift">
+				<span class="break-reason">{info.break.reason}</span>
+				{#if clock}<span class="card-clock" class:break={showBreakTimer} class:stop={isInterruption}>{clock}</span>{/if}
+			</div>
+		</div>
 	{:else if info || clock}
-		<!-- Break or interruption: the message, then the countdown on the second line -->
-		<div class="athlete-card" class:interruption={isInterruption}>
+		<!-- Another message, then the countdown on the second line -->
+		<div class="athlete-card">
 			{#if info}
 				<div class="card-line"><span class="card-name">{info.fullName}</span></div>
 			{/if}
 			{#if clock}
-				<div class="card-line card-lift"><span class="card-clock" class:break={showBreakTimer}>{clock}</span></div>
+				<div class="card-line card-lift"><span class="card-clock" class:break={showBreakTimer} class:stop={isInterruption}>{clock}</span></div>
 			{/if}
 		</div>
 	{/if}
@@ -242,12 +263,12 @@ export function shouldRenderFlag(url) {
 
 	/* Athlete card: one line per step */
 	.athlete-card {
-		min-width: min(44em, 100%);
+		min-width: min(48em, 100%);
 		max-width: 100%;
 		transform: scale(0.75);
 		transform-origin: bottom left;
 		overflow: hidden;
-		background: rgba(0, 0, 0, 0.85);
+		background: color-mix(in srgb, var(--card-color, #000000) var(--card-opacity, 85%), transparent);
 		border: 1px solid rgba(255, 255, 255, 0.1);
 		border-radius: 8px;
 		box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
@@ -281,13 +302,27 @@ export function shouldRenderFlag(url) {
 		gap: 2em;
 	}
 
+	/* the session and its description look the same */
+	.break-session {
+		font-size: 1.1em;
+		font-weight: 500;
+		white-space: nowrap;
+	}
+
+	.break-reason {
+		flex: 1;
+		min-width: 0;
+		font-size: 1.35em;
+		font-weight: 700;
+	}
+
 	/* the weight and clock colours of the OWLCMS "no grid" style (css/nogrid/colors.css) */
 	.card-lift {
 		min-height: 2.9em;
 	}
 
 	.card-weight {
-		color: #2597f1;
+		color: var(--weight-color, #2597f1);
 		font-size: 1.6em;
 		font-weight: 700;
 		line-height: 1;
@@ -295,7 +330,7 @@ export function shouldRenderFlag(url) {
 
 	.card-clock {
 		margin-inline-start: auto;
-		color: #fde047;
+		color: var(--timer-color, #fde047);
 		font-size: 1.6em;
 		font-weight: 700;
 		line-height: 1;
@@ -303,11 +338,12 @@ export function shouldRenderFlag(url) {
 	}
 
 	.card-clock.break {
-		color: skyblue;
+		color: var(--break-timer-color, #87ceeb);
 	}
 
-	.athlete-card.interruption {
-		background: rgba(220, 38, 38, 0.95);
+	/* STOP during an interruption */
+	.card-clock.stop {
+		color: #f97316;
 	}
 
 	/* the six attempts; good and failed lifts as in the OWLCMS "no grid" style */
@@ -320,7 +356,8 @@ export function shouldRenderFlag(url) {
 		white-space: nowrap;
 	}
 
-	.lift-name.second {
+	.lift-name.second,
+	.lift-name.total-label {
 		margin-inline-start: auto;
 		padding-inline-start: 1em;
 	}
@@ -332,6 +369,11 @@ export function shouldRenderFlag(url) {
 		background: rgba(255, 255, 255, 0.1);
 		line-height: 1.5;
 		text-align: center;
+	}
+
+	.attempt.total {
+		font-weight: 700;
+		background: rgba(255, 255, 255, 0.18);
 	}
 
 	.attempt.good {
