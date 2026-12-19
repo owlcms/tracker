@@ -38,7 +38,7 @@
 	}
 
 	// Get position classes
-	$: positionClass = data.options?.position || 'bottom-right';
+	$: positionClass = data.options?.position || 'bottom-left';
 	$: fontSizeClass = `font-${data.options?.fontSize || 'medium'}`;
 
 	// Display mode determines what shows on the right side
@@ -202,12 +202,15 @@ export function shouldRenderFlag(url) {
 		bottom: 0;
 		right: 0;
 		left: 0;
+		justify-content: flex-end;
 	}
 
 	.bottom-left {
 		bottom: 0;
 		left: 0;
 		right: 0;
+		justify-content: flex-start;
+		padding: 3rem;
 	}
 
 	.top-right {
@@ -215,6 +218,7 @@ export function shouldRenderFlag(url) {
 		top: 0;
 		right: 0;
 		left: 0;
+		justify-content: flex-end;
 	}
 
 	.top-left {
@@ -222,7 +226,12 @@ export function shouldRenderFlag(url) {
 		top: 0;
 		left: 0;
 		right: 0;
+		justify-content: flex-start;
 	}
+
+	.bottom-right .athlete-card { transform-origin: bottom right; }
+	.top-right .athlete-card { transform-origin: top right; }
+	.top-left .athlete-card { transform-origin: top left; }
 
 	.team-flag {
 		height: 1.2rem;
@@ -235,6 +244,8 @@ export function shouldRenderFlag(url) {
 	.athlete-card {
 		min-width: min(44em, 100%);
 		max-width: 100%;
+		transform: scale(0.75);
+		transform-origin: bottom left;
 		overflow: hidden;
 		background: rgba(0, 0, 0, 0.85);
 		border: 1px solid rgba(255, 255, 255, 0.1);

@@ -168,7 +168,7 @@ export function getScoreboardData(fopName = 'A', options = {}) {
 	const learningMode = process.env.LEARNING_MODE === 'true';
 
 	// Parse options
-	const position = options.position || 'bottom-right';
+	const position = options.position || 'bottom-left';
 	const fontSize = options.fontSize || 'medium';
 	const holdSeconds = Number(options.holdSeconds ?? 8);
 	const lang = options.lang || 'en';

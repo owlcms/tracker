@@ -23,7 +23,7 @@ export default {
 			label: 'Position',
 			type: 'select',
 			options: ['bottom-right', 'bottom-left', 'top-right', 'top-left'],
-			default: 'bottom-right',
+			default: 'bottom-left',
 			description: 'Screen position for the overlay'
 		},
 		{
