@@ -4,6 +4,9 @@
 > #### ⚠ It is recommended to update OWLCMS to the latest stable version when updating Tracker.
 
 ## 3.5
+- 3.5.1: Lower third: smaller, bottom left by default, with a total column. A Colors tab sets the background and its opacity, the timers and the requested weight.
+- 3.5.1: Lower third: breaks show the session and description, then the reason and the countdown, or STOP in orange.
+- 3.5.1: The language can be selected for the lower third and the attempt bar.
 - 3.5.0: The lower third shows the six attempts, the referee and jury decisions, and jury reviews with their votes, verdict and reason. It stays on the lift until the jury has voted, then for 8 seconds (`holdSeconds`).
 - 3.5.0: The attempt bar has the same layout as the OWLCMS current athlete display, and shows jury reviews and verdicts. The `showLeaders` and `showRecords` options, which no longer apply, were removed.
 - 3.5.0: During a jury review or a challenge, the attempt board shows the athlete under review with the attempt and weight.
