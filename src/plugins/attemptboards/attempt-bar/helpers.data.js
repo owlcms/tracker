@@ -190,7 +190,7 @@ function platformBoard(fopName, fopUpdate, decision, lang, showJury) {
 
 export function getScoreboardData(fopName = 'A', options = {}) {
 	const fopUpdate = getFopUpdate(fopName);
-	const lang = options.lang || 'en';
+	const lang = options.lang || options.language || 'en';
 	const t = (key) => competitionHub.translate(key, lang);
 	const { timer, breakTimer, decision } = extractTimerAndDecisionState(fopUpdate, fopName);
 	const showJury = showJuryOnScoreboard(fopUpdate);

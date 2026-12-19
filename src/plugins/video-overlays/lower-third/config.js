@@ -19,6 +19,14 @@ export default {
 	
 	options: [
 		{
+			key: 'language',
+			label: 'Language',
+			type: 'select',
+			options: 'dynamic:locales',
+			default: 'en',
+			description: 'Choose scoreboard text language'
+		},
+		{
 			key: 'position',
 			label: 'Position',
 			type: 'select',

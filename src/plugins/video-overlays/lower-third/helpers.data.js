@@ -171,7 +171,7 @@ export function getScoreboardData(fopName = 'A', options = {}) {
 	const position = options.position || 'bottom-left';
 	const fontSize = options.fontSize || 'medium';
 	const holdSeconds = Number(options.holdSeconds ?? 8);
-	const lang = options.lang || 'en';
+	const lang = options.lang || options.language || 'en';
 
 	// Build cache key based on competition data
 	const cacheKey = buildCacheKey({ fopName, includeFop: true, opts: { position, fontSize, lang, holdSeconds } });

@@ -24,5 +24,14 @@ export default {
 	refreshOnDecision: true,
 	
 	// User-configurable options
-	options: []
+	options: [
+		{
+			key: 'language',
+			label: 'Language',
+			type: 'select',
+			options: 'dynamic:locales',
+			default: 'en',
+			description: 'Choose scoreboard text language'
+		}
+	]
 };
