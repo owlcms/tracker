@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-REVISION="${1:-3.4.1}"
+REVISION="${1:-3.5.1}"
+TRACKER_CORE="${2:-2.3.0}"
 # Usage: ./release.sh [tracker-version] [tracker-core-version] [tracker-core-branch] [--submodules]
 # If the tracker-core tag does not exist, the tracker release calls ../tracker-core/release.sh
 # with TRACKER_CORE and TRACKER_CORE_BRANCH before pinning the resulting tag.
-TRACKER_CORE="${2:-}"
+
 EXPECTED_BRANCH="${RELEASE_BRANCH:-main}"
 TRACKER_CORE_BRANCH="${3:-master}"
 set -euo pipefail
