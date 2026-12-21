@@ -205,6 +205,29 @@
     return fop ?? '';
   }
 
+  // A plugin with options saved per platform has two dialogs: the event settings, for all platforms, and the
+  // settings of each platform. Other plugins have one dialog with all their options.
+  function hasPlatformSettings(scoreboard) {
+    return !isCompetitionWideScoreboard(scoreboard) && !scoreboard?.standalone
+      && (scoreboard?.options || []).some((option) => option.perPlatform);
+  }
+
+  function optionsInDialog(scoreboard, fop = '') {
+    const options = scoreboard?.options || [];
+    if (!hasPlatformSettings(scoreboard)) return options;
+    return options.filter((option) => (fop ? option.perPlatform : !option.perPlatform));
+  }
+
+  // what a page or action of a platform gets: its own settings, and the event settings shared by all platforms
+  function optionsFor(type, fop = '') {
+    const own = scoreboardOptions[type]?.[getOptionContextKey(fop)] || {};
+    const scoreboard = data.scoreboards.find((candidate) => candidate.type === type);
+    if (!fop || !hasPlatformSettings(scoreboard)) return own;
+    const event = scoreboardOptions[type]?.[''] || {};
+    const eventKeys = (scoreboard.options || []).filter((option) => !option.perPlatform).map((option) => option.key);
+    return { ...own, ...Object.fromEntries(eventKeys.filter((key) => key in event).map((key) => [key, event[key]])) };
+  }
+
   function isCompetitionWideScoreboard(scoreboard) {
     return scoreboard?.fopRequired === false;
   }
@@ -235,6 +258,10 @@
   }
 
   function getModalContextLabel(scoreboard, fop = '') {
+    if (hasPlatformSettings(scoreboard)) {
+      return fop ? `Platform ${fop}` : 'Event Settings';
+    }
+
     if (scoreboard?.type === 'iwf-results') {
       return 'Extract';
     }
@@ -263,7 +290,7 @@
     data.scoreboards.forEach((scoreboard) => {
       initialOptions[scoreboard.type] = {};
 
-      if (isCompetitionWideScoreboard(scoreboard) || scoreboard.standalone) {
+      if (isCompetitionWideScoreboard(scoreboard) || scoreboard.standalone || hasPlatformSettings(scoreboard)) {
         initialOptions[scoreboard.type][''] = getOptionDefaults(scoreboard);
       }
 
@@ -289,7 +316,7 @@
     
     modalScoreboard = scoreboard;
     modalFop = optionKey;
-    const optionTabs = getOptionTabs(scoreboard, scoreboardOptions[scoreboard.type][optionKey]);
+    const optionTabs = getOptionTabs(scoreboard, scoreboardOptions[scoreboard.type][optionKey], optionKey);
     activeOptionTab = optionTabs[0]?.groupName || null;
     showModal = true;
 
@@ -305,8 +332,8 @@
     activeOptionTab = null;
   }
 
-  function getOptionTabs(scoreboard, values) {
-    const options = (scoreboard?.options || []).filter((option) => isOptionVisible(option, values));
+  function getOptionTabs(scoreboard, values, fop = '') {
+    const options = optionsInDialog(scoreboard, fop).filter((option) => isOptionVisible(option, values));
     const groupNames = [...new Set(options.filter((option) => option.group).map((option) => option.group))];
 
     if (groupNames.length === 0) {
@@ -372,8 +399,7 @@
   }
   
   async function openScoreboard(type, fop, withOptions = false) {
-    const optionKey = getOptionContextKey(fop);
-    const options = scoreboardOptions[type]?.[optionKey] || {};
+    const options = optionsFor(type, fop);
     const url = getScoreboardUrl(type, fop);
     if (type === 'replays') {
       try {
@@ -514,8 +540,7 @@
   });
 
   function getScoreboardUrl(type, fop) {
-    const optionKey = getOptionContextKey(fop);
-    const options = scoreboardOptions[type]?.[optionKey] || {};
+    const options = optionsFor(type, fop);
     const params = new URLSearchParams();
     
     // Find the scoreboard config to get default values
@@ -596,7 +621,10 @@
 
   async function saveOptionDefaults() {
     if (!modalScoreboard) return;
-    const optionSnapshot = { ...(scoreboardOptions[modalScoreboard.type]?.[modalFop] || {}) };
+    const values = scoreboardOptions[modalScoreboard.type]?.[modalFop] || {};
+    // a dialog saves what it shows: the event settings for all platforms, or the settings of its platform
+    const shownKeys = optionsInDialog(modalScoreboard, modalFop).map((option) => option.key);
+    const optionSnapshot = Object.fromEntries(Object.entries(values).filter(([key]) => shownKeys.includes(key)));
     const result = await callPluginAction(modalScoreboard.type, 'saveOptions', modalFop, {
       optionValues: optionSnapshot
     });
@@ -613,8 +641,7 @@
    * @param {string} fop - The FOP name
    */
   async function callPluginAction(pluginType, action, fop, { download = false, silent = false, optionValues = null } = {}) {
-    const optionKey = getOptionContextKey(fop);
-    const options = optionValues || scoreboardOptions[pluginType]?.[optionKey] || {};
+    const options = optionValues || optionsFor(pluginType, fop);
     const params = new URLSearchParams();
     const bodyValues = {};
     
@@ -629,8 +656,9 @@
       }
     });
     
-    // Add platform from the FOP parameter
+    // Add platform from the FOP parameter: fop is the platform the action and its saved options are for
     if (fop) {
+      params.append('fop', fop);
       params.append('platform', fop);
     }
     
@@ -1016,6 +1044,20 @@
                           </div>
                         </div>
                       {:else if confirmedFops}
+                        {#if hasPlatformSettings(scoreboard)}
+                          <div class="fop-list event-settings">
+                            <div class="fop-row">
+                              <button
+                                type="button"
+                                class="lumo-btn lumo-btn-secondary event-settings-btn"
+                                on:click={() => openOptionsModal(scoreboard, '')}
+                                title="Settings shared by all platforms"
+                              >
+                                Event Settings
+                              </button>
+                            </div>
+                          </div>
+                        {/if}
                         <div class="fop-subheading">Select Platform</div>
                         <div class="fop-list">
                           {#each data.fops as fop}
@@ -1093,7 +1135,7 @@
 
         <div class="lumo-dialog-body">
           {#if modalScoreboard.options && modalScoreboard.options.length > 0}
-            {@const optionTabs = getOptionTabs(modalScoreboard, scoreboardOptions[modalScoreboard.type][modalFop])}
+            {@const optionTabs = getOptionTabs(modalScoreboard, scoreboardOptions[modalScoreboard.type][modalFop], modalFop)}
             {@const activeTab = optionTabs.find((tab) => tab.groupName === activeOptionTab) || optionTabs[0]}
             {#if optionTabs.length > 1}
               <div class="lumo-tabs" role="tablist" aria-label="Configuration option groups">
@@ -1275,12 +1317,14 @@
                 type="button"
                 class="lumo-btn lumo-btn-secondary"
                 on:click={saveOptionDefaults}
-                title={getModalText(modalScoreboard, 'saveDefaultsTitle', 'Save the current values as defaults for this plugin (applies to all FOPs).')}
+                title={hasPlatformSettings(modalScoreboard)
+                  ? (modalFop ? `Save these settings for Platform ${modalFop}` : 'Save these settings for all platforms')
+                  : getModalText(modalScoreboard, 'saveDefaultsTitle', 'Save the current values as defaults for this plugin (applies to all FOPs).')}
               >
                 {getModalText(modalScoreboard, 'saveDefaults', 'Save as Defaults')}
               </button>
             {/if}
-            {#each getModalActions(modalScoreboard) as actionDef}
+            {#each (hasPlatformSettings(modalScoreboard) && !modalFop ? [] : getModalActions(modalScoreboard)) as actionDef}
               <button
                 type="button"
                 class="lumo-btn lumo-btn-secondary"
@@ -1306,9 +1350,11 @@
             <button type="button" class="lumo-btn lumo-btn-tertiary" on:click={closeModal}>
               {getModalText(modalScoreboard, 'cancel', 'Cancel')}
             </button>
-            <button type="button" class="lumo-btn lumo-btn-primary" on:click={() => openScoreboard(modalScoreboard.type, modalFop, true)}>
-              {getModalText(modalScoreboard, 'openScoreboard', 'Open')}
-            </button>
+            {#if !(hasPlatformSettings(modalScoreboard) && !modalFop)}
+              <button type="button" class="lumo-btn lumo-btn-primary" on:click={() => openScoreboard(modalScoreboard.type, modalFop, true)}>
+                {getModalText(modalScoreboard, 'openScoreboard', 'Open')}
+              </button>
+            {/if}
           </div>
         </div>
       </div>
@@ -1478,6 +1524,15 @@
 
   .document-card .fop-link {
     flex: 0 0 auto;
+  }
+
+  /* the settings shared by all platforms, above the platform list */
+  .event-settings {
+    margin-bottom: var(--lumo-space-s);
+  }
+
+  .event-settings-btn {
+    flex: 1;
   }
 
   .fop-wait-pill {
