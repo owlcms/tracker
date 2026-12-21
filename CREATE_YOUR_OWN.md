@@ -277,6 +277,12 @@ export default {
 };
 ```
 
+To show an option only for certain selections, add a condition such as
+`visibleWhen: { design: 'angled' }` to that option. All listed option keys
+must match their specified values exactly. The dialog updates immediately when
+a value changes and retains hidden values, including when opening a display or
+saving defaults.
+
 ### `helpers.data.js` - Server-Side Processing
 
 This is where all data manipulation happens:

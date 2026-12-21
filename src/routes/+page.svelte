@@ -5,6 +5,7 @@
   import { invalidateAll } from '$app/navigation';
   import { onMount } from 'svelte';
   import { openReplaysPage } from '../plugins/jury/replays/token-session.js';
+  import { isOptionVisible } from '$lib/option-visibility.js';
   export let data;
   
   // Store option selections per scoreboard type AND per FOP
@@ -288,7 +289,7 @@
     
     modalScoreboard = scoreboard;
     modalFop = optionKey;
-    const optionTabs = getOptionTabs(scoreboard);
+    const optionTabs = getOptionTabs(scoreboard, scoreboardOptions[scoreboard.type][optionKey]);
     activeOptionTab = optionTabs[0]?.groupName || null;
     showModal = true;
 
@@ -304,8 +305,8 @@
     activeOptionTab = null;
   }
 
-  function getOptionTabs(scoreboard) {
-    const options = scoreboard?.options || [];
+  function getOptionTabs(scoreboard, values) {
+    const options = (scoreboard?.options || []).filter((option) => isOptionVisible(option, values));
     const groupNames = [...new Set(options.filter((option) => option.group).map((option) => option.group))];
 
     if (groupNames.length === 0) {
@@ -1092,7 +1093,7 @@
 
         <div class="lumo-dialog-body">
           {#if modalScoreboard.options && modalScoreboard.options.length > 0}
-            {@const optionTabs = getOptionTabs(modalScoreboard)}
+            {@const optionTabs = getOptionTabs(modalScoreboard, scoreboardOptions[modalScoreboard.type][modalFop])}
             {@const activeTab = optionTabs.find((tab) => tab.groupName === activeOptionTab) || optionTabs[0]}
             {#if optionTabs.length > 1}
               <div class="lumo-tabs" role="tablist" aria-label="Configuration option groups">
