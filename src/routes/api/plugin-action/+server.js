@@ -97,7 +97,7 @@ async function handleRequest(url, optionParams = url.searchParams) {
           message: `Plugin "${pluginName}" has persistOptions disabled`
         }, { status: 400 });
       }
-      result = scoreboardRegistry.saveOptionDefaults(pluginName, options);
+      result = scoreboardRegistry.saveOptionDefaults(pluginName, options, options.fop || '');
       if (result.success) {
         result = {
           ...result,

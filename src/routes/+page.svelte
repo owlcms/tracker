@@ -190,10 +190,12 @@
     expandedCategory = expandedCategory === category ? null : category;
   }
 
-  function getOptionDefaults(scoreboard) {
+  // the saved defaults, and for the options saved per platform, the value saved for this platform
+  function getOptionDefaults(scoreboard, fop = '') {
     const optionDefaults = {};
     scoreboard?.options?.forEach((opt) => {
-      optionDefaults[opt.key] = opt.default;
+      const platformValue = fop && opt.perPlatform && opt.platforms && Object.prototype.hasOwnProperty.call(opt.platforms, fop);
+      optionDefaults[opt.key] = platformValue ? opt.platforms[fop] : opt.default;
     });
     return optionDefaults;
   }
@@ -265,7 +267,7 @@
       }
 
       data.fops?.forEach((fop) => {
-        initialOptions[scoreboard.type][fop] = getOptionDefaults(scoreboard);
+        initialOptions[scoreboard.type][fop] = getOptionDefaults(scoreboard, fop);
       });
     });
 
@@ -281,7 +283,7 @@
       scoreboardOptions[scoreboard.type] = {};
     }
     if (!scoreboardOptions[scoreboard.type][optionKey]) {
-      scoreboardOptions[scoreboard.type][optionKey] = getOptionDefaults(scoreboard);
+      scoreboardOptions[scoreboard.type][optionKey] = getOptionDefaults(scoreboard, optionKey);
     }
     
     modalScoreboard = scoreboard;

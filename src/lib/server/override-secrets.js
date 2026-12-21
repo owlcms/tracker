@@ -11,7 +11,7 @@ import { decryptSecret, encryptSecret, isEncrypted } from './secret-store.js';
 
 const OVERRIDE_HEADER = [
 	'// Runtime default overrides for this plugin.',
-	'// The tracker reads only options[].default from this file.',
+	'// The tracker reads only options[].default, and options[].platforms for the options saved per platform.',
 	'// Password options are encrypted with ~/.owlcms/tracker.aes.',
 	'// JSON5 syntax: comments and trailing commas are allowed.',
 	''
@@ -25,6 +25,35 @@ export function writeOverrideFile(writePath, payload) {
 /** The value to write for an option: encrypted for password options, unchanged otherwise. */
 export function valueForStorage(option, value) {
 	return option?.type === 'password' ? encryptSecret(value) : value;
+}
+
+/**
+ * The entries of the override file once `suppliedOptions` are saved, secrets encrypted.
+ * An option declared `perPlatform: true` is saved for the platform `fop` only, when one is given; the values saved
+ * for the other platforms, and the options not supplied, are kept as `stored` has them.
+ *
+ * @param {Array} declaredOptions the options the plugin declares
+ * @param {Map<string, object>} stored the entries of the file as it is, by key
+ * @param {object} suppliedOptions the values to save, by key
+ * @param {string} fop the platform the values were chosen for, or '' for all platforms
+ */
+export function savedOptionEntries(declaredOptions, stored, suppliedOptions, fop = '') {
+	const savedKeys = [];
+	const entries = declaredOptions.filter((opt) => opt?.key).map((opt) => {
+		const previous = stored.get(opt.key);
+		if (!Object.prototype.hasOwnProperty.call(suppliedOptions, opt.key)) return previous || null;
+		savedKeys.push(opt.key);
+		const value = valueForStorage(opt, suppliedOptions[opt.key]);
+		if (opt.perPlatform && fop) {
+			return {
+				key: opt.key,
+				...(previous && Object.prototype.hasOwnProperty.call(previous, 'default') ? { default: previous.default } : {}),
+				platforms: { ...(previous?.platforms || {}), [fop]: value }
+			};
+		}
+		return { key: opt.key, default: value, ...(previous?.platforms ? { platforms: previous.platforms } : {}) };
+	});
+	return { savedKeys, payload: { options: entries.filter(Boolean) } };
 }
 
 /** A saved default that cannot be decrypted here becomes empty, so the user is asked to type it again. */

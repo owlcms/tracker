@@ -32,14 +32,14 @@ describe('saving plugin options', () => {
 			const request = jsonRequest(url, { replayToken: token });
 			const response = await POST({ url, request });
 			expect(response.status).toBe(200);
-			expect(registry.saveOptionDefaults).toHaveBeenLastCalledWith('replays', { replayToken: token });
+			expect(registry.saveOptionDefaults).toHaveBeenLastCalledWith('replays', { replayToken: token }, '');
 		}
 	});
 
 	it('retains existing GET action support', async () => {
 		const url = new URL('http://tracker.test/api/plugin-action?plugin=replays&action=saveOptions&replayToken=legacy');
 		expect((await GET({ url })).status).toBe(200);
-		expect(registry.saveOptionDefaults).toHaveBeenCalledWith('replays', { replayToken: 'legacy' });
+		expect(registry.saveOptionDefaults).toHaveBeenCalledWith('replays', { replayToken: 'legacy' }, '');
 	});
 
 	it('passes body options to any action and keeps them out of the URL', async () => {

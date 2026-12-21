@@ -17,7 +17,7 @@
 
 import { bumpCacheEpoch } from './cache-epoch.js';
 import { competitionHub } from './competition-hub.js';
-import { protectStoredSecrets, revealSecretDefault, valueForStorage, writeOverrideFile } from './override-secrets.js';
+import { protectStoredSecrets, revealSecretDefault, savedOptionEntries, writeOverrideFile } from './override-secrets.js';
 import { existsSync, readFileSync, readdirSync, statSync } from 'fs';
 import { dirname, resolve, join } from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
@@ -81,24 +81,32 @@ function applyConfigOverrideDefaults(config, overrideConfig) {
 	}
 
 	const defaultsByKey = new Map();
+	// values saved for one platform, for the options declared perPlatform
+	const platformsByKey = new Map();
 	for (const option of overrideConfig.options) {
-		if (!option?.key || !Object.prototype.hasOwnProperty.call(option, 'default')) continue;
-		defaultsByKey.set(option.key, option.default);
+		if (!option?.key) continue;
+		if (Object.prototype.hasOwnProperty.call(option, 'default')) defaultsByKey.set(option.key, option.default);
+		if (option.platforms && typeof option.platforms === 'object') platformsByKey.set(option.key, option.platforms);
 	}
 
-	if (defaultsByKey.size === 0) {
+	if (defaultsByKey.size === 0 && platformsByKey.size === 0) {
 		return { config: merged, overriddenKeys: [] };
 	}
 
+	const reveal = (option, value) => (option.type === 'password' ? revealSecretDefault(option.key, value) : value);
 	const overriddenKeys = [];
 	merged.options = merged.options.map((option) => {
-		if (!option?.key || !defaultsByKey.has(option.key)) return option;
+		if (!option?.key) return option;
+		const hasDefault = defaultsByKey.has(option.key);
+		const platforms = option.perPlatform ? platformsByKey.get(option.key) : null;
+		if (!hasDefault && !platforms) return option;
 		overriddenKeys.push(option.key);
 		return {
 			...option,
-			default: option.type === 'password'
-				? revealSecretDefault(option.key, defaultsByKey.get(option.key))
-				: defaultsByKey.get(option.key)
+			...(hasDefault ? { default: reveal(option, defaultsByKey.get(option.key)) } : {}),
+			...(platforms
+				? { platforms: Object.fromEntries(Object.entries(platforms).map(([fop, value]) => [fop, reveal(option, value)])) }
+				: {})
 		};
 	});
 
@@ -541,9 +549,12 @@ class ScoreboardRegistry {
 	 * (or updating) a sibling config-override.json5 file. Only keys that the
 	 * plugin actually declares as options are saved.
 	 *
+	 * Options declared `perPlatform: true` are saved for the platform `fop` only, when one is given; the values
+	 * saved for the other platforms are kept.
+	 *
 	 * Returns { success, path, savedKeys } on success or { success: false, error }.
 	 */
-	saveOptionDefaults(type, suppliedOptions = {}) {
+	saveOptionDefaults(type, suppliedOptions = {}, fop = '') {
 		const scoreboard = this.scoreboards.get(type);
 		if (!scoreboard) {
 			return { success: false, error: 'plugin_not_found' };
@@ -559,23 +570,27 @@ class ScoreboardRegistry {
 			return { success: false, error: 'no_writable_location' };
 		}
 
-		const savedKeys = [];
+		// what is saved already, as stored (secrets still encrypted): the values of the other platforms are kept
+		const stored = new Map();
+		try {
+			if (existsSync(writePath)) {
+				for (const entry of JSON5.parse(readFileSync(writePath, 'utf8'))?.options || []) {
+					if (entry?.key) stored.set(entry.key, entry);
+				}
+			}
+		} catch (err) {
+			return { success: false, error: 'read_failed', message: `Could not read ${writePath}: ${err.message}` };
+		}
+
+		let savedKeys;
 		let payload;
 		try {
-			payload = {
-				options: declaredOptions
-					.filter((opt) => opt?.key && Object.prototype.hasOwnProperty.call(suppliedOptions, opt.key))
-					.map((opt) => {
-						savedKeys.push(opt.key);
-						const value = suppliedOptions[opt.key];
-						return { key: opt.key, default: valueForStorage(opt, value) };
-					})
-			};
+			({ savedKeys, payload } = savedOptionEntries(declaredOptions, stored, suppliedOptions, fop));
 		} catch (err) {
 			return { success: false, error: 'encryption_failed', message: `Could not encrypt a saved secret: ${err.message}` };
 		}
 
-		if (payload.options.length === 0) {
+		if (savedKeys.length === 0) {
 			return { success: false, error: 'no_matching_options' };
 		}
 

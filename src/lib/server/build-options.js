@@ -44,6 +44,16 @@ export function buildOptions({ scoreboard, url, reservedKeys = new Set(), regist
 		}
 	}
 
+	// 2b. An option saved for one platform (perPlatform: true) takes the value saved for the platform asked for
+	const fop = url.searchParams.get('fop');
+	if (fop && Array.isArray(scoreboard?.config?.options)) {
+		for (const opt of scoreboard.config.options) {
+			if (opt.key && opt.perPlatform && opt.platforms && Object.prototype.hasOwnProperty.call(opt.platforms, fop)) {
+				options[opt.key] = opt.platforms[fop];
+			}
+		}
+	}
+
 	// 3. Override with URL parameters (skip reserved keys)
 	for (const [key, value] of url.searchParams.entries()) {
 		if (reservedKeys.has(key)) continue;
