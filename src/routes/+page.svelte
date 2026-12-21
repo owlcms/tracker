@@ -1289,7 +1289,7 @@
                 {actionDef.label}
               </button>
             {/each}
-            {#if modalScoreboard?.config?.pages?.length > 0}
+            {#if modalScoreboard?.config?.pages?.some((page) => page.component === 'page-export.svelte')}
               <button
                 type="button"
                 class="lumo-btn lumo-btn-secondary"
