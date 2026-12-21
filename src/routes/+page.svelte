@@ -686,7 +686,7 @@
 
       const result = await response.json();
 
-      mergeOptionChoices(pluginType, optionKey, result.optionChoices);
+      mergeOptionChoices(pluginType, getOptionContextKey(fop), result.optionChoices);
 
       if (silent) {
         if (!result.success) {
