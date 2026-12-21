@@ -6,15 +6,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { protectStoredSecrets, revealSecretDefault, valueForStorage } from '../src/lib/server/override-secrets.js';
 import { isEncrypted } from '../src/lib/server/secret-store.js';
 import replaysConfig from '../src/plugins/jury/replays/config.js';
-import ledwallConfig from '../src/plugins/OBS/ledwall/config.js';
-import streamingConfig from '../src/plugins/OBS/streaming/config.js';
+import streamControlConfig from '../src/plugins/OBS/stream-control/config.js';
 
 const SECRETS = {
-	streaming: ['obsPassword', 'streamKey', 'replayToken'],
-	ledwall: ['obsPassword', 'replayToken'],
+	'stream-control': ['obsPassword', 'replayToken'],
 	replays: ['replayToken']
 };
-const configs = { streaming: streamingConfig, ledwall: ledwallConfig, replays: replaysConfig };
+const configs = { 'stream-control': streamControlConfig, replays: replaysConfig };
 
 describe('encrypted option defaults', () => {
 	let home;
@@ -48,7 +46,7 @@ describe('encrypted option defaults', () => {
 		expect(valueForStorage(text, 'visible')).toBe('visible');
 	});
 
-	it.each(['streaming', 'ledwall'])('encrypts secrets saved in plain text in the %s override file', (plugin) => {
+	it.each(['stream-control'])('encrypts secrets saved in plain text in the %s override file', (plugin) => {
 		const path = join(home, 'config-override.json5');
 		const options = configs[plugin].options.filter((option) => option.type === 'text').slice(0, 2)
 			.map((option) => ({ key: option.key, default: `visible-${option.key}` }))
