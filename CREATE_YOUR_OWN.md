@@ -283,6 +283,22 @@ must match their specified values exactly. The dialog updates immediately when
 a value changes and retains hidden values, including when opening a display or
 saving defaults.
 
+Select options can use `refreshAction` to obtain choices from a plugin action.
+The action returns `optionChoices: { optionKey: [{ value, label }] }`.
+An `actions` entry on the select can set `upload: true`, `accept` (a browser
+file-picker filter), and `maxFileBytes` (the maximum file size in bytes).
+The server-side action receives `fileName` and base64 `fileContent` and must
+independently validate the file, size, destination, and permissions.
+
+An upload action may set `confirmOverwrite: true`. On an initial request it
+receives `overwrite: false`; if it returns `{ success: false, error:
+'file_exists' }`, Tracker asks for confirmation and retries the same file with
+`overwrite: true` only when confirmed. The plugin decides whether a conflict
+exists and must refuse unconfirmed overwrites. A successful action may return
+`optionValues` with declared option keys to update the current dialog, and
+`optionChoices` to refresh select choices. These updates do not save defaults;
+the user must choose **Save as Defaults** separately.
+
 ### `helpers.data.js` - Server-Side Processing
 
 This is where all data manipulation happens:
