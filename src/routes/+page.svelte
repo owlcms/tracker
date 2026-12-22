@@ -474,7 +474,7 @@
       }
     });
     
-    const url = `/${exportPageKey}?${params.toString()}`;
+    const url = `/${type}/${exportPageKey}?${params.toString()}`;
     window.open(url, '_blank', 'noopener,noreferrer');
     closeModal();
   }

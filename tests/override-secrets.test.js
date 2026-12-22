@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { protectStoredSecrets, revealSecretDefault, valueForStorage } from '../src/lib/server/override-secrets.js';
 import { isEncrypted } from '../src/lib/server/secret-store.js';
 import replaysConfig from '../src/plugins/jury/replays/config.js';
-import streamControlConfig from '../src/plugins/OBS/stream-control/config.js';
+import streamControlConfig from '../src/plugins/OBS/stream-core/config.js';
 
 const SECRETS = {
 	'stream-control': ['obsPassword', 'replayToken'],

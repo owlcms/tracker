@@ -5,9 +5,11 @@
  * /lifting-order?fop=Platform_A&showRecords=true
  * /results?fop=Platform_B&sortBy=sinclair
  * /team-rankings?fop=Platform_C&showTop=5
+ * /team-scoreboard/team-export?fop=Platform_A (an additional page, config.pages)
  */
 
 import { scoreboardRegistry } from '$lib/server/scoreboard-registry.js';
+import { isHidden } from '$lib/server/plugin-delegation.js';
 import { competitionHub } from '$lib/server/competition-hub.js';
 import { buildOptions } from '$lib/server/build-options.js';
 import { refreshResourcesForDocuments } from '$lib/server/document-refresh.js';
@@ -23,7 +25,7 @@ export async function load({ params, url }) {
 		
 		// Check if scoreboard exists
 		const scoreboard = scoreboardRegistry.getScoreboard(type);
-		if (!scoreboard) {
+		if (!scoreboard || isHidden(scoreboard.config)) {
 			throw error(404, {
 				message: `Scoreboard type "${type}" not found`,
 				available: scoreboardRegistry.getAllScoreboards().map(s => s.type)

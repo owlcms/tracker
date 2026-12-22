@@ -152,7 +152,7 @@ src/
 │   │   └── SystemStatus.svelte        # Connection status
 │   └── stores.js                      # Client-side reactive stores
 ├── routes/
-│   ├── [scoreboard=scoreboard]/       # Dynamic scoreboard routes
+│   ├── [...scoreboard=scoreboard]/    # Dynamic scoreboard routes
 │   │   ├── +page.server.js            # Route handler
 │   │   └── +page.svelte               # Generic wrapper
 │   ├── ws/+server.js                  # WebSocket endpoint for OWLCMS
