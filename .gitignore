@@ -24,9 +24,9 @@ local/gamx/
 local/credentials/
 src/plugins/custom/*
 !src/plugins/custom/README.txt
-src/plugins/celebrations/config-override.json5
-# holds the OWLCMS secret
-src/plugins/checkpoints/config-override.json5
+
+# User-specific configuration files
+**/config-override.json5
 
 # Standalone extension checkouts (managed in their own git repositories)
 extensions/France/
