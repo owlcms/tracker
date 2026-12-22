@@ -82,6 +82,14 @@ function baseConfigOf(config) {
 	return baseConfigModule?.default || baseConfigModule || null;
 }
 
+/** the folder of a plugin, for the plugins that serve files of their own */
+function pluginDirectory(pluginPath, runtimePaths = null) {
+	if (runtimePaths?.configPath) return dirname(runtimePaths.configPath);
+	const moduleRoot = findPackageRoot(fileURLToPath(new URL('.', import.meta.url)));
+	const candidates = [resolve(process.cwd(), 'src/plugins', pluginPath), resolve(moduleRoot, 'src/plugins', pluginPath)];
+	return candidates.find((candidate) => existsSync(candidate)) || candidates[0];
+}
+
 function applyConfigOverrideDefaults(config, overrideConfig) {
 	const merged = clonePluginConfig(config);
 	if (!Array.isArray(merged?.options) || !Array.isArray(overrideConfig?.options)) {
@@ -387,7 +395,7 @@ class ScoreboardRegistry {
 		}
 		
 		try {
-			let config, configModule, dataHelper, actionHandler;
+			let config, configModule, dataHelper, actionHandler, assetHandler = null;
 			
 			if (runtimePaths) {
 				// Runtime-discovered plugin - use dynamic import
@@ -404,6 +412,7 @@ class ScoreboardRegistry {
 						const helpersModule = await importFromFileUrl(helpersUrl);
 						dataHelper = helpersModule.getScoreboardData || helpersModule.processData || helpersModule.default;
 						actionHandler = helpersModule.handleAction || null;
+						assetHandler = helpersModule.getAsset || null;
 					}
 				} catch (importErr) {
 					console.error(`[ScoreboardRegistry] Failed to import runtime plugin ${pluginPath}:`, importErr.message);
@@ -423,6 +432,7 @@ class ScoreboardRegistry {
 					? helpersModule.getScoreboardData || helpersModule.processData || helpersModule.default
 					: null;
 				actionHandler = helpersModule?.handleAction || null;
+				assetHandler = helpersModule?.getAsset || null;
 			}
 
 			const baseConfig = baseConfigOf(config);
@@ -472,8 +482,10 @@ class ScoreboardRegistry {
 						// The second argument is everything the extension provides, for the base plugins that use more
 						const derivedHelpers = baseHelpersModule.createHelpers(customCalculateScore, {
 							name: folderName,
+							directory: pluginDirectory(pluginPath, runtimePaths),
 							exports: configModule
 						});
+						assetHandler = derivedHelpers.getAsset || assetHandler;
 						dataHelper = derivedHelpers.getScoreboardData;
 						if (!actionHandler && derivedHelpers.handleAction) {
 							actionHandler = derivedHelpers.handleAction;
@@ -500,6 +512,7 @@ class ScoreboardRegistry {
 				config,
 				dataHelper,
 				handleAction: actionHandler,
+				getAsset: assetHandler,
 				path: `../../plugins/${pluginPath}`,
 				runtime: !!runtimePaths,
 				runtimePaths
