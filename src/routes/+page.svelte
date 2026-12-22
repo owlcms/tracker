@@ -6,6 +6,7 @@
   import { onMount } from 'svelte';
   import { openReplaysPage } from '../plugins/jury/replays/token-session.js';
   import { isOptionVisible } from '$lib/option-visibility.js';
+  import { returnedOptionValues, runUploadAction } from '$lib/plugin-upload.js';
   export let data;
   
   // Store option selections per scoreboard type AND per FOP
@@ -16,6 +17,7 @@
   let modalScoreboard = null;
   let modalFop = null;
   let activeOptionTab = null;
+  let modalGeneration = 0;
 
   // Non-blocking toast notifications (replaces window.alert for plugin actions)
   let toasts = [];
@@ -304,6 +306,7 @@
   }
   
   function openOptionsModal(scoreboard, fop) {
+    modalGeneration++;
     const optionKey = fop ?? '';
 
     // Ensure scoreboardOptions is initialized for this type and FOP
@@ -326,6 +329,7 @@
   }
   
   function closeModal() {
+    modalGeneration++;
     showModal = false;
     modalScoreboard = null;
     modalFop = null;
@@ -463,8 +467,9 @@
     
     // Add all configured options to URL, except secrets
     Object.entries(options).forEach(([key, value]) => {
-      if (scoreboard?.options?.find((option) => option.key === key)?.type === 'password') return;
-      if (value !== undefined && value !== null && value !== '') {
+      const option = scoreboard?.options?.find((item) => item.key === key);
+      if (option?.type === 'password') return;
+      if (value !== undefined && value !== null && (value !== '' || option?.type === 'select')) {
         params.append(key, value);
       }
     });
@@ -560,7 +565,7 @@
       const defaultValue = optionConfig?.default;
       
       // Only include in URL if value is different from default and not empty
-      if (value !== defaultValue && value !== undefined && value !== null && value !== '') {
+      if (value !== defaultValue && value !== undefined && value !== null && (value !== '' || optionConfig?.type === 'select')) {
         params.append(key, value);
       }
     });
@@ -640,7 +645,7 @@
    * @param {string} action - The action to call (e.g., 'configureOBS')
    * @param {string} fop - The FOP name
    */
-  async function callPluginAction(pluginType, action, fop, { download = false, silent = false, optionValues = null } = {}) {
+  async function callPluginAction(pluginType, action, fop, { download = false, silent = false, optionValues = null, handledErrors = [] } = {}) {
     const options = optionValues || optionsFor(pluginType, fop);
     const params = new URLSearchParams();
     const bodyValues = {};
@@ -648,10 +653,10 @@
     params.append('plugin', pluginType);
     params.append('action', action);
     
-    // Options go in the body, so secrets stay out of URLs. Empty passwords are sent, so a cleared field overrides a saved default.
+    // Empty passwords and select values override saved defaults.
     Object.entries(options).forEach(([key, value]) => {
       const optionConfig = data.scoreboards.find((scoreboard) => scoreboard.type === pluginType)?.options?.find((option) => option.key === key);
-      if (value !== undefined && value !== null && (value !== '' || optionConfig?.type === 'password')) {
+      if (value !== undefined && value !== null && (value !== '' || optionConfig?.type === 'password' || optionConfig?.type === 'select')) {
         bodyValues[key] = value;
       }
     });
@@ -697,7 +702,7 @@
 
       if (result.success) {
         showToast(result.message || 'Action completed successfully', 'success');
-      } else {
+      } else if (!handledErrors.includes(result.error)) {
         showToast(result.message || 'Action failed', 'error', 8000);
       }
       return result;
@@ -739,21 +744,35 @@
 
   async function runModalAction(actionDef) {
     if (!modalScoreboard || !actionDef?.action) return;
-
-    // Actions send the current options plus their params; upload actions also send
-    // the chosen file (fileName, fileContent in base64)
-    const currentOptions = scoreboardOptions[modalScoreboard.type]?.[getOptionContextKey(modalFop)] || {};
+    const scoreboard = modalScoreboard;
+    const fop = modalFop;
+    const context = getOptionContextKey(fop);
+    const generation = modalGeneration;
+    const currentOptions = scoreboardOptions[scoreboard.type]?.[context] || {};
     let optionValues = actionDef.params ? { ...currentOptions, ...actionDef.params } : null;
-    if (actionDef.upload === true) {
-      const file = await pickFile(actionDef.accept);
-      if (!file) return;
-      optionValues = { ...currentOptions, ...(actionDef.params || {}), fileName: file.name, fileContent: await fileToBase64(file) };
+    let result;
+    try {
+      if (actionDef.upload === true) {
+        result = await runUploadAction({
+          action: actionDef, options: currentOptions, pickFile, readFile: fileToBase64,
+          confirm: (name) => generation === modalGeneration && window.confirm(`A file named "${name}" already exists. Overwrite it?`),
+          call: (values, handledErrors) => generation === modalGeneration
+            ? callPluginAction(scoreboard.type, actionDef.action, fop, { optionValues: values, handledErrors })
+            : null
+        });
+      } else {
+        result = await callPluginAction(scoreboard.type, actionDef.action, fop, {
+          download: actionDef.download === true, optionValues
+        });
+      }
+    } catch (error) {
+      showToast(`Upload failed: ${error.message}`, 'error', 8000);
+      return;
     }
-
-    const result = await callPluginAction(modalScoreboard.type, actionDef.action, modalFop, {
-      download: actionDef.download === true,
-      optionValues
-    });
+    if (result?.success && generation === modalGeneration) {
+      const updates = returnedOptionValues(scoreboard.options, result.optionValues);
+      scoreboardOptions[scoreboard.type][context] = { ...scoreboardOptions[scoreboard.type][context], ...updates };
+    }
     if (result?.success && (actionDef.refreshDataOnSuccess || result.refreshData)) {
       await invalidateAll();
       defaultsInitialized = false;
