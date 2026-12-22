@@ -1,22 +1,19 @@
 export default {
 	name: 'Lower Third',
 	description: 'Lower third with current attempt, attempt results, decisions and review status.',
-	
+
 	// Category for grouping in the UI
 	category: 'video-overlay',
-	
+
 	// on the home page, sort order within the category
 	order: 100,
 
-	// Lower-third scoreboard marker
-	isLowerThird: true,
-	
 	// Whether this scoreboard requires athlete pictures
 	requiresPictures: false,
 
 	// the jury review is computed on the server, also for jury votes
 	refreshOnDecision: true,
-	
+
 	options: [
 		{
 			key: 'language',
