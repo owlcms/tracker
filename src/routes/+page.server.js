@@ -12,7 +12,7 @@ import versionInfo from '$lib/server/version.json';
 export async function load() {
 	// Initialize registry if needed
 	await scoreboardRegistry.initialize();
-	
+
 	// Get available scoreboards
 	const allScoreboards = scoreboardRegistry.getAllScoreboards();
 	const scoreboards = allScoreboards
@@ -34,7 +34,6 @@ export async function load() {
 				name: sb.config.name,
 				description: sb.config.description,
 				options,
-				isLowerThird: sb.config.isLowerThird || false,
 				category: sb.config.category || 'standard',
 				order: sb.config.order || 999,
 				fopRequired: sb.config.fopRequired !== false, // Default to true if not specified
@@ -43,10 +42,10 @@ export async function load() {
 				config // Include full config for pages array access
 			};
 		});
-	
+
 	// Get available FOPs from competition data
 	const availableFOPs = competitionHub.getAvailableFOPs();
-	
+
 	// Get competition info
 	const databaseState = competitionHub.getDatabaseState();
 	const competitionName = databaseState?.competition?.name || 'OWLCMS Competition';
@@ -87,7 +86,7 @@ export async function load() {
 		}
 		languageNames[locale] = translated || intlName || locale;
 	}
-	
+
 	const confirmedFopsAvailable = typeof competitionHub.hasConfirmedFops === 'function'
 		? competitionHub.hasConfirmedFops()
 		: false;
