@@ -1277,7 +1277,7 @@ export async function buildAndPackage({
     console.log('✓ Copied build/');
 
     // Copy runtime assets from any plugin (at any nesting depth) that has them.
-    // These are loose files needed at runtime (e.g., OBS scene collection templates, graphics,
+    // These are loose files needed at runtime (e.g., OBS scene collection templates
     // and editable config-override.json5 default overrides). Normal plugin JS is not
     // copied; it is either bundled by Vite or loaded as a runtime extension.
     const pluginsDir = path.join(BUILD_WORKSPACE_DIR, 'src/plugins');
@@ -1291,7 +1291,7 @@ export async function buildAndPackage({
 
         for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
           const child = path.join(dir, entry.name);
-          if (entry.isDirectory() && (entry.name === 'templates' || entry.name === 'graphics')) {
+          if (entry.isDirectory() && entry.name === 'templates') {
             const relativeChild = path.relative(BUILD_WORKSPACE_DIR, child);
             copyDir(child, path.join(DIST_DIR, relativeChild));
             console.log(`✓ Copied ${relativeChild}`);
