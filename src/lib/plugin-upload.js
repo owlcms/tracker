@@ -1,6 +1,7 @@
 /**
  * Run an upload action, retaining the chosen bytes for a confirmed retry.
- * The server must independently enforce size, type and overwrite rules.
+ * The server must independently enforce size, type and overwrite rules. Its answer can give the question to ask before
+ * replacing a file, as `confirmMessage`.
  */
 export async function runUploadAction({ action, options, pickFile, readFile, call, confirm }) {
 	const file = await pickFile(action.accept);
@@ -15,7 +16,8 @@ export async function runUploadAction({ action, options, pickFile, readFile, cal
 	if (action.confirmOverwrite) values.overwrite = false;
 	let result = await call(values, action.confirmOverwrite ? ['file_exists'] : []);
 	if (action.confirmOverwrite && result?.error === 'file_exists') {
-		if (!await confirm(file.name)) return null;
+		const question = result.confirmMessage ? [result.confirmMessage] : [];
+		if (!await confirm(file.name, ...question)) return null;
 		result = await call({ ...values, overwrite: true }, []);
 	}
 	return result;

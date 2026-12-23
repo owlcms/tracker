@@ -22,6 +22,7 @@ local/pictures
 local/logos/
 local/gamx/
 local/credentials/
+local/stream-control/
 src/plugins/custom/*
 !src/plugins/custom/README.txt
 

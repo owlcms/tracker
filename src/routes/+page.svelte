@@ -7,6 +7,7 @@
   import { openReplaysPage } from '../plugins/jury/replays/token-session.js';
   import { isOptionVisible } from '$lib/option-visibility.js';
   import { returnedOptionValues, runUploadAction } from '$lib/plugin-upload.js';
+  import UploadList from '$lib/components/UploadList.svelte';
   export let data;
   
   // Store option selections per scoreboard type AND per FOP
@@ -56,6 +57,10 @@
   // OBS reports): { [pluginType]: { [fop]: { [optionKey]: [{value,label}] } } }
   let runtimeOptionChoices = {};
   let refreshingOptionKeys = new Set();
+
+  // What is in use for each file that can be uploaded, from the listUploads action: { [pluginType]: { [key]: {...} } }
+  let uploadStates = {};
+  const UPLOADS_TAB = '__uploads';
 
   function mergeOptionChoices(pluginType, fop, choices) {
     if (!choices || typeof choices !== 'object') return;
@@ -326,6 +331,9 @@
     for (const option of scoreboard.options || []) {
       if (option.refreshAction) refreshOptionChoices(option);
     }
+    if (uploadsInDialog(scoreboard, optionKey).length > 0) {
+      callPluginAction(scoreboard.type, 'listUploads', optionKey, { silent: true });
+    }
   }
   
   function closeModal() {
@@ -336,7 +344,21 @@
     activeOptionTab = null;
   }
 
+  /** the files that can be replaced are the same for all platforms: with the event settings when there are two dialogs */
+  function uploadsInDialog(scoreboard, fop = '') {
+    return fop && hasPlatformSettings(scoreboard) ? [] : scoreboard?.config?.uploads || [];
+  }
+
   function getOptionTabs(scoreboard, values, fop = '') {
+    const uploads = uploadsInDialog(scoreboard, fop);
+    const tabs = getSettingTabs(scoreboard, values, fop);
+    return uploads.length === 0 ? tabs : [
+      ...tabs,
+      { groupName: UPLOADS_TAB, groupLabel: scoreboard.config.uploadsLabel || 'files', options: [], uploads }
+    ];
+  }
+
+  function getSettingTabs(scoreboard, values, fop = '') {
     const options = optionsInDialog(scoreboard, fop).filter((option) => isOptionVisible(option, values));
     const groupNames = [...new Set(options.filter((option) => option.group).map((option) => option.group))];
 
@@ -682,6 +704,7 @@
       const result = await response.json();
 
       mergeOptionChoices(pluginType, getOptionContextKey(fop), result.optionChoices);
+      if (result.uploads) uploadStates = { ...uploadStates, [pluginType]: result.uploads };
 
       if (silent) {
         if (!result.success) {
@@ -743,7 +766,8 @@
       if (actionDef.upload === true) {
         result = await runUploadAction({
           action: actionDef, options: currentOptions, pickFile, readFile: fileToBase64,
-          confirm: (name) => generation === modalGeneration && window.confirm(`A file named "${name}" already exists. Overwrite it?`),
+          confirm: (name, question) => generation === modalGeneration
+            && window.confirm(question || `A file named "${name}" already exists. Overwrite it?`),
           call: (values, handledErrors) => generation === modalGeneration
             ? callPluginAction(scoreboard.type, actionDef.action, fop, { optionValues: values, handledErrors })
             : null
@@ -1154,7 +1178,16 @@
                 {/each}
               </div>
             {/if}
-            {#if activeTab}
+            {#if activeTab?.uploads}
+              <div role="tabpanel">
+                <UploadList
+                  items={activeTab.uploads}
+                  states={uploadStates[modalScoreboard.type]}
+                  actions={modalScoreboard.config.uploadActions}
+                  run={runModalAction}
+                />
+              </div>
+            {:else if activeTab}
               <div class={getTabPanelClass(activeTab.groupName)} role="tabpanel">
                 {#each activeTab.options as option}
                   {#if !option.hidden && !option.attachTo}

@@ -13,7 +13,6 @@ import { createServer } from 'http';
 import { existsSync } from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { handler } from './build/handler.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -57,6 +56,11 @@ process.on('unhandledRejection', (reason, promise) => {
 
 (async () => {
   try {
+    // Uploaded files (templates, pictures, videos) are sent in a single request: the limit of adapter-node, 512K, is too
+    // low. It is read when the handler is loaded.
+    process.env.BODY_SIZE_LIMIT ??= '100M';
+    const { handler } = await import('./build/handler.js');
+
     // Set port for adapter-node (default 5173, but we want 8096)
     const PORT = process.env.PORT || '8096';
 
