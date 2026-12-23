@@ -363,8 +363,8 @@ function discoverNestedCheckouts() {
   return roots.flatMap(({ rootDir, type }) => listDirectoryNames(rootDir)
     .map((dir) => ({ dir, checkoutPath: path.join(rootDir, dir).split(path.sep).join('/') }))
     .filter(({ checkoutPath }) => !submodulePaths.has(checkoutPath)
-      && fs.existsSync(path.join(checkoutPath, '.git'))
-      && fs.statSync(path.join(checkoutPath, '.git')).isDirectory())
+      // a folder in a clone, a file in a worktree
+      && fs.existsSync(path.join(checkoutPath, '.git')))
     .map(({ dir, checkoutPath }) => ({
       kind: 'checkout',
       name: checkoutPath,
