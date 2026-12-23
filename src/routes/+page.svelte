@@ -755,6 +755,7 @@
 
   async function runModalAction(actionDef) {
     if (!modalScoreboard || !actionDef?.action) return;
+    if (actionDef.question && !window.confirm(actionDef.question)) return;
     const scoreboard = modalScoreboard;
     const fop = modalFop;
     const context = getOptionContextKey(fop);
@@ -1169,6 +1170,7 @@
                   <button
                     type="button"
                     class="lumo-tab"
+                    class:active={activeTab?.groupName === tab.groupName}
                     role="tab"
                     aria-selected={activeTab?.groupName === tab.groupName}
                     on:click={() => activeOptionTab = tab.groupName}

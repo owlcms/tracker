@@ -1,11 +1,12 @@
 <!--
   The files that can be replaced by uploading one, as a plugin or extension lists them (`uploads` in its config.js).
-  Each has a preview of what is in use, and buttons to upload a file or go back to the original.
+  Each has a preview of what is in use, and buttons to upload a file or go back to the default.
 -->
 <script>
-  // [{ key, label, accept, maxFileBytes }], from the configuration
+  // [{ key, label, accept, maxFileBytes, previewAt }], from the configuration; previewAt: for an animated picture that ends
+  // with nothing, the preview is a still of it, taken after this number of seconds
   export let items = [];
-  // key -> { url, video, uploaded }, from the listUploads action
+  // key -> { url, video, custom, status, resetQuestion }, from the listUploads action; custom: not the default
   export let states = {};
   // more buttons, for the whole list
   export let actions = [];
@@ -16,7 +17,24 @@
     action: 'uploadFile', upload: true, confirmOverwrite: true, accept: item.accept, maxFileBytes: item.maxFileBytes,
     params: { uploadKey: item.key }
   });
-  const reset = (item) => run({ action: 'resetUpload', params: { uploadKey: item.key } });
+  const reset = (item) => run({
+    action: 'resetUpload', question: states[item.key]?.resetQuestion, params: { uploadKey: item.key }
+  });
+
+  function still(image, seconds) {
+    if (seconds === undefined) return {};
+    let timer;
+    image.addEventListener('load', () => {
+      timer = setTimeout(() => {
+        const canvas = document.createElement('canvas');
+        canvas.width = 384;
+        canvas.height = Math.round(384 * image.naturalHeight / image.naturalWidth) || 216;
+        canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+        image.src = canvas.toDataURL();
+      }, seconds * 1000);
+    }, { once: true });
+    return { destroy: () => clearTimeout(timer) };
+  }
 </script>
 
 <div class="upload-list">
@@ -30,15 +48,17 @@
             <video src={state.url} muted playsinline preload="metadata" on:loadedmetadata={(event) => { event.currentTarget.currentTime = event.currentTarget.duration / 2; }}></video>
           {/key}
         {:else if state.url}
-          <img src={state.url} alt="" />
+          {#key state.url}
+            <img src={state.url} alt="" use:still={item.previewAt} />
+          {/key}
         {/if}
       </div>
       <div class="upload-text">
         <span>{item.label || item.key}</span>
-        <span class="upload-status">{state.uploaded ? 'Uploaded' : 'Original'}</span>
+        <span class="upload-status">{state.status || ''}</span>
       </div>
       <button type="button" class="lumo-btn lumo-btn-secondary" title="Replace by a file ({item.accept || 'any type'})" on:click={() => upload(item)}>Upload</button>
-      <button type="button" class="lumo-btn lumo-btn-secondary" title="Delete the uploaded file and use the original again" disabled={!state.uploaded} on:click={() => reset(item)}>Reset</button>
+      <button type="button" class="lumo-btn lumo-btn-secondary" title="Use the default" disabled={!state.custom} on:click={() => reset(item)}>Reset</button>
     </div>
   {/each}
 </div>
