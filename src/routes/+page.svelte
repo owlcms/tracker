@@ -911,6 +911,7 @@
                                 <div class="pdf-btn-container">
                                   <a
                                     href="/api/generate-pdf?type={scoreboard.type}"
+                                    data-sveltekit-reload
                                     class="lumo-btn lumo-btn-error pdf-btn"
                                     class:disabled={dev}
                                     title={dev
