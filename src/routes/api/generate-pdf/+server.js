@@ -38,23 +38,6 @@ export async function GET({ url }) {
 		});
 	}
 
-	// Check if we're in dev mode - self-requests cause deadlock
-	const isDev = process.env.NODE_ENV === 'development';
-	if (isDev) {
-		return new Response(JSON.stringify({
-			success: false,
-			error: 'PDF generation not available in dev mode',
-			message: 'The SvelteKit dev server cannot handle self-requests. To generate PDFs:\n\n' +
-				'1. Build the app: npm run build\n' +
-				'2. Run production: npm run preview\n' +
-				'3. Then use the PDF generation\n\n' +
-				'Or open the document in your browser and use Print → Save as PDF'
-		}), {
-			status: 503,
-			headers: { 'Content-Type': 'application/json' }
-		});
-	}
-	
 	try {
 		// Extract parameters
 		const type = url.searchParams.get('type') || 'iwf-results';

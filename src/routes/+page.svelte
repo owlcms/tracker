@@ -1,7 +1,7 @@
 <script>
   import '$lib/styles/lumo-ui.css';
   import { colorScheme, initColorScheme, toggleColorScheme } from '$lib/theme.js';
-  import { browser, dev } from '$app/environment';
+  import { browser } from '$app/environment';
   import { invalidateAll } from '$app/navigation';
   import { onMount } from 'svelte';
   import { openReplaysPage } from '../plugins/jury/replays/token-session.js';
@@ -599,19 +599,9 @@
     return stored;
   }
 
-  let showPdfModal = false;
 
-  function handlePdfClick(event, scoreboardType) {
-    if (dev) {
-      event.preventDefault();
-      showPdfModal = true;
-    } else {
-      showToast('PDF generation started — please be patient, this can take over a minute.', 'info', 8000);
-    }
-  }
-
-  function closePdfModal() {
-    showPdfModal = false;
+  function handlePdfClick() {
+    showToast('PDF generation started — please be patient, this can take over a minute.', 'info', 8000);
   }
 
   function getModalActions(scoreboard) {
@@ -714,9 +704,7 @@
 
   function handleWindowKeydown(event) {
     if (event.key !== 'Escape') return;
-    if (showPdfModal) {
-      closePdfModal();
-    } else if (showModal) {
+    if (showModal) {
       closeModal();
     }
   }
@@ -913,11 +901,8 @@
                                     href="/api/generate-pdf?type={scoreboard.type}"
                                     data-sveltekit-reload
                                     class="lumo-btn lumo-btn-error pdf-btn"
-                                    class:disabled={dev}
-                                    title={dev
-                                      ? 'In dev mode, you have to use the browser print. Automated generation requires a build version, click for details'
-                                      : 'Please be patient, PDF generation can take a minute'}
-                                    on:click={(e) => handlePdfClick(e, scoreboard.type)}
+                                    title="Please be patient, PDF generation can take a minute"
+                                    on:click={handlePdfClick}
                                   >
                                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                       <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
@@ -925,9 +910,6 @@
                                     </svg>
                                     PDF
                                   </a>
-                                  {#if dev}
-                                    <span class="pdf-tooltip">In dev mode, you have to use the browser print<br />Automated generation requires a build version, click for details</span>
-                                  {/if}
                                 </div>
                               {/if}
                               {#if scoreboard.options && scoreboard.options.length > 0}
@@ -1381,39 +1363,6 @@
     </div>
   {/if}
 
-  {#if showPdfModal}
-    <!-- svelte-ignore a11y-click-events-have-key-events -->
-    <!-- svelte-ignore a11y-no-static-element-interactions -->
-    <div class="lumo-dialog-backdrop" on:click={closePdfModal}>
-      <div class="lumo-dialog pdf-dialog" role="dialog" aria-modal="true" aria-labelledby="pdf-dialog-title" tabindex="-1" on:click|stopPropagation>
-        <div class="lumo-dialog-header">
-          <h3 id="pdf-dialog-title" class="lumo-dialog-title">PDF Generation (dev mode)</h3>
-          <button type="button" class="lumo-btn lumo-btn-tertiary lumo-btn-icon" on:click={closePdfModal} aria-label="Close">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <line x1="18" y1="6" x2="6" y2="18" />
-              <line x1="6" y1="6" x2="18" y2="18" />
-            </svg>
-          </button>
-        </div>
-        <div class="lumo-dialog-body pdf-dialog-body">
-          <p><strong>In dev mode, use the browser print dialog.</strong> Open the document and choose <strong>Print → Save as PDF</strong>.</p>
-          <p>Automated PDF generation requires a production build:</p>
-          <ol>
-            <li>Build the app: <code>npm run build</code></li>
-            <li>Run production: <code>node start-with-ws.js</code></li>
-            <li>Use the PDF button again</li>
-          </ol>
-        </div>
-        <div class="lumo-dialog-footer">
-          <div class="lumo-dialog-footer-start"></div>
-          <div class="lumo-dialog-footer-end">
-            <button type="button" class="lumo-btn lumo-btn-primary" on:click={closePdfModal}>OK</button>
-          </div>
-        </div>
-      </div>
-    </div>
-  {/if}
-
   {#if toasts.length > 0}
     <div class="lumo-toast-container" aria-live="polite">
       {#each toasts as toast (toast.id)}
@@ -1572,73 +1521,15 @@
     flex: 0 0 auto;
   }
 
-  .pdf-btn.disabled {
-    opacity: 0.55;
-  }
-
   .pdf-btn-container {
     position: relative;
     display: inline-flex;
-  }
-
-  .pdf-tooltip {
-    position: absolute;
-    bottom: calc(100% + 6px);
-    left: 50%;
-    transform: translateX(-50%);
-    background: var(--lumo-contrast);
-    color: var(--lumo-base-color);
-    padding: 6px 8px;
-    border-radius: var(--lumo-border-radius-m);
-    font-size: var(--lumo-font-size-xs);
-    white-space: nowrap;
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 0.15s ease;
-    z-index: 50;
-    box-shadow: var(--lumo-box-shadow-m);
-  }
-
-  .pdf-btn-container:hover .pdf-tooltip {
-    opacity: 1;
   }
 
   /* Options dialog layout */
   .options-dialog {
     width: min(94vw, 960px);
     max-height: 88vh;
-  }
-
-  .pdf-dialog {
-    width: min(92vw, 520px);
-  }
-
-  .pdf-dialog-body {
-    display: flex;
-    flex-direction: column;
-    gap: var(--lumo-space-s);
-    font-size: var(--lumo-font-size-m);
-  }
-
-  .pdf-dialog-body p {
-    margin: 0;
-  }
-
-  .pdf-dialog-body ol {
-    margin: 0;
-    padding-left: 1.4rem;
-    display: flex;
-    flex-direction: column;
-    gap: var(--lumo-space-xs);
-  }
-
-  .pdf-dialog-body code {
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    font-size: var(--lumo-font-size-s);
-    padding: 0.1rem 0.35rem;
-    border-radius: var(--lumo-border-radius-s);
-    background: var(--lumo-contrast-10pct);
-    color: var(--lumo-body-text-color);
   }
 
   .options-tab-panel {
