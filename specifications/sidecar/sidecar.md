@@ -245,9 +245,10 @@ version and verifies its checksum. Another Tracker release or a custom build can
 
 ### Updates and zips
 
-- **Control panel, separate Tracker:** update and import copy `plugins/` instead of `local/` (`tracker/actions.go`). This
-  version of the control panel must be available before the new Tracker. With an older one, the user's plugins stay in the
-  folder of the old version.
+- **Control panel, separate Tracker:** update and import copy `plugins/` as well as `local/`, each when it exists
+  (`tracker/actions.go`), so that the same control panel works with older versions of Tracker. This version of the control
+  panel must be available before the new Tracker. With an older one, the user's plugins stay in the folder of the old
+  version.
 - **owlcms update:** keeps `local/`, which includes `local/tracker`, and replaces `tracker/`.
 - **Save as zip:** includes `local/tracker`, and leaves out `tracker/cache` and `tracker/logs`. Today it takes the whole
   folder, including the database. A choice to leave out the competition data is needed before zips are given to others
