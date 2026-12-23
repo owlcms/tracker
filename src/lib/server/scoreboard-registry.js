@@ -505,7 +505,6 @@ class ScoreboardRegistry {
 						continue;
 					}
 
-					const pageType = page.key;
 					const pageConfig = {
 						...config,
 						name: page.name || config.name,
@@ -515,21 +514,25 @@ class ScoreboardRegistry {
 						parentType: type
 					};
 
-					this.scoreboards.set(pageType, {
-						type: pageType,
-						folderName,
-						pluginPath,
-						config: pageConfig,
-						dataHelper,
-						handleAction: actionHandler,
-						path: `../../plugins/${pluginPath}`,
-						runtime: !!runtimePaths,
-						runtimePaths,
-						isSubPage: true,
-						parentType: type
-					});
+					// An extension inherits the page keys of its base plugin, and the last one registered has the short address.
+					// The second address always leads to the page of this plugin; the home page uses it.
+					for (const pageType of [page.key, `${type}--${page.key}`]) {
+						this.scoreboards.set(pageType, {
+							type: pageType,
+							folderName,
+							pluginPath,
+							config: pageConfig,
+							dataHelper,
+							handleAction: actionHandler,
+							path: `../../plugins/${pluginPath}`,
+							runtime: !!runtimePaths,
+							runtimePaths,
+							isSubPage: true,
+							parentType: type
+						});
 
-					console.log(`[ScoreboardRegistry] Registered sub-page: ${pageType} (parent: ${type}, component: ${page.component})`);
+						console.log(`[ScoreboardRegistry] Registered sub-page: ${pageType} (parent: ${type}, component: ${page.component})`);
+					}
 				}
 			}
 		} catch (err) {

@@ -474,7 +474,8 @@
       }
     });
     
-    const url = `/${exportPageKey}?${params.toString()}`;
+    // the address of the page for this plugin, see scoreboard-registry.js: extensions share the short one
+    const url = `/${encodeURIComponent(`${type}--${exportPageKey}`)}?${params.toString()}`;
     window.open(url, '_blank', 'noopener,noreferrer');
     closeModal();
   }
