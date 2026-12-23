@@ -1,0 +1,467 @@
+diff --git a/runtime-src/PluginHost.svelte b/runtime-src/PluginHost.svelte
+new file mode 100644
+index 0000000..bd23045
+--- /dev/null
++++ b/runtime-src/PluginHost.svelte
+@@ -0,0 +1,7 @@
++<svelte:options runes={true} />
++<script>
++	let { Component, initial } = $props();
++	let current = $state.raw(initial);
++	export function update(next) { current = next; }
++</script>
++<Component {...current} />
+diff --git a/runtime-src/app-environment.js b/runtime-src/app-environment.js
+new file mode 100644
+index 0000000..faeacfe
+--- /dev/null
++++ b/runtime-src/app-environment.js
+@@ -0,0 +1 @@
++export const browser = true; export const dev = false; export const building = false;
+diff --git a/runtime-src/app-stores.js b/runtime-src/app-stores.js
+new file mode 100644
+index 0000000..fcb2770
+--- /dev/null
++++ b/runtime-src/app-stores.js
+@@ -0,0 +1,5 @@
++import { readable } from 'svelte/store';
++const url = new URL(location.href);
++export const page = readable({ url, params: {}, route: { id: null }, data: {}, status: 200, error: null, form: null, state: {} });
++export const navigating = readable(null);
++export const updated = readable(false);
+diff --git a/runtime-src/host.js b/runtime-src/host.js
+new file mode 100644
+index 0000000..e56e2d0
+--- /dev/null
++++ b/runtime-src/host.js
+@@ -0,0 +1,6 @@
++import { mount, unmount } from 'svelte';
++import PluginHost from './PluginHost.svelte';
++export function mountPlugin(Component, target, initial) {
++	const host = mount(PluginHost, { target, props: { Component, initial } });
++	return { update: host.update, destroy: () => unmount(host) };
++}
+diff --git a/scripts/compile-plugin.mjs b/scripts/compile-plugin.mjs
+new file mode 100644
+index 0000000..7aba891
+--- /dev/null
++++ b/scripts/compile-plugin.mjs
+@@ -0,0 +1,15 @@
++// node scripts/compile-plugin.mjs <plugin source folder> <output folder>: the pages become JavaScript, the rest is kept
++import fs from 'fs'; import path from 'path'; import { compile, VERSION } from 'svelte/compiler';
++const [src, out] = process.argv.slice(2); let n = 0;
++(function walk(rel) {
++	for (const e of fs.readdirSync(path.join(src, rel), { withFileTypes: true })) {
++		if (e.name.startsWith('.') || ['node_modules', 'tests', 'docs', 'specification'].includes(e.name)) continue;
++		const r = path.join(rel, e.name);
++		if (e.isDirectory()) { walk(r); continue; }
++		fs.mkdirSync(path.join(out, rel), { recursive: true });
++		if (!r.endsWith('.svelte')) { fs.copyFileSync(path.join(src, r), path.join(out, r)); continue; }
++		n++; fs.writeFileSync(path.join(out, r + '.js'), compile(fs.readFileSync(path.join(src, r), 'utf8'), { filename: r, generate: 'client', css: 'injected' }).js.code);
++	}
++})('');
++fs.writeFileSync(path.join(out, 'compiled.json'), JSON.stringify({ svelte: VERSION }));
++console.log(`${n} components compiled with svelte ${VERSION}`);
+diff --git a/scripts/copy-runtime-server-files.js b/scripts/copy-runtime-server-files.js
+index 3a3743d..87ce1fb 100644
+--- a/scripts/copy-runtime-server-files.js
++++ b/scripts/copy-runtime-server-files.js
+@@ -62,6 +62,7 @@ try {
+ 	};
+ 
+ 	copyDirWithTransform(src, dest, transformServerImports);
++	for (const f of fs.readdirSync('src/lib')) if (f.endsWith('.js')) fs.copyFileSync('src/lib/' + f, 'build/lib/' + f);
+ 	console.log(`✓ Copied ${src} to ${dest} (with $lib paths transformed)`);
+ } catch (err) {
+ 	console.error('✗ Failed to copy runtime server files:', err.message);
+diff --git a/src/lib/components/DropinPage.svelte b/src/lib/components/DropinPage.svelte
+new file mode 100644
+index 0000000..e9f2b32
+--- /dev/null
++++ b/src/lib/components/DropinPage.svelte
+@@ -0,0 +1,16 @@
++<script>
++	import { onMount, onDestroy } from 'svelte';
++	export let url;
++	export let props;
++	let target, plugin, error;
++	onMount(async () => {
++		try {
++			const [host, page] = await Promise.all([import(/* @vite-ignore */ new URL('/plugin-runtime/host.js', location.href).href), import(/* @vite-ignore */ url)]);
++			plugin = host.mountPlugin(page.default, target, props);
++		} catch (e) { console.error('[Dropin]', e.stack); error = e; }
++	});
++	$: plugin?.update(props);
++	onDestroy(() => plugin?.destroy());
++</script>
++<div bind:this={target} style="display: contents"></div>
++{#if error}<h1>Error loading the plugin page</h1><p>{error.message}</p>{/if}
+diff --git a/src/lib/server/cache-epoch.js b/src/lib/server/cache-epoch.js
+index 12c26ce..e92a5b5 100644
+--- a/src/lib/server/cache-epoch.js
++++ b/src/lib/server/cache-epoch.js
+@@ -9,7 +9,7 @@
+ let cacheEpoch = 0;
+ 
+ /** @type {Set<Map<any, any>>} */
+-const registeredCaches = new Set();
++const registeredCaches = (globalThis.__trackerPluginCaches ??= new Set());
+ 
+ export function getCacheEpoch() {
+ 	return cacheEpoch;
+diff --git a/src/lib/server/plugin-dropins.js b/src/lib/server/plugin-dropins.js
+new file mode 100644
+index 0000000..d5cb414
+--- /dev/null
++++ b/src/lib/server/plugin-dropins.js
+@@ -0,0 +1,171 @@
++/**
++ * Drop-in plugins: folders of local/tracker/plugins, as source or already compiled.
++ * Each top-level folder is prepared as a whole in a cache folder named after its content; the last version that could
++ * be prepared stays in use when a newer one has an error.
++ */
++import fs from 'fs';
++import path from 'path';
++import { createHash } from 'crypto';
++import { pathToFileURL } from 'url';
++import * as acorn from 'acorn';
++import MagicString from 'magic-string';
++import * as svelteCompiler from 'svelte/compiler';
++
++const { compile, VERSION } = svelteCompiler.default ?? svelteCompiler;
++const ROOT = process.cwd();
++const PLUGINS = process.env.TRACKER_USERDIR ? path.join(process.env.TRACKER_USERDIR, 'plugins') : path.join(ROOT, 'local/tracker/plugins');
++const CACHE = path.join(ROOT, 'local/plugin-cache');
++const SKIP = new Set(['node_modules', 'tests', '.git']);
++const groups = new Map(); // top-level folder -> { hash, dir, error, triedHash }
++
++function filesOf(dir, rel = '') {
++	return fs.readdirSync(path.join(dir, rel), { withFileTypes: true }).flatMap((e) => {
++		if (SKIP.has(e.name) || e.name.startsWith('.')) return [];
++		const r = rel ? `${rel}/${e.name}` : e.name;
++		return e.isDirectory() ? filesOf(dir, r) : [r];
++	});
++}
++
++function signature(dir, files) {
++	const h = createHash('sha1').update(VERSION);
++	for (const f of files) { const s = fs.statSync(path.join(dir, f)); h.update(`${f}|${s.mtimeMs}|${s.size}\n`); }
++	return h.digest('hex').slice(0, 12);
++}
++
++function parse(code, file) {
++	try { return acorn.parse(code, { ecmaVersion: 'latest', sourceType: 'module' }); }
++	catch (e) { throw new Error(`${file}: ${e.message}`); }
++}
++
++/** string literals naming modules: import, export from, import('...') */
++function specifiers(ast) {
++	const found = [];
++	(function walk(n) {
++		if (!n || typeof n !== 'object') return;
++		if (Array.isArray(n)) return n.forEach(walk);
++		if (/^(Import|Export(Named|All))Declaration$|^ImportExpression$/.test(n.type) && n.source?.type === 'Literal') found.push(n.source);
++		for (const k in n) if (k !== 'source' || n.type === 'ImportExpression') walk(n[k]);
++	})(ast);
++	return found;
++}
++
++function link(code, file, resolve) {
++	const s = new MagicString(code);
++	for (const l of specifiers(parse(code, file))) {
++		const to = resolve(l.value);
++		if (to !== l.value) s.overwrite(l.start, l.end, JSON.stringify(to));
++	}
++	return s.toString();
++}
++
++const write = (file, text) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, text); };
++const rawName = (f) => f.replace(/\?raw$/, '') + '.raw.js';
++
++export function compileSvelte(source, filename) {
++	try { return compile(source, { filename, generate: 'client', css: 'injected', dev: false }).js.code; }
++	catch (e) { throw new Error(`${filename}${e.start ? ':' + e.start.line : ''}: ${e.message.split('\n')[0]}`); }
++}
++
++function prepare(name, files, out) {
++	const src = path.join(PLUGINS, name);
++	const read = (f) => fs.readFileSync(path.join(src, f), 'utf8');
++	const raw = (from, spec, side) => {
++		const target = path.posix.join(path.posix.dirname(from), spec.slice(0, -4));
++		write(path.join(out, side, rawName(target)), `export default ${JSON.stringify(read(target))};\n`);
++		return rawName(spec);
++	};
++	const made = files.includes('compiled.json') ? JSON.parse(read('compiled.json')) : null;
++	if (made && made.svelte !== VERSION) throw new Error(`compiled for Svelte ${made.svelte}, this tracker has ${VERSION}`);
++	// files found next to the code: templates, graphics
++	for (const f of files.filter((f) => !/\.(js|svelte)$/.test(f))) { fs.mkdirSync(path.dirname(path.join(out, 'server', f)), { recursive: true }); fs.copyFileSync(path.join(src, f), path.join(out, 'server', f)); }
++	// server side: every .js file, with $lib taken from the tracker
++	for (const f of files.filter((f) => f.endsWith('.js') && !f.endsWith('.svelte.js'))) {
++		write(path.join(out, 'server', f), link(read(f), f, (spec) => {
++			if (spec.endsWith('?raw')) return raw(f, spec, 'server');
++			if (!spec.startsWith('$lib/')) return spec;
++			const lib = path.join(ROOT, 'build/lib', spec.slice(5).replace(/(\.js)?$/, '.js'));
++			if (!fs.existsSync(lib)) throw new Error(`${f}: ${spec} is not provided by this tracker`);
++			return pathToFileURL(lib).href;
++		}));
++	}
++	// browser side: what the pages use
++	const seen = new Set();
++	const todo = files.filter((f) => /(^|\/)page[^/]*\.svelte(\.js)?$/.test(f)).map((f) => f.replace(/\.js$/, ''));
++	while (todo.length) {
++		const f = todo.pop();
++		if (seen.has(f)) continue;
++		seen.add(f);
++		const isSvelte = f.endsWith('.svelte');
++		const code = isSvelte ? (files.includes(f) ? compileSvelte(read(f), f) : read(f + '.js')) : read(f);
++		write(path.join(out, 'client', isSvelte ? f + '.js' : f), link(code, f, (spec) => {
++			if (spec.endsWith('?raw')) return raw(f, spec, 'client');
++			if (spec === 'svelte' || spec.startsWith('svelte/')) return `/plugin-runtime/${spec}.js`;
++			if (spec.startsWith('$lib/')) return `/plugin-runtime/lib/${spec.slice(5).replace(/\.js$/, '')}.js`;
++			if (!spec.startsWith('.')) throw new Error(`${f}: '${spec}' cannot be used in a page`);
++			let t = path.posix.join(path.posix.dirname(f), spec);
++			if (!files.includes(t) && !files.includes(t + '.js')) throw new Error(`${f}: cannot find '${spec}'`);
++			if (!/\.(js|svelte)$/.test(t)) { t += '.js'; spec += '.js'; }
++			todo.push(t);
++			return spec.endsWith('.svelte') ? spec + '.js' : spec;
++		}));
++	}
++	return seen.size;
++}
++
++/** Prepare what changed; returns true when the plugins in use are different. */
++export function refreshDropins() {
++	let changed = false;
++	const names = fs.existsSync(PLUGINS) ? fs.readdirSync(PLUGINS, { withFileTypes: true }).filter((e) => e.isDirectory() && !e.name.startsWith('.')).map((e) => e.name) : [];
++	for (const n of [...groups.keys()]) if (!names.includes(n)) { groups.delete(n); changed = true; }
++	for (const name of names) {
++		const files = filesOf(path.join(PLUGINS, name));
++		const hash = signature(path.join(PLUGINS, name), files);
++		const good = path.join(CACHE, name, 'good.txt');
++		let g = groups.get(name);
++		if (!g) { groups.set(name, (g = { hash: null })); if (fs.existsSync(good)) { const h = fs.readFileSync(good, 'utf8'); if (fs.existsSync(path.join(CACHE, name, h))) { g.hash = h; changed = true; } } }
++		if (g.hash === hash) { g.error = null; g.triedHash = hash; continue; }
++		if (g.triedHash === hash) continue;
++		g.triedHash = hash;
++		const out = path.join(CACHE, name, hash);
++		const t = performance.now();
++		try {
++			const pages = prepare(name, files, out + '.tmp');
++			fs.rmSync(out, { recursive: true, force: true });
++			fs.renameSync(out + '.tmp', out);
++			fs.writeFileSync(good, hash);
++			g.hash = hash; g.error = null; changed = true;
++			console.log(`[Dropins] ${name}: ready in ${(performance.now() - t).toFixed(0)} ms (${pages} browser modules)`);
++		} catch (e) {
++			fs.rmSync(out + '.tmp', { recursive: true, force: true });
++			g.error = e.message;
++			console.error(`[Dropins] ${name}: ${e.message}${g.hash ? ' - the last good version stays in use' : ''}`);
++		}
++	}
++	return changed;
++}
++
++export function dropinPlugins() {
++	const found = new Map();
++	for (const [name, g] of groups) {
++		if (!g.hash) continue;
++		const server = path.join(CACHE, name, g.hash, 'server');
++		for (const f of filesOf(server).filter((f) => f === 'config.js' || f.endsWith('/config.js'))) {
++			const rel = path.posix.dirname(f) === '.' ? '' : path.posix.dirname(f);
++			const helpers = path.join(server, rel, 'helpers.data.js');
++			found.set([name, rel].filter(Boolean).join('/'), {
++				configPath: path.join(server, f), helpersPath: fs.existsSync(helpers) ? helpers : null,
++				sourceDir: path.join(PLUGINS, name, rel), pages: ['/plugins', name, g.hash, rel].filter(Boolean).join('/'), group: name
++			});
++		}
++	}
++	return found;
++}
++
++export const dropinErrors = () => Object.fromEntries([...groups].filter(([, g]) => g.error).map(([n, g]) => [n, g.error]));
++
++export function dropinClientFile(rel) {
++	const [name, hash, ...rest] = rel.split('/');
++	const base = path.join(CACHE, name, hash, 'client');
++	const file = path.resolve(base, rest.join('/'));
++	return file.startsWith(base + path.sep) && file.endsWith('.js') && fs.existsSync(file) ? file : null;
++}
+diff --git a/src/lib/server/scoreboard-registry.js b/src/lib/server/scoreboard-registry.js
+index 0b4bf10..0c2fc2d 100644
+--- a/src/lib/server/scoreboard-registry.js
++++ b/src/lib/server/scoreboard-registry.js
+@@ -23,6 +23,11 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'fs';
+ import { dirname, resolve, join } from 'path';
+ import { fileURLToPath, pathToFileURL } from 'url';
+ import JSON5 from 'json5';
++import { refreshDropins, dropinPlugins } from './plugin-dropins.js';
++
++// modules of the drop-in plugins, by plugin path: they can be base plugins too
++const dropinConfigs = new Map();
++const dropinHelpers = new Map();
+ 
+ // Eager imports so Vite includes all plugins at build time
+ // Note: import.meta.glob is a Vite COMPILE-TIME feature - it gets transformed
+@@ -78,13 +83,13 @@ function clonePluginConfig(config) {
+ /** the configuration of the plugin that an extension delegates to, as declared; null when there is none */
+ function baseConfigOf(config) {
+ 	if (!config?.delegateTo) return null;
+-	const baseConfigModule = configModules[`../../plugins/${config.delegateTo}/config.js`];
++	const baseConfigModule = configModules[`../../plugins/${config.delegateTo}/config.js`] || dropinConfigs.get(config.delegateTo);
+ 	return baseConfigModule?.default || baseConfigModule || null;
+ }
+ 
+ /** the folder of a plugin, for the plugins that serve files of their own */
+ function pluginDirectory(pluginPath, runtimePaths = null) {
+-	if (runtimePaths?.configPath) return dirname(runtimePaths.configPath);
++	if (runtimePaths?.configPath) return runtimePaths.sourceDir || dirname(runtimePaths.configPath);
+ 	const moduleRoot = findPackageRoot(fileURLToPath(new URL('.', import.meta.url)));
+ 	const candidates = [resolve(process.cwd(), 'src/plugins', pluginPath), resolve(moduleRoot, 'src/plugins', pluginPath)];
+ 	return candidates.find((candidate) => existsSync(candidate)) || candidates[0];
+@@ -133,7 +138,7 @@ function getRuntimeConfigOverrideCandidates(pluginPath, runtimePaths = null) {
+ 	const candidates = [];
+ 
+ 	if (runtimePaths?.configPath) {
+-		candidates.push(join(dirname(runtimePaths.configPath), 'config-override.json5'));
++		candidates.push(join(runtimePaths.sourceDir || dirname(runtimePaths.configPath), 'config-override.json5'));
+ 	}
+ 
+ 	try {
+@@ -327,10 +332,36 @@ class ScoreboardRegistry {
+ 			await this.registerScoreboard(pluginPath, info.folderName, info.runtime ? info.paths : null);
+ 		}
+ 
++		await this.refreshDropins();
+ 		this.initialized = true;
+ 		console.log(`[ScoreboardRegistry] Initialized with ${this.scoreboards.size} scoreboards`);
+ 	}
+ 
++	/** Register again the drop-in plugins when their files changed. */
++	async refreshDropins() {
++		if (!refreshDropins()) return;
++		for (const [type, sb] of Array.from(this.scoreboards)) if (sb.runtimePaths?.pages) this.scoreboards.delete(type);
++		dropinConfigs.clear();
++		dropinHelpers.clear();
++		const found = dropinPlugins();
++		for (const [pluginPath, paths] of found) {
++			dropinConfigs.set(pluginPath, await importFromFileUrl(pathToFileURL(paths.configPath).href));
++			if (paths.helpersPath) dropinHelpers.set(pluginPath, await importFromFileUrl(pathToFileURL(paths.helpersPath).href));
++		}
++		for (const [pluginPath, paths] of found) {
++			const type = pluginPath.split('/').pop();
++			if (this.scoreboards.has(type)) { console.error(`[ScoreboardRegistry] ${pluginPath} refused: the name ${type} is already used by ${this.scoreboards.get(type).pluginPath}`); continue; }
++			await this.registerScoreboard(pluginPath, type, paths);
++		}
++	}
++
++	/** Where the browser finds the pages of a drop-in, or of the drop-in it extends; null for the other plugins. */
++	dropinPages(scoreboard) {
++		const base = scoreboard.config?.delegateTo;
++		if (base) return dropinPlugins().get(base)?.pages || null;
++		return scoreboard.runtimePaths?.pages || null;
++	}
++
+ 	async refreshRuntimePlugins() {
+ 		const runtimePlugins = await discoverRuntimePlugins({ verbose: false });
+ 
+@@ -459,7 +490,9 @@ class ScoreboardRegistry {
+ 					let baseHelpersModule;
+ 					const baseGlobKey = `../../plugins/${basePluginPath}/helpers.data.js`;
+ 					
+-					if (helperModules[baseGlobKey]) {
++					if (dropinHelpers.has(basePluginPath)) {
++						baseHelpersModule = dropinHelpers.get(basePluginPath);
++					} else if (helperModules[baseGlobKey]) {
+ 						// Build-time: use pre-imported module
+ 						baseHelpersModule = helperModules[baseGlobKey];
+ 					} else {
+diff --git a/src/routes/[...scoreboard=scoreboard]/+page.server.js b/src/routes/[...scoreboard=scoreboard]/+page.server.js
+index 2ab48dd..0528d0b 100644
+--- a/src/routes/[...scoreboard=scoreboard]/+page.server.js
++++ b/src/routes/[...scoreboard=scoreboard]/+page.server.js
+@@ -19,6 +19,7 @@ export async function load({ params, url }) {
+ 	try {
+ 		// Initialize registry
+ 		await scoreboardRegistry.initialize();
++		await scoreboardRegistry.refreshDropins();
+ 		
+ 		// Get scoreboard type from route param (e.g., "lifting-order")
+ 		const type = params.scoreboard;
+@@ -91,6 +92,7 @@ export async function load({ params, url }) {
+ 		const returnData = {
+ 			scoreboardType: type,
+ 			pluginPath: scoreboard.pluginPath || scoreboard.folderName,  // For component loading
++			dropinPages: scoreboardRegistry.dropinPages(scoreboard),
+ 			scoreboardName: scoreboard.config.name,
+ 			scoreboardDescription: scoreboard.config.description,
+ 			fopName,
+diff --git a/src/routes/[...scoreboard=scoreboard]/+page.svelte b/src/routes/[...scoreboard=scoreboard]/+page.svelte
+index d93d4e4..4d7a041 100644
+--- a/src/routes/[...scoreboard=scoreboard]/+page.svelte
++++ b/src/routes/[...scoreboard=scoreboard]/+page.svelte
+@@ -1,5 +1,6 @@
+ <script>
+ 	import { page } from '$app/stores';
++	import DropinPage from '$lib/components/DropinPage.svelte';
+ 	import { browser } from '$app/environment';
+ 	import { translations } from '$lib/stores.js';
+ 	import { subscribeSSE, connectSSE, getClientId, pauseSSEUntilVisible, isNoExpiryEnabled } from '$lib/sse-client.js';
+@@ -332,7 +333,9 @@
+ 		? `../../plugins/${delegatePath}/${componentFile}`
+ 		: `../../plugins/${data.pluginPath}/${componentFile}`}
+ 	{@const moduleLoader = pageModules[modulePath]}
+-	{#if moduleLoader}
++	{#if data.dropinPages}
++		<DropinPage url={`${data.dropinPages}/${componentFile}.js`} props={{ data: scoreboardData, config: data.config, options: data.options, scoreboardType: data.scoreboardType }} />
++	{:else if moduleLoader}
+ 		{#await moduleLoader()}
+ 			<div class="loading">Loading scoreboard...</div>
+ 		{:then module}
+diff --git a/src/routes/plugins/[...path]/+server.js b/src/routes/plugins/[...path]/+server.js
+new file mode 100644
+index 0000000..a84544f
+--- /dev/null
++++ b/src/routes/plugins/[...path]/+server.js
+@@ -0,0 +1,7 @@
++import { readFileSync } from 'fs';
++import { dropinClientFile } from '$lib/server/plugin-dropins.js';
++export function GET({ params }) {
++	const file = dropinClientFile(params.path);
++	if (!file) return new Response('Not found', { status: 404 });
++	return new Response(readFileSync(file), { headers: { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'public, max-age=31536000, immutable' } });
++}
+diff --git a/vite.config.js b/vite.config.js
+index a9c62b4..d2f39b3 100644
+--- a/vite.config.js
++++ b/vite.config.js
+@@ -41,7 +41,7 @@ function collectAdditionalDependencies() {
+ 
+ const externalDeps = collectAdditionalDependencies();
+ // Optional dependencies that may not be installed
+-const optionalDeps = ['puppeteer-core'];
++const optionalDeps = ['puppeteer-core', 'svelte/compiler', 'acorn', 'magic-string'];
+ 
+ // Combine with plugin additional dependencies
+ const allExternalDeps = [...externalDeps, ...optionalDeps];
+diff --git a/vite.runtime.config.js b/vite.runtime.config.js
+new file mode 100644
+index 0000000..02f319d
+--- /dev/null
++++ b/vite.runtime.config.js
+@@ -0,0 +1,16 @@
++// Builds what drop-in pages share with the tracker: one Svelte runtime and the client part of $lib
++import { defineConfig } from 'vite';
++import { svelte } from '@sveltejs/vite-plugin-svelte';
++import { readdirSync } from 'fs';
++import path from 'path';
++const input = { host: 'runtime-src/host.js' };
++for (const m of ['svelte', 'svelte/store', 'svelte/transition', 'svelte/animate', 'svelte/easing', 'svelte/motion', 'svelte/reactivity', 'svelte/internal/client', 'svelte/internal/disclose-version', 'svelte/internal/flags/legacy']) input[m] = m;
++for (const f of readdirSync('src/lib')) if (f.endsWith('.js')) input['lib/' + f.slice(0, -3)] = 'src/lib/' + f;
++for (const f of readdirSync('src/lib/components')) if (!['SystemStatus.svelte', 'DropinPage.svelte'].includes(f)) input['lib/components/' + f] = 'src/lib/components/' + f;
++export default defineConfig({
++	configFile: false, publicDir: false,
++	plugins: [svelte({ configFile: false, compilerOptions: { css: 'injected' }, emitCss: false })],
++	resolve: { conditions: ['browser', 'module', 'import', 'default'], alias: { '$app/stores': path.resolve('runtime-src/app-stores.js'), '$app/environment': path.resolve('runtime-src/app-environment.js'), $lib: path.resolve('src/lib') } },
++	build: { outDir: 'static/plugin-runtime', emptyOutDir: true, target: 'es2022', minify: !process.env.NOMIN, modulePreload: false,
++		rollupOptions: { input, preserveEntrySignatures: 'strict', output: { format: 'es', entryFileNames: '[name].js', chunkFileNames: 'chunks/[name]-[hash].js' } } }
++});

@@ -1,6 +1,6 @@
 # Sidecar Tracker and Drop-in Plugins
 
-Status: December 2026. Nothing here is implemented. The plugin loader was tried in a scratch copy (see
+Status: December 2026. Target: owlcms 70. Nothing here is implemented. The plugin loader was tried in a scratch copy (see
 [Trial](#trial)). Points marked *proposed*, and the [open points](#open-points), still need a decision.
 
 ## Goals
@@ -30,7 +30,7 @@ Tracker.
 ## Folders
 
 ```
-owlcms 69.x/                         tracker 4.x/
+owlcms 70.x/                         tracker 4.x/
   local/tracker/                       plugins/          user's
     plugins/          user's           cache/            Tracker's
   tracker/                             build/
@@ -294,8 +294,12 @@ December 2026, in a scratch copy: a built Tracker without books or OBS, sample d
 
 Shared browser files: 370 KB, or 840 KB with the compressed copies. The loader was about 170 lines.
 
-Not tried: the pages of the results book, live updates during a session, a real OBS connection, development mode, memory use,
-Windows and Raspberry Pi.
+The code of the trial is in [trial-loader.patch](trial-loader.patch), made against commit `d5d70bb`. It is a prototype to start
+from: it uses the folders `local/tracker/plugins` and `local/plugin-cache`, and does not show errors on the home page.
+
+The results book was also shown from source, in English, French and Spanish, after one recorded live update.
+
+Not tried: a full session with a real owlcms, a real OBS connection, development mode, memory use, Windows and Raspberry Pi.
 
 ## Order of the work
 
@@ -315,8 +319,8 @@ receives the location as `localFilesDir`. These name the folder directly and mus
 `vite.config.js`, `src/hooks.server.js`, `src/lib/server/initialize-server.js`, `src/routes/local/flags/[filename]/+server.js`,
 and in tracker-core `src/scoring/gamx2.js`. Several other files use `local` when no location is set.
 
-**Known problem to fix before step 2 is accepted:** after a live update from owlcms, the books print blank, also when they are
-compiled in. The update replaces numeric body weights with formatted text such as `47,85`, which the books cannot use.
+Step 2 needs a tracker-core release after 2.3.0. That version stores formatted text such as `47,85` over the body weights when
+owlcms sends a live update, and the books then print blank. This is fixed in tracker-core commit `bcbe3cb`.
 
 ## Open points
 
