@@ -10,7 +10,6 @@
 import { json } from '@sveltejs/kit';
 import crypto from 'crypto';
 import { gzipSync, brotliCompressSync, constants as zlibConstants } from 'zlib';
-import { isHidden } from '$lib/server/plugin-delegation.js';
 import { scoreboardRegistry } from '$lib/server/scoreboard-registry.js';
 import { competitionHub } from '$lib/server/competition-hub.js';
 import { sseBroker } from '$lib/server/sse-broker.js';
@@ -236,7 +235,7 @@ export async function POST({ request }) {
 		const action = body.action;
 		
 		if (action === 'list_scoreboards') {
-			const scoreboards = scoreboardRegistry.getAllScoreboards().filter(s => !isHidden(s.config));
+			const scoreboards = scoreboardRegistry.getAllScoreboards();
 			return json({
 				success: true,
 				scoreboards: scoreboards.map(s => ({

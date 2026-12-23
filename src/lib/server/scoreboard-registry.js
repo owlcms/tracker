@@ -17,7 +17,6 @@
 
 import { bumpCacheEpoch } from './cache-epoch.js';
 import { competitionHub } from './competition-hub.js';
-import { inheritCoreConfig, isHidden, pageTypes } from './plugin-delegation.js';
 import { protectStoredSecrets, revealSecretDefault, savedOptionEntries, writeOverrideFile } from './override-secrets.js';
 import { existsSync, readFileSync, readdirSync, statSync } from 'fs';
 import { dirname, resolve, join } from 'path';
@@ -73,13 +72,6 @@ function clonePluginConfig(config) {
 			? config.pages.map((page) => ({ ...page }))
 			: config.pages
 	};
-}
-
-/** the configuration of the plugin that an extension delegates to, as declared; null when there is none */
-function baseConfigOf(config) {
-	if (!config?.delegateTo) return null;
-	const baseConfigModule = configModules[`../../plugins/${config.delegateTo}/config.js`];
-	return baseConfigModule?.default || baseConfigModule || null;
 }
 
 function applyConfigOverrideDefaults(config, overrideConfig) {
@@ -425,9 +417,7 @@ class ScoreboardRegistry {
 				actionHandler = helpersModule?.handleAction || null;
 			}
 
-			const baseConfig = baseConfigOf(config);
-			const extendsCore = isHidden(baseConfig);
-			config = clonePluginConfig(extendsCore ? inheritCoreConfig(baseConfig, config) : config);
+			config = clonePluginConfig(config);
 			const runtimeConfigOverride = await loadRuntimeConfigOverride(pluginPath, runtimePaths);
 			if (runtimeConfigOverride) {
 				protectStoredSecrets(runtimeConfigOverride, config);
@@ -469,19 +459,19 @@ class ScoreboardRegistry {
 						}
 						
 						// Create helpers with custom scoring (or null for default)
-						// The second argument is everything the extension provides, for the base plugins that use more
-						const derivedHelpers = baseHelpersModule.createHelpers(customCalculateScore, {
-							name: folderName,
-							exports: configModule
-						});
+						const derivedHelpers = baseHelpersModule.createHelpers(customCalculateScore);
 						dataHelper = derivedHelpers.getScoreboardData;
 						if (!actionHandler && derivedHelpers.handleAction) {
 							actionHandler = derivedHelpers.handleAction;
 						}
 
 						// Inherit pages from base config if extension doesn't define its own
-						if (!config.pages && baseConfig?.pages) {
-							config.pages = baseConfig.pages;
+						if (!config.pages) {
+							const baseConfigModule = configModules[`../../plugins/${basePluginPath}/config.js`];
+							const baseConfig = baseConfigModule?.default || baseConfigModule;
+							if (baseConfig?.pages) {
+								config.pages = baseConfig.pages;
+							}
 						}
 					} else {
 						console.warn(`[ScoreboardRegistry] ${folderName}: base plugin ${basePluginPath} has no createHelpers export`);
@@ -507,14 +497,15 @@ class ScoreboardRegistry {
 
 			console.log(`[ScoreboardRegistry] Registered: ${type} (path: ${pluginPath}${runtimePaths ? ', runtime' : ''}${actionHandler ? ', has actions' : ''})`);
 
-			// Register additional pages if config declares them; those of a core are registered by its extensions
-			if (!isHidden(config) && config.pages && Array.isArray(config.pages)) {
+			// Register additional pages if config declares them
+			if (config.pages && Array.isArray(config.pages)) {
 				for (const page of config.pages) {
 					if (!page.key || !page.component) {
 						console.warn(`[ScoreboardRegistry] ${type}: invalid page entry (missing key or component)`);
 						continue;
 					}
 
+					const pageType = page.key;
 					const pageConfig = {
 						...config,
 						name: page.name || config.name,
@@ -524,23 +515,21 @@ class ScoreboardRegistry {
 						parentType: type
 					};
 
-					for (const pageType of pageTypes(type, page.key, { extendsCore })) {
-						this.scoreboards.set(pageType, {
-							type: pageType,
-							folderName,
-							pluginPath,
-							config: pageConfig,
-							dataHelper,
-							handleAction: actionHandler,
-							path: `../../plugins/${pluginPath}`,
-							runtime: !!runtimePaths,
-							runtimePaths,
-							isSubPage: true,
-							parentType: type
-						});
+					this.scoreboards.set(pageType, {
+						type: pageType,
+						folderName,
+						pluginPath,
+						config: pageConfig,
+						dataHelper,
+						handleAction: actionHandler,
+						path: `../../plugins/${pluginPath}`,
+						runtime: !!runtimePaths,
+						runtimePaths,
+						isSubPage: true,
+						parentType: type
+					});
 
-						console.log(`[ScoreboardRegistry] Registered sub-page: ${pageType} (parent: ${type}, component: ${page.component})`);
-					}
+					console.log(`[ScoreboardRegistry] Registered sub-page: ${pageType} (parent: ${type}, component: ${page.component})`);
 				}
 			}
 		} catch (err) {
