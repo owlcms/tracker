@@ -72,8 +72,9 @@
     };
   }
 
-  function getOptionChoices(option) {
-    const runtime = runtimeOptionChoices[modalScoreboard?.type]?.[modalFop]?.[option.key];
+  // The lists arrive after the dialog opens: the page passes them, so that the drop-downs are drawn again when they do.
+  function getOptionChoices(option, offered = runtimeOptionChoices) {
+    const runtime = offered[modalScoreboard?.type]?.[modalFop]?.[option.key];
     if (Array.isArray(runtime) && runtime.length) {
       const current = scoreboardOptions[modalScoreboard.type]?.[modalFop]?.[option.key];
       const hasGroupedChoices = runtime.some((choice) => choice && typeof choice === 'object' && Array.isArray(choice.options));
@@ -106,8 +107,8 @@
   }
 
   // multiselect options: the value is a comma-separated list of the checked choices
-  function getMultiselectChoices(option) {
-    const runtime = runtimeOptionChoices[modalScoreboard?.type]?.[modalFop]?.[option.key];
+  function getMultiselectChoices(option, offered = runtimeOptionChoices) {
+    const runtime = offered[modalScoreboard?.type]?.[modalFop]?.[option.key];
     if (Array.isArray(runtime) && runtime.length) return runtime;
     return (option.options || []).map((opt) => ({ value: opt, label: getDisplayName(opt, option.key) }));
   }
@@ -1205,7 +1206,7 @@
                             bind:value={scoreboardOptions[modalScoreboard.type][modalFop][option.key]}
                             disabled={isOptionDisabled(option, scoreboardOptions[modalScoreboard.type][modalFop])}
                           >
-                            {#each getOptionChoices(option) as choice}
+                            {#each getOptionChoices(option, runtimeOptionChoices) as choice}
                               {#if choice && typeof choice === 'object' && Array.isArray(choice.options)}
                                 <optgroup label={choice.group || 'Options'}>
                                   {#each choice.options as nested}
@@ -1244,7 +1245,7 @@
                       {:else if option.type === 'multiselect'}
                         {@const checkedValues = getMultiselectValues(scoreboardOptions[modalScoreboard.type][modalFop][option.key])}
                         <div class="checkbox-list" id="{modalScoreboard.type}-{modalFop}-{option.key}">
-                          {#each getMultiselectChoices(option) as choice (choice.value)}
+                          {#each getMultiselectChoices(option, runtimeOptionChoices) as choice (choice.value)}
                             <label class="checkbox-list-item">
                               <input
                                 type="checkbox"
