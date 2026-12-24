@@ -55,7 +55,10 @@ The tracker entry page ships with a built-in default category order. You can ove
 
 Put the file at `plugins/categories.json`. The `plugins/` folder is yours: it is kept when the tracker is updated.
 
-Without this file, the built-in default is used.
+Without this file, the sections depend on how the tracker is started:
+
+- built-in tracker, started with owlcms: Documents, Video, Jury, Team Scoreboards, Standard Scoreboards, Attempt Information, Checkpoints
+- separate or remote tracker: Standard Scoreboards, Team Scoreboards, Attempt Information, Documents, Video. Jury and Checkpoints are not listed; add them in the file if you need them.
 
 Supported JSON shape (example):
 
