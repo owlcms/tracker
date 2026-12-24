@@ -1,7 +1,7 @@
 import { scoreboardRegistry } from '$lib/server/scoreboard-registry.js';
 import { isHidden } from '$lib/server/plugin-delegation.js';
 import { competitionHub } from '$lib/server/competition-hub.js';
-import { loadLandingPageCategories } from '$lib/server/landing-page-categories.js';
+import { isBuiltInTracker, loadLandingPageCategories } from '$lib/server/landing-page-categories.js';
 import { existsSync, readdirSync } from 'fs';
 import { resolve } from 'path';
 import versionInfo from '$lib/server/version.json';
@@ -144,8 +144,7 @@ export async function load() {
 		hasConfirmedFops: confirmedFopsAvailable,
 		availableLocales,
 		languageNames,
-		// started with owlcms by the control panel; owlcms opens this page from its Plug-ins menu
-		builtIn: process.env.TRACKER_BUILTIN === 'true',
+		builtIn: isBuiltInTracker(),
 		versionInfo
 	};
 }

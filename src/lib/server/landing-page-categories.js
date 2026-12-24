@@ -3,20 +3,34 @@ import { join } from 'path';
 import { logger } from '@owlcms/tracker-core';
 import { pluginsFolder } from './folders.js';
 
-export const DEFAULT_LANDING_PAGE_CATEGORIES = [
-	{ category: 'standard', title: 'Standard Scoreboards' },
-	{ category: 'jury', title: 'Jury' },
-	{ category: 'team', title: 'Team Scoreboards' },
-	{ category: 'attempt-information', title: 'Attempt Information' },
-	{ category: 'documents', title: 'Documents' },
-	{ category: 'remote-control', title: 'Remote Control' },
-	{ category: 'video', title: 'Video' },
-	{ category: 'checkpoints', title: 'Checkpoints' }
+const defaultTitleByCategory = new Map([
+	['standard', 'Standard Scoreboards'],
+	['jury', 'Jury'],
+	['team', 'Team Scoreboards'],
+	['attempt-information', 'Attempt Information'],
+	['documents', 'Documents'],
+	['remote-control', 'Remote Control'],
+	['video', 'Video'],
+	['checkpoints', 'Checkpoints']
+]);
+
+// owlcms has its own scoreboards: what it does not have comes first
+const BUILT_IN_CATEGORIES = [
+	'documents', 'video', 'jury', 'team', 'standard', 'attempt-information', 'checkpoints', 'remote-control'
 ];
 
-const defaultTitleByCategory = new Map(
-	DEFAULT_LANDING_PAGE_CATEGORIES.map((section) => [section.category, section.title])
-);
+// for the scoreboards. The jury and the checkpoints are not listed: they belong on the computer of the competition
+const SEPARATE_CATEGORIES = ['standard', 'team', 'attempt-information', 'documents', 'video', 'remote-control'];
+
+/** whether this tracker was started with owlcms, by the control panel */
+export function isBuiltInTracker() {
+	return process.env.TRACKER_BUILTIN === 'true';
+}
+
+function defaultCategories() {
+	return (isBuiltInTracker() ? BUILT_IN_CATEGORIES : SEPARATE_CATEGORIES)
+		.map((category) => ({ category, title: getDefaultTitle(category) }));
+}
 
 let cachedConfiguredLandingPageCategories = null;
 
@@ -123,7 +137,7 @@ function loadLandingPageCategoriesFromDisk() {
 		}
 	}
 
-	return cloneCategories(DEFAULT_LANDING_PAGE_CATEGORIES);
+	return defaultCategories();
 }
 
 export function loadLandingPageCategories(scoreboards = []) {

@@ -105,17 +105,18 @@ How a folder is understood:
 
 ## Home page sections
 
-Both installations contain all the standard plugins. The sidecar shows fewer sections, because owlcms has its own scoreboards.
+Both installations contain all the standard plugins. The sections are not in the same order. In the sidecar, what owlcms does
+not have comes first. A separate Tracker is mainly for scoreboards, often remote, so Jury and Checkpoints are hidden.
 
-| Section | Plugins | Sidecar | Separate Tracker |
+| Section | Plugins | Position in the sidecar | Position in a separate Tracker |
 |---|---|---|---|
-| Standard Scoreboards | standard scoreboard, lifting order, rankings | hidden | shown |
-| Jury | replays | shown | shown |
-| Team Scoreboards | team rankings, team scoreboard | shown | shown |
-| Attempt Information | attempt board, attempt bar, lower third | shown | shown |
-| Documents | credentials, medal count, referee assignments, books when added | shown | shown |
-| Video | celebrations, OBS when added | shown | shown |
-| Checkpoints | checkpoints | hidden | shown |
+| Documents | credentials, medal count, referee assignments, books when added | 1 | 4 |
+| Video | celebrations, OBS when added | 2 | 5 |
+| Jury | replays | 3 | hidden |
+| Team Scoreboards | team rankings, team scoreboard | 4 | 2 |
+| Standard Scoreboards | standard scoreboard, lifting order, rankings | 5 | 1 |
+| Attempt Information | attempt board, attempt bar, lower third | 6 | 3 |
+| Checkpoints | checkpoints | 7 | hidden |
 
 - Hidden means not listed: the pages still open at their address, and extensions can use them.
 - Users choose the sections to show, in both installations. The choice is kept in `plugins/categories.json`, which wins over
