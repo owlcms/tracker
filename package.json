@@ -4,11 +4,12 @@
   "private": true,
   "scripts": {
     "version:generate": "node scripts/generate-version.js",
-    "predev": "node scripts/generate-version.js",
+    "plugin-runtime": "vite build --config vite.runtime.config.js && node scripts/copy-runtime-server-files.js",
+    "predev": "node scripts/generate-version.js && npm run -s plugin-runtime",
     "dev": "node node_modules/vite/bin/vite.js dev --port 8096",
-    "predev:learning": "node scripts/generate-version.js",
+    "predev:learning": "node scripts/generate-version.js && npm run -s plugin-runtime",
     "dev:learning": "cross-env LEARNING_MODE=true node node_modules/vite/bin/vite.js dev --port 8096",
-    "build:bundle": "svelte-kit sync && vite build && node scripts/copy-runtime-server-files.js",
+    "build:bundle": "svelte-kit sync && vite build --config vite.runtime.config.js && vite build && node scripts/copy-runtime-server-files.js",
     "build": "node scripts/generate-version.js && npm run build:bundle",
     "preview": "node start-with-ws.js",
     "check": "svelte-kit sync && svelte-check --tsconfig ./jsconfig.json",
@@ -36,9 +37,7 @@
     "cross-env": "^7.0.3",
     "exceljs": "^4.4.0",
     "mustache": "^4.2.0",
-    "puppeteer-core": "^24.0.0",
     "semver": "^7.6.0",
-    "svelte": "^5.1.9",
     "svelte-check": "^4.0.5",
     "typescript": "^5.6.3",
     "vite": "^5.4.8",
@@ -47,13 +46,17 @@
   "type": "module",
   "dependencies": {
     "@owlcms/tracker-core": "github:owlcms/tracker-core#2.3.0",
+    "acorn": "^8.15.0",
     "adm-zip": "^0.6.1",
     "angular-expressions": "^1.7.2",
     "gsap": "^3.13.0",
     "http-proxy-middleware": "^3.0.5",
     "json5": "^2.2.3",
+    "magic-string": "^0.30.21",
     "obs-websocket-js": "^5.0.6",
     "pagedjs": "0.4.3",
+    "puppeteer-core": "^24.0.0",
+    "svelte": "^5.1.9",
     "ws": "^8.23.2"
   }
 }

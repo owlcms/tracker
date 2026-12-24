@@ -17,6 +17,8 @@ samples/
 /cache/
 /local/
 build/
+# Built from src/plugin-runtime and src/lib
+static/plugin-runtime/
 
 # Compliance folder - ignore all files except README.md
 compliance/*
