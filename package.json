@@ -1,6 +1,6 @@
 {
   "name": "owlcms-tracker",
-  "version": "3.5.1",
+  "version": "4.0.0-alpha01",
   "private": true,
   "scripts": {
     "version:generate": "node scripts/generate-version.js",
