@@ -144,6 +144,8 @@ export async function load() {
 		hasConfirmedFops: confirmedFopsAvailable,
 		availableLocales,
 		languageNames,
+		// started with owlcms by the control panel; owlcms opens this page from its Plug-ins menu
+		builtIn: process.env.TRACKER_BUILTIN === 'true',
 		versionInfo
 	};
 }

@@ -293,6 +293,9 @@ owlcms zip. Tracker and tracker-core need no release of their own for this.
   sidecar would no longer be the released Tracker.
 - owlcms has a connection for the sidecar only: `OWLCMS_TRACKER` and `OWLCMS_TRACKERKEY`, given by the control panel, with a
   new key at each launch. The other connections stay available for separate and remote trackers.
+- The **Plug-ins** entry of the owlcms menu opens the home page of the sidecar. It is shown when owlcms was started with the
+  sidecar. As long as there is no competition, that page is called "OWLCMS Plug-ins" (`TRACKER_BUILTIN=true`, given by the
+  control panel). A separate or remote Tracker is called "OWLCMS Tracker".
 - When the sidecar cannot start, owlcms starts without it, and the control panel gives the reason.
 - A separate Tracker on the same computer needs another port. On the same port, only the sidecar is started.
 

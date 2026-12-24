@@ -451,7 +451,7 @@
 
   let confirmedFops = data.hasConfirmedFops ?? false;
   let protocolError = null;
-  const defaultPageTitle = 'OWLCMS Tracker';
+  const defaultPageTitle = data.builtIn ? 'OWLCMS Plug-ins' : 'OWLCMS Tracker';
   $: pageTitle = confirmedFops && data.competitionName && data.competitionName !== 'OWLCMS Competition'
     ? data.competitionName
     : defaultPageTitle;
