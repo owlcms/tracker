@@ -1,7 +1,6 @@
 # Sidecar Tracker and Drop-in Plugins
 
-Status: December 2026. Target: owlcms 70. Steps 1 and 2 of the [order of the work](#order-of-the-work) are implemented, except
-the [templates](#templates). The plugin loader was tried in a scratch copy (see
+Status: December 2026. Target: owlcms 70. Steps 1 and 2 of the [order of the work](#order-of-the-work) are implemented. The plugin loader was tried in a scratch copy (see
 [Trial](#trial)). Points marked *proposed*, and the [open points](#open-points), still need a decision.
 
 ## Goals
@@ -59,16 +58,16 @@ The `tracker/` folder of the sidecar has the same content as a separate installa
   saves: settings and uploaded templates.
 - **`cache/` belongs to Tracker.** It can be deleted while Tracker is stopped, and is neither copied nor zipped. Resources
   are fetched again when owlcms connects, and drop-ins are prepared again.
-- `extensions/` and `src/plugins/` are no longer in the release.
+- `extensions/` and `src/plugins/` are no longer in the package.
 
 Files that users have today are moved once. The release notes give this table:
 
 | Today | New place, in `plugins/` |
 |---|---|
-| `local/credentials/*.xlsx` | `documents/credentials/templates/` |
+| `local/credentials/*.xlsx` | `credentials/templates/` |
 | `local/obs/*.json` | `OBS/stream-core/templates/` |
 | `extensions/<name>/` | `<name>/`, as released again |
-| `src/plugins/<path>/config-override.json5` | `<path>/config-override.json5` |
+| `src/plugins/<path>/config-override.json5` | `<name>/config-override.json5`, such as `medal-count/` |
 | `local/stream-control/<extension>/` | `uploads/` in the folder of the extension |
 | `categories.json`, `extensions/landing-page/categories.json` | `categories.json` |
 | HTML pages added in `local/`, with their pictures | `pages/` |
@@ -80,28 +79,29 @@ The `img("name")` function of the credential cards is removed, with its folder `
 
 ## What users put in the plugins folder
 
-The tree mirrors the tree of the standard plugins.
+What changes a standard plugin is in a folder with the name of that plugin, which is also its address: `credentials/`,
+`medal-count/`, `team-scoreboard/`. The folders that group the plugins in the sources are not used: users cannot know them.
 
 | To | Add |
 |---|---|
 | add books | `books/` |
 | add OBS | `OBS/stream-core/` and `OBS/stream-control/` |
 | add an OBS design for a meet | `mymeet/config.js` with `delegateTo: 'OBS/stream-core'`, and `mymeet/graphics/` |
-| add credential card templates | `documents/credentials/templates/*.xlsx` |
-| replace the credential card templates | the same, and `documents/credentials/config.js` with `templates: { mode: 'replace' }` |
+| change, add or remove credential card templates | `credentials/templates/*.xlsx`, where Tracker puts the standard ones |
+| change the name, options or scoring of a standard plugin | `<name>/config.js`, such as `medal-count/config.js` |
 
 How a folder is understood:
 
 | Folder | Meaning |
 |---|---|
-| same path as a standard plugin, with or without `config.js` | extends that plugin |
+| name of a standard plugin, with or without `config.js` | extends that plugin |
 | other path, `config.js` with `delegateTo` | extension, with its own name and address |
 | other path, `config.js` without `delegateTo` | full plugin |
 
 - The name of the last folder is the address of the plugin, as today. Two plugins with the same name are an error: the
   second is refused, and the message names both paths. Today, the last one wins without a message.
 - `delegateTo` can name a standard plugin or a drop-in. Drop-ins that others extend are loaded first.
-- A folder at the path of a standard plugin cannot contain pages or helpers. It is refused, with a message.
+- A folder with the name of a standard plugin cannot contain pages or helpers. It is refused, with a message.
 
 ## Home page sections
 
@@ -136,28 +136,21 @@ site are not merged. Settings saved in the folder are lost too, unless their `co
 
 ## Templates
 
-This applies to every plugin with templates. The credential cards are only the first case.
+Templates are made to be edited, so users find them in their own folder, `plugins/<name>/templates/`. The credential cards are
+the first case.
 
-The standard plugin declares where its templates are, and which files count:
+- When Tracker starts and the folder has no templates, it puts the standard ones there. This is done by Tracker and not by the
+  package, so that it is the same for every installation.
+- The templates that are offered are those in the folder. A template that is removed stays removed. To get the standard ones
+  back, remove all the templates and restart Tracker.
+- An update never changes the templates of a user. When a standard template is corrected, the release notes say so, and how to
+  get it.
 
-```js
-templates: { folder: 'templates', files: ['.xlsx'] }
-```
-
-A folder at the same path adds to them. Its `config.js`, when there is one, says how:
-
-```js
-templates: { mode: 'add' }      // the default, also without config.js
-templates: { mode: 'replace' }  // only the user's templates are listed
-```
-
-- With `add`, a user's template with the same name as a standard one is used instead of it, and is marked as modified.
-- Listing, upload and the "modified" mark are done by Tracker, not by each plugin. Uploads go to the user's folder.
-- The packaging script uses the declared folder. It no longer has a fixed list of folder names.
+A plugin does this with a function named `createUserFiles` in its `helpers.data.js`, called once when Tracker starts.
 
 ## Saved settings
 
-Settings saved from the pages go in `config-override.json5`, at the path of the plugin in `plugins/`. The release contains no
+Settings saved from the pages go in `config-override.json5`, in the folder of the plugin in `plugins/`. The release contains no
 such files: the defaults are those of the plugin's `config.js`.
 
 - The loader ignores this file when it looks for changes. Otherwise saving a setting would prepare the plugin again.
@@ -228,18 +221,22 @@ The loader works in the same way. `npm run dev` first makes the shared browser f
 started again after a change in `src/lib` that a drop-in uses. The standard plugins, and OBS until step 3, stay in `src/plugins`.
 Books are a separate git repository in `plugins/books`, which the tracker's repository ignores.
 
-### Testing the sidecar
+### Making the sidecar
 
-The development server is for changing Tracker. The sidecar is tested with a real package, run where owlcms will run it.
+The development server is for changing Tracker. The sidecar is a real package, made and tested before it is delivered.
 
 - **Tracker makes the package.** `npm run zip -- --standard --local` follows the steps of a release, but takes
-  `../tracker-core` as it is, and publishes nothing. The version ends with `-local`. The package is made
-  again only if a source file changed. Tracker does not know who uses it.
+  `../tracker-core` as it is, and publishes nothing. The package is made again only if a source file changed. Tracker does not
+  know who uses it.
 - **owlcms fetches it.** In the owlcms repository, `scripts/install-tracker-sidecar.sh` has the package made and unpacks it in
-  `owlcms/tracker/`, which is not committed. It replaces the program and keeps `plugins/`, `cache/` and `logs/`. It can also be
-  given a zip, such as a released one.
+  `owlcms/tracker/`. It replaces the program and keeps `plugins/`, `cache/` and `logs/`.
 - **The "owlcms + tracker sidecar" launch entry** of owlcms does this, then starts both. "owlcms + tracker" starts the
   development server instead. Both use port 8096, so only one of them runs at a time.
+- **owlcms adopts it by committing `owlcms/tracker/`,** without `plugins/`, `cache/` and `logs/`. What was tested is then what
+  is delivered, and what each commit of owlcms runs with.
+
+`package.json` in the package gives the commits of Tracker and tracker-core it was made from. The release script of owlcms
+stops if that tracker has changes that are not committed or pushed, or if the sources changed since.
 
 Books are tested by putting a link to their repository in `owlcms/tracker/plugins/books`.
 
@@ -263,32 +260,32 @@ Each delivered plugin has a `plugin.json` (*proposed*):
 `svelte` is present only when compiled. If a version does not match, the plugin is refused, with a message that gives both
 versions.
 
-### Packages
+### Libraries
 
-The release must contain what drop-ins need, since users do not run `npm install`:
+Users do not run `npm install`: it needs a connection, and gives other versions than those that were tested. The package has a
+small `node_modules`, made by `scripts/bundle-dependencies.js`: each library that Tracker loads is bundled in a few files, under
+its own name. The package is about 3 MB, 16 MB unpacked, instead of 31 MB and 160 MB. The licenses are in
+`node_modules/LICENSES.txt`.
 
-| Package | Needed for |
-|---|---|
-| `svelte`, `acorn`, `magic-string` | the loader |
-| `puppeteer-core` | PDFs. Chrome must be installed, as today |
-| `mustache` | the OBS templates |
-
-Today `puppeteer-core` and `mustache` are added only when a plugin in the build asks for them. A plugin that needs any other
-package has to include it in its own code.
+Drop-ins can import these libraries: `@owlcms/tracker-core`, `svelte`, `exceljs`, `puppeteer-core`, `adm-zip`, `json5`, `ws`,
+`obs-websocket-js`, `angular-expressions`, `http-proxy-middleware`, `acorn` and `magic-string`. `mustache` is to be added for the
+OBS templates. A plugin that needs any other library has to include it in its own code. PDFs need Chrome, as today.
 
 ## Sidecar
 
-The sidecar is the released Tracker zip, unpacked unchanged in `tracker/`. The owlcms packaging downloads a fixed
-version and verifies its checksum. Another Tracker release or a custom build can be put there for testing.
+The sidecar is a Tracker package, unpacked unchanged in `tracker/`. It is committed in the owlcms repository, and is part of the
+owlcms zip. Tracker and tracker-core need no release of their own for this.
 
 | | Sidecar | Separate Tracker |
 |---|---|---|
-| started and stopped by | owlcms (*proposed*) | control panel |
-| folder it runs in | `tracker/`, set by owlcms when it starts it | top folder |
-| connection with owlcms | set up by owlcms | configured by the user |
+| started and stopped by | control panel, with owlcms | control panel |
+| folder it runs in | `tracker/` | top folder |
+| connection with owlcms | set up by the control panel | configured by the user |
 | updated | with owlcms | on its own |
 
-- Node is installed by the control panel.
+- The control panel installs Node when it is missing, as it does for Java.
+- In the owlcms tab of the control panel, an option prevents the start of the sidecar. It is started by default.
+- The Tracker tab, for a separate Tracker, is shown only when one is installed.
 - The sidecar has its own port (*proposed*). An address such as `/tracker` on the owlcms port is not used, because SvelteKit
   fixes the prefix during the build, and the sidecar would no longer be the released Tracker.
 - A separate Tracker on the same computer needs another port.
@@ -330,7 +327,6 @@ OBS, replays and other plugins that reach equipment at the venue need a separate
 | OBS | uploaded graphics go to `uploads/` in the folder of the extension |
 | checkpoints | uses the common place for saved settings. Today it writes in `src/plugins/` |
 | OBS | user templates come from the plugins folder and win over the standard ones. Today the standard one wins |
-| credentials | declares `templates`, and uses the listing and upload of Tracker |
 
 ## Trial
 
@@ -365,7 +361,7 @@ Not tried: a full session with a real owlcms, a real OBS connection, memory use,
    *Done when* the tests of the trial pass with both books in a released Tracker.
 3. **Compiled plugins:** the script, `plugin.json`, and the changes to OBS.
    *Done when* a compiled OBS and the extension of a meet run a session with a real OBS.
-4. **Sidecar** in the owlcms zip, started and stopped by owlcms.
+4. **Sidecar** in the owlcms zip, started and stopped by the control panel with owlcms.
    The sections hidden by default, and the choice of sections.
    *Done when* a zip saved with books installs on another computer and prints.
 5. **Cloud.**
@@ -373,11 +369,9 @@ Not tried: a full session with a real owlcms, a real OBS connection, memory use,
 The folders are defined in `src/lib/server/folders.js`. The extensions that are still
 in `extensions/` are also read, until they are all moved to `plugins/`.
 
-Step 2 needs a tracker-core release after 2.3.0. That version stores formatted text such as `47,85` over the body weights when
-owlcms sends a live update, and the books then print blank. This is fixed in tracker-core commit `bcbe3cb`.
+A separate Tracker for owlcms 70 needs a tracker-core release from `dev70`. The sidecar does not.
 
 ## Open points
 
-1. Does owlcms start the sidecar, and how does it find the Node that the control panel installed?
-2. Which port does the sidecar use by default?
-3. In the cloud, is a second port or host name possible, and how is `tracker/plugins` sent and kept?
+1. Which port does the sidecar use by default?
+2. In the cloud, is a second port or host name possible, and how is `tracker/plugins` sent and kept?
