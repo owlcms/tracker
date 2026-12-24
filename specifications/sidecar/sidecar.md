@@ -1,6 +1,6 @@
 # Sidecar Tracker and Drop-in Plugins
 
-Status: December 2026. Target: owlcms 70. Nothing here is implemented. The plugin loader was tried in a scratch copy (see
+Status: December 2026. Target: owlcms 70. The home page sections have their new names; nothing else is implemented. The plugin loader was tried in a scratch copy (see
 [Trial](#trial)). Points marked *proposed*, and the [open points](#open-points), still need a decision.
 
 ## Goals
@@ -66,6 +66,14 @@ Files that users have today are moved once. The release notes give this table:
 | `local/obs/*.json` | `OBS/stream-core/templates/` |
 | `extensions/<name>/` | `<name>/`, as released again |
 | `src/plugins/<path>/config-override.json5` | `<path>/config-override.json5` |
+| `local/stream-control/<extension>/` | `uploads/` in the folder of the extension |
+| `categories.json`, `extensions/landing-page/categories.json` | `categories.json` |
+| HTML pages added in `local/`, with their pictures | `pages/` |
+
+The address of the pages does not change: `/local/<name>.html`. Tracker looks in `cache/`, then in `plugins/pages/`. Nothing else
+in `plugins/`, and nothing in `cache/plugins/`, can be read at a `/local/` address.
+
+The `img("name")` function of the credential cards is removed, with its folder `local/img`. No standard template uses it.
 
 ## What users put in the plugins folder
 
@@ -91,6 +99,24 @@ How a folder is understood:
   second is refused, and the message names both paths. Today, the last one wins without a message.
 - `delegateTo` can name a standard plugin or a drop-in. Drop-ins that others extend are loaded first.
 - A folder at the path of a standard plugin cannot contain pages or helpers. It is refused, with a message.
+
+## Home page sections
+
+Both installations contain all the standard plugins. The sidecar shows fewer sections, because owlcms has its own scoreboards.
+
+| Section | Plugins | Sidecar | Separate Tracker |
+|---|---|---|---|
+| Standard Scoreboards | standard scoreboard, lifting order, rankings | hidden | shown |
+| Jury | replays | shown | shown |
+| Team Scoreboards | team rankings, team scoreboard | shown | shown |
+| Attempt Information | attempt board, attempt bar, lower third | shown | shown |
+| Documents | credentials, medal count, referee assignments, books when added | shown | shown |
+| Video | celebrations, OBS when added | shown | shown |
+| Checkpoints | checkpoints | hidden | shown |
+
+- Hidden means not listed: the pages still open at their address, and extensions can use them.
+- Users choose the sections to show, in both installations. The choice is kept in `plugins/categories.json`, which wins over
+  the table above. The home page has a dialog for it (*proposed*); the file can also be edited.
 
 ## Adjusting plugins
 
@@ -228,7 +254,7 @@ package has to include it in its own code.
 
 ## Sidecar
 
-The sidecar is the released Tracker zip, unpacked unchanged in `tracker/` (*proposed*). The owlcms packaging downloads a fixed
+The sidecar is the released Tracker zip, unpacked unchanged in `tracker/`. The owlcms packaging downloads a fixed
 version and verifies its checksum. Another Tracker release or a custom build can be put there for testing.
 
 | | Sidecar | Separate Tracker |
@@ -276,6 +302,8 @@ OBS, replays and other plugins that reach equipment at the venue need a separate
 |---|---|
 | all | find their files relative to their own folder. `src/plugins/...` paths do not exist in an installation |
 | OBS | two such paths: the default graphics in `stream-core/helpers.data.js`, and the templates in `stream-core/lib/scene-provisioner.js` |
+| OBS | uploaded graphics go to `uploads/` in the folder of the extension |
+| checkpoints | uses the common place for saved settings. Today it writes in `src/plugins/` |
 | OBS | user templates come from the plugins folder and win over the standard ones. Today the standard one wins |
 | credentials | declares `templates`, and uses the listing and upload of Tracker |
 
@@ -312,6 +340,7 @@ Not tried: a full session with a real owlcms, a real OBS connection, development
 3. **Compiled plugins:** the script, `plugin.json`, and the changes to OBS.
    *Done when* a compiled OBS and the extension of a meet run a session with a real OBS.
 4. **Sidecar** in the owlcms zip, started and stopped by owlcms.
+   The sections hidden by default, and the choice of sections.
    *Done when* a zip saved with books installs on another computer and prints.
 5. **Cloud.**
 
@@ -325,8 +354,7 @@ owlcms sends a live update, and the books then print blank. This is fixed in tra
 
 ## Open points
 
-1. Is the released Tracker enough for the sidecar, or is a variation needed?
-2. Does owlcms start the sidecar, and how does it find the Node that the control panel installed?
-3. Which port does the sidecar use by default?
-4. Does the loader also work in development mode, or do developers keep plugins in `src/plugins`?
-5. In the cloud, is a second port or host name possible, and where is `local/tracker` kept?
+1. Does owlcms start the sidecar, and how does it find the Node that the control panel installed?
+2. Which port does the sidecar use by default?
+3. Does the loader also work in development mode, or do developers keep plugins in `src/plugins`?
+4. In the cloud, is a second port or host name possible, and where is `local/tracker` kept?
