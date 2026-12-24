@@ -6,7 +6,8 @@ import fs from 'fs';
 import path from 'path';
 import https from 'https';
 import readline from 'readline';
-import { execSync, spawnSync } from 'child_process';
+import { createHash } from 'crypto';
+import { execFileSync, execSync, spawnSync } from 'child_process';
 import { gt, valid } from 'semver';
 
 export function promptConfirmation(message) {
@@ -304,6 +305,52 @@ export function updatePackageJsonDependency(filePath, trackerCoreVersion) {
   const pkg = JSON.parse(fs.readFileSync(filePath, 'utf8'));
   pkg.dependencies = pkg.dependencies || {};
   pkg.dependencies['@owlcms/tracker-core'] = `github:owlcms/tracker-core#${trackerCoreVersion}`;
+  fs.writeFileSync(filePath, JSON.stringify(pkg, null, 2) + '\n');
+}
+
+/**
+ * Pack the tracker-core next to this repository, as it is now, for a package that is not released.
+ * The packed file is put in packDir; returns its path and the version it declares.
+ */
+export function packLocalTrackerCore({ packDir, coreDir = resolveTrackerCoreDir() }) {
+  if (!fs.existsSync(path.join(coreDir, 'package.json'))) {
+    throw new Error(`tracker-core directory not found at ${coreDir}`);
+  }
+  fs.mkdirSync(packDir, { recursive: true });
+  const output = execSync(`npm pack --silent --pack-destination "${path.resolve(packDir)}"`, {
+    cwd: coreDir,
+    encoding: 'utf8'
+  });
+  const { version } = JSON.parse(fs.readFileSync(path.join(coreDir, 'package.json'), 'utf8'));
+  return { file: path.resolve(packDir, output.trim().split('\n').pop()), version };
+}
+
+/**
+ * Identifies the source files of a local package by their names and contents, in this repository and in tracker-core.
+ * Files that git ignores are left out, so the files made by the development server do not count.
+ */
+export function localSourceFingerprint(dirs = ['.', resolveTrackerCoreDir()]) {
+  const hash = createHash('sha1');
+  for (const dir of dirs) {
+    const files = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], {
+      cwd: dir,
+      encoding: 'utf8',
+      maxBuffer: 64 * 1024 * 1024
+    }).split('\0');
+    for (const file of new Set(files)) {
+      if (!file || file.endsWith('.md') || /^(tests|specifications|\.vscode)\//.test(file)) continue;
+      const source = path.join(dir, file);
+      if (!fs.statSync(source, { throwIfNoEntry: false })?.isFile()) continue;
+      const content = fs.readFileSync(source);
+      hash.update(`${dir}/${file} ${content.length}\n`).update(content);
+    }
+  }
+  return hash.digest('hex');
+}
+
+function setTrackerCoreDependency(filePath, value) {
+  const pkg = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+  pkg.dependencies = { ...pkg.dependencies, '@owlcms/tracker-core': value };
   fs.writeFileSync(filePath, JSON.stringify(pkg, null, 2) + '\n');
 }
 
@@ -1103,6 +1150,7 @@ export async function buildAndPackage({
   distDir,
   version,
   trackerCoreVersion,
+  localTrackerCore = false,
   updateDistDependency = true,
   selectedSubmodules = [],
   selectedCheckouts = [],
@@ -1203,7 +1251,12 @@ export async function buildAndPackage({
     });
 
     // Update tracker-core dependency inside the packaged copy
-    if (updateDistDependency && trackerCoreVersion) {
+    let localCore = null;
+    if (localTrackerCore) {
+      localCore = packLocalTrackerCore({ packDir: path.join(BUILD_WORKSPACE_DIR, 'tracker-core-pack') });
+      setTrackerCoreDependency(path.join(DIST_DIR, 'package.json'), `file:${localCore.file}`);
+      console.log(`✓ Packed ../tracker-core (${localCore.version}) as it is now`);
+    } else if (updateDistDependency && trackerCoreVersion) {
       updatePackageJsonDependency(path.join(DIST_DIR, 'package.json'), trackerCoreVersion);
       console.log(`✓ Set tracker-core@${trackerCoreVersion} in packaged package.json`);
     }
@@ -1260,6 +1313,11 @@ export async function buildAndPackage({
     if (workspaceAdditionalDeps.length > 0) {
       console.log(`\n📦 Installing plugin additional dependencies: ${workspaceAdditionalDeps.join(', ')}`);
       execSync(`npm install --omit=dev --prefix ${DIST_DIR} --no-package-lock --no-save ${workspaceAdditionalDeps.join(' ')}`, { stdio: 'inherit' });
+    }
+
+    // The packed file is not kept, so the package only states the version
+    if (localCore) {
+      setTrackerCoreDependency(path.join(DIST_DIR, 'package.json'), localCore.version);
     }
 
     // Remove any accidental self-dependency (prevents recursive packaging)

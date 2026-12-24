@@ -144,6 +144,15 @@ npm run zip -- 2.18.0 --timestamp --include-category documents
 # creates dist/owlcms-tracker_2.18.0+2026-05-12.14h37.zip
 ```
 
+Use `--local` for a package that is tested on this computer before anything is released. `../tracker-core` is packed as it is now, uncommitted changes included, and nothing is looked up on GitHub or published:
+
+```bash
+npm run zip -- --standard --local
+# creates dist/owlcms-tracker_3.5.1-local.zip
+```
+
+The package is made again only if a source file of either repository changed. Delete the zip to force it.
+
 Selectors do not change the ZIP filename by themselves. Use `--name` to append install-preserved package metadata:
 
 ```bash
