@@ -19,7 +19,7 @@
 
 import { bumpCacheEpoch } from './cache-epoch.js';
 import { competitionHub } from './competition-hub.js';
-import { userPluginFolder } from './folders.js';
+import { pluginsFolder, userPluginFolder, userPluginPath } from './folders.js';
 import { importFile } from './native-import.js';
 import { dropinErrors, dropinPlugins, refreshDropins } from './plugin-loader.js';
 import { inheritCoreConfig, isHidden, pageTypes } from './plugin-delegation.js';
@@ -80,7 +80,15 @@ const dropinAt = (pluginPath) => dropinPlugins().find((plugin) => plugin.pluginP
 
 const standardConfigAt = (pluginPath) => configModules[`../../plugins/${pluginPath}/config.js`];
 
-/** A standard plugin with the changes made by the config.js that the user has at the same path. Options are matched by key. */
+/** the path in the plugins folder -> the path of the standard plugin that is extended there */
+const standardPaths = new Map(Object.keys(configModules)
+	.map((file) => file.slice('../../plugins/'.length, -'/config.js'.length))
+	.map((pluginPath) => [userPluginPath(pluginPath), pluginPath]));
+
+/** the folder with what the user has for a plugin, standard or not */
+const userFolderOf = (pluginPath) => (standardConfigAt(pluginPath) ? userPluginFolder(pluginPath) : join(pluginsFolder(), pluginPath));
+
+/** A standard plugin with the changes made by the config.js that the user has under its name. Options are matched by key. */
 function extendStandardConfig(standard, own) {
 	const { options: ownOptions = [], delegateTo, pages, ...changes } = own;
 	const changed = new Map(ownOptions.map((option) => [option.key, option]));
@@ -145,7 +153,7 @@ function applyConfigOverrideDefaults(config, overrideConfig) {
 }
 
 /** the settings saved for a plugin, in the user's folder for it */
-const overridePathOf = (pluginPath) => join(userPluginFolder(pluginPath), 'config-override.json5');
+const overridePathOf = (pluginPath) => join(userFolderOf(pluginPath), 'config-override.json5');
 
 function loadRuntimeConfigOverride(pluginPath) {
 	const overridePath = overridePathOf(pluginPath);
@@ -314,6 +322,15 @@ class ScoreboardRegistry {
 			await this.registerScoreboard(pluginPath, info.folderName, info.runtime ? info.paths : null);
 		}
 
+		// before the plugins folder is read
+		for (const [file, helpers] of Object.entries(helperModules)) {
+			try {
+				helpers.createUserFiles?.();
+			} catch (err) {
+				console.error(`[ScoreboardRegistry] Could not create the user's files for ${file}:`, err.message);
+			}
+		}
+
 		await this.refreshDropins();
 		this.initialized = true;
 		console.log(`[ScoreboardRegistry] Initialized with ${this.scoreboards.size} scoreboards`);
@@ -340,11 +357,11 @@ class ScoreboardRegistry {
 		};
 
 		const plugins = dropinPlugins();
-		const extending = plugins.filter((plugin) => standardConfigAt(plugin.pluginPath));
+		const extending = plugins.filter((plugin) => standardPaths.has(plugin.pluginPath));
 		for (const plugin of extending.filter((extension) => extension.hasCode)) {
 			refuse(plugin, 'this is a standard plugin, which can be changed by a config.js but not by pages or helpers');
 		}
-		const extended = new Set(extending.filter((plugin) => !plugin.hasCode).map((plugin) => plugin.pluginPath));
+		const extended = new Set(extending.filter((plugin) => !plugin.hasCode).map((plugin) => standardPaths.get(plugin.pluginPath)));
 		const changed = new Set([...extended, ...this.extendedPlugins]);
 		this.extendedPlugins = extended;
 		for (const pluginPath of changed) await this.registerScoreboard(pluginPath, pluginPath.split('/').pop());
@@ -487,7 +504,7 @@ class ScoreboardRegistry {
 				assetHandler = helpersModule?.getAsset || null;
 
 				if (this.extendedPlugins.has(pluginPath)) {
-					const own = dropinAt(pluginPath).configModule;
+					const own = dropinAt(userPluginPath(pluginPath)).configModule;
 					config = extendStandardConfig(config, own.default || own);
 					if (own.calculateScore && helpersModule?.createHelpers) {
 						dataHelper = helpersModule.createHelpers(own.calculateScore, { name: folderName, exports: own }).getScoreboardData;
@@ -545,7 +562,7 @@ class ScoreboardRegistry {
 						const derivedHelpers = baseHelpersModule.createHelpers(customCalculateScore, {
 							name: folderName,
 							directory: pluginDirectory(pluginPath, runtimePaths),
-							userDirectory: userPluginFolder(pluginPath),
+							userDirectory: userFolderOf(pluginPath),
 							exports: configModule
 						});
 						assetHandler = derivedHelpers.getAsset || assetHandler;

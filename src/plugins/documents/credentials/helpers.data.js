@@ -11,7 +11,7 @@ import { spawn } from 'child_process';
 import path from 'path';
 import { competitionHub } from '$lib/server/competition-hub.js';
 import { buildLayout } from './xlsx-layout.js';
-import { isTemplateName, listTemplates, localTemplateCopy, readTemplate, saveTemplate } from './template-files.js';
+import { createTemplates, isTemplateName, listTemplates, readTemplate, saveTemplate, templateFile } from './template-files.js';
 import { evaluateTemplate, hasExpression, splitTemplate } from './expressions.js';
 import { buildCredentialContext, ImageValue } from './credential-data.js';
 import { toDate, toLocaleTag } from './filters.js';
@@ -263,6 +263,9 @@ function selectedTemplateOption(options) {
 	return TEMPLATE_OPTIONS.includes(options.templateOption) ? options.templateOption : TEMPLATE_OPTIONS[0];
 }
 
+/** Called when the tracker starts */
+export const createUserFiles = createTemplates;
+
 export async function handleAction({ action, options = {} }) {
 	switch (action) {
 		case 'listChoices':
@@ -279,7 +282,8 @@ export async function handleAction({ action, options = {} }) {
 				return { success: false, message: 'Templates can only be opened when the tracker runs on this computer. Use Download Template instead.' };
 			}
 			const name = templateName(options[selectedTemplateOption(options)]);
-			const file = localTemplateCopy(name);
+			const file = templateFile(name);
+			if (!file) return { success: false, message: 'There is no template to open.' };
 			try {
 				await openWithDefaultApplication(file);
 			} catch (err) {

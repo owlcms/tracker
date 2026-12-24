@@ -122,25 +122,25 @@ describe('extensions in the plugins folder', () => {
 		expect(registry.getDropinPages(registry.getScoreboard('a-variant'))).toBe(registry.getDropinPages(book()));
 	});
 
-	it('can change a standard plugin at the same path, until they are removed', async () => {
+	it('can change a standard plugin under its name, until they are removed', async () => {
 		const medals = () => registry.getScoreboard('medal-count').config;
 		const { name, options } = medals();
-		put('plugins/documents/medal-count/config.js', 'export default { name: "Medals", options: [{ key: "language", default: "es" }] };');
+		put('plugins/medal-count/config.js', 'export default { name: "Medals", options: [{ key: "language", default: "es" }] };');
 		await registry.refreshDropins();
 		expect(medals().name).toBe('Medals');
 		expect(medals().options).toHaveLength(options.length);
 		expect(medals().options.find((option) => option.key === 'language')).toEqual({ ...options.find((option) => option.key === 'language'), default: 'es' });
-		remove('plugins/documents');
+		remove('plugins/medal-count');
 		await registry.refreshDropins();
 		expect(medals().name).toBe(name);
 	});
 
 	it.each([
 		['the name of another plugin', 'plugins/mine/medal-count/config.js', 'export default { name: "x", options: [] };', 'mine/medal-count', 'already used by documents/medal-count'],
-		['pages for a standard plugin', 'plugins/documents/medal-count/page.svelte', '<p>x</p>', 'documents/medal-count', 'not by pages or helpers'],
+		['pages for a standard plugin', 'plugins/medal-count/page.svelte', '<p>x</p>', 'medal-count', 'not by pages or helpers'],
 		['a plugin to extend that is not there', 'plugins/lost/config.js', 'export default { name: "x", delegateTo: "none/such", options: [] };', 'lost', 'none/such, which is not installed']
 	])('are refused with %s', async (_, file, text, plugin, message) => {
-		if (file.endsWith('page.svelte')) put('plugins/documents/medal-count/config.js', 'export default { options: [] };');
+		if (file.endsWith('page.svelte')) put('plugins/medal-count/config.js', 'export default { options: [] };');
 		put(file, text);
 		await registry.refreshDropins();
 		expect(registry.getDropinProblems()).toEqual([{ plugin, message: expect.stringContaining(message), previousInUse: false }]);

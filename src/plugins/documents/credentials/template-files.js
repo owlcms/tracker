@@ -1,9 +1,8 @@
 /**
  * Credential templates.
  *
- * The plugin bundles default templates (templates/*.xlsx). Templates that are
- * uploaded, or opened for editing, are kept in the user's folder, in
- * plugins/documents/credentials/templates/; a template there replaces the bundled one with the same name.
+ * The templates that are used are those in the user's folder, plugins/credentials/templates/, where they can be
+ * edited, added and removed. When there are none, the tracker puts the standard ones (templates/*.xlsx) there as it starts.
  *
  * Vite bundles plugin code, so the bundled XLSX files are imported as assets (?url).
  * In development the URL is the source path (/src/plugins/...); in a production
@@ -21,8 +20,8 @@ const bundledUrls = import.meta.glob('./templates/*.xlsx', { query: '?url', impo
 // file name (e.g. "Athletes_A4.xlsx") -> asset URL
 const bundled = new Map(Object.entries(bundledUrls).map(([key, url]) => [path.basename(key), url]));
 
-/** Folder of the uploaded and edited templates. */
-export function localTemplatesDir() {
+/** Folder of the templates. */
+function templatesFolder() {
 	return path.join(userPluginFolder('documents/credentials'), 'templates');
 }
 
@@ -31,17 +30,23 @@ export function isTemplateName(name) {
 	return typeof name === 'string' && /^[^/\\:*?"<>|]+\.xlsx$/i.test(name) && !name.startsWith('.') && !name.startsWith('~$');
 }
 
-function localTemplateNames() {
+/** Names of the available templates, sorted. */
+export function listTemplates() {
 	try {
-		return fs.readdirSync(localTemplatesDir()).filter(isTemplateName);
+		return fs.readdirSync(templatesFolder()).filter(isTemplateName).sort((a, b) => a.localeCompare(b));
 	} catch {
 		return [];
 	}
 }
 
-/** Names of the available templates, bundled and local, sorted. */
-export function listTemplates() {
-	return [...new Set([...bundled.keys(), ...localTemplateNames()])].sort((a, b) => a.localeCompare(b));
+/** Put the standard templates in the user's folder, when it has no templates. */
+export function createTemplates() {
+	if (listTemplates().length > 0) return;
+	for (const name of bundled.keys()) {
+		const file = bundledFile(name);
+		if (!file) throw new Error(`standard template ${name} not found`);
+		saveTemplate(name, fs.readFileSync(file));
+	}
 }
 
 function bundledFile(name) {
@@ -58,12 +63,11 @@ function bundledFile(name) {
 	return candidates.find((file) => fs.existsSync(file)) || null;
 }
 
-/** Path of a template: the local one if present, else the bundled one, else null. */
+/** Path of a template, or null. */
 export function templateFile(name) {
 	if (!isTemplateName(name)) return null;
-	const local = path.join(localTemplatesDir(), name);
-	if (fs.existsSync(local)) return local;
-	return bundledFile(name);
+	const file = path.join(templatesFolder(), name);
+	return fs.existsSync(file) ? file : null;
 }
 
 /**
@@ -77,22 +81,14 @@ export function readTemplate(name) {
 	return { buffer: fs.readFileSync(file), file, mtimeMs: fs.statSync(file).mtimeMs };
 }
 
-/** Save a template in the local folder, replacing any previous version. */
+/** Save a template, replacing any previous version. */
 export function saveTemplate(name, buffer) {
 	if (!isTemplateName(name)) throw new Error(`Invalid template name "${name}"`);
-	const dir = localTemplatesDir();
+	const dir = templatesFolder();
 	fs.mkdirSync(dir, { recursive: true });
 	const file = path.join(dir, name);
 	const temporary = `${file}.${process.pid}.tmp`;
 	fs.writeFileSync(temporary, buffer);
 	fs.renameSync(temporary, file);
 	return file;
-}
-
-/** Local copy of a template, made from the bundled one if needed, so that it can be edited. */
-export function localTemplateCopy(name) {
-	const local = path.join(localTemplatesDir(), name);
-	if (fs.existsSync(local)) return local;
-	const { buffer } = readTemplate(name);
-	return saveTemplate(name, buffer);
 }

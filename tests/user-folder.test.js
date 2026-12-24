@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { globSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -8,12 +8,13 @@ const before = process.cwd();
 const userFolder = realpathSync(mkdtempSync(join(tmpdir(), 'tracker-user-')));
 process.chdir(userFolder);
 const plugins = join(userFolder, 'plugins');
-mkdirSync(join(plugins, 'documents/medal-count'), { recursive: true });
-writeFileSync(join(plugins, 'documents/medal-count/config-override.json5'), '{ options: [{ key: "language", default: "es" }] }');
+mkdirSync(join(plugins, 'medal-count'), { recursive: true });
+writeFileSync(join(plugins, 'medal-count/config-override.json5'), '{ options: [{ key: "language", default: "es" }] }');
 writeFileSync(join(plugins, 'categories.json'), '{ "categories": ["documents", { "category": "video", "hidden": true }] }');
 
 const { scoreboardRegistry } = await import('../src/lib/server/scoreboard-registry.js');
 const { loadLandingPageCategories } = await import('../src/lib/server/landing-page-categories.js');
+const { userPluginPath } = await import('../src/lib/server/folders.js');
 const templates = await import('../src/plugins/documents/credentials/template-files.js');
 await scoreboardRegistry.initialize();
 
@@ -30,15 +31,27 @@ describe('the user folder', () => {
 
 	it('receives the settings that are saved, at the path of the plugin', () => {
 		const result = scoreboardRegistry.saveOptionDefaults('credentials', { cutMarks: true });
-		expect(result).toMatchObject({ success: true, path: join(plugins, 'documents/credentials/config-override.json5') });
+		expect(result).toMatchObject({ success: true, path: join(plugins, 'credentials/config-override.json5') });
 		expect(readFileSync(result.path, 'utf8')).toContain('cutMarks');
 	});
 
-	it('receives the templates, which replace the standard ones with the same name', () => {
-		const standard = templates.templateFile('Athletes_A4.xlsx');
-		expect(standard.startsWith(userFolder)).toBe(false);
+	it('has the name of each standard plugin, without the folder that groups them', () => {
+		// OBS and the books are separate, and keep their folder
+		const paths = globSync('src/plugins/**/config.js', { cwd: before }).map((file) => file.split(/[\\/]/).slice(2, -1).join('/'));
+		const standard = paths.filter((path) => !/^(OBS|books|custom|experiments)\//.test(path));
+		expect(standard.length).toBeGreaterThan(10);
+		expect(standard.map(userPluginPath).filter((path) => path.includes('/'))).toEqual([]);
+	});
+
+	it('receives the standard templates at the start, and they are then the user\'s', () => {
+		const file = join(plugins, 'credentials/templates/Athletes_A4.xlsx');
+		expect(templates.listTemplates()).toEqual(['Athletes_A4.xlsx', 'Coaches_A4.xlsx', 'TOs_A4.xlsx']);
+		expect(templates.templateFile('Athletes_A4.xlsx')).toBe(file);
 		templates.saveTemplate('Athletes_A4.xlsx', Buffer.from('changed'));
-		expect(templates.templateFile('Athletes_A4.xlsx')).toBe(join(plugins, 'documents/credentials/templates/Athletes_A4.xlsx'));
+		rmSync(join(plugins, 'credentials/templates/TOs_A4.xlsx'));
+		templates.createTemplates();
+		expect(readFileSync(file, 'utf8')).toBe('changed');
+		expect(templates.listTemplates()).toEqual(['Athletes_A4.xlsx', 'Coaches_A4.xlsx']);
 	});
 
 	it('gives the sections of the home page', () => {
