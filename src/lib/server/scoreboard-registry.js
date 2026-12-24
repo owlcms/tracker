@@ -17,6 +17,7 @@
 
 import { bumpCacheEpoch } from './cache-epoch.js';
 import { competitionHub } from './competition-hub.js';
+import { userPluginFolder } from './folders.js';
 import { inheritCoreConfig, isHidden, pageTypes } from './plugin-delegation.js';
 import { protectStoredSecrets, revealSecretDefault, savedOptionEntries, writeOverrideFile } from './override-secrets.js';
 import { existsSync, readFileSync, readdirSync, statSync } from 'fs';
@@ -129,49 +130,18 @@ function applyConfigOverrideDefaults(config, overrideConfig) {
 	return { config: merged, overriddenKeys };
 }
 
-function getRuntimeConfigOverrideCandidates(pluginPath, runtimePaths = null) {
-	const candidates = [];
+/** the settings saved for a plugin, in the user's folder for it */
+const overridePathOf = (pluginPath) => join(userPluginFolder(pluginPath), 'config-override.json5');
 
-	if (runtimePaths?.configPath) {
-		candidates.push(join(dirname(runtimePaths.configPath), 'config-override.json5'));
-	}
-
+function loadRuntimeConfigOverride(pluginPath) {
+	const overridePath = overridePathOf(pluginPath);
+	if (!existsSync(overridePath)) return null;
 	try {
-		const moduleDir = fileURLToPath(new URL('.', import.meta.url));
-		const moduleRoot = findPackageRoot(moduleDir);
-		candidates.push(resolve(process.cwd(), 'src/plugins', pluginPath, 'config-override.json5'));
-		candidates.push(resolve(moduleRoot, 'src/plugins', pluginPath, 'config-override.json5'));
-	} catch {
-		candidates.push(resolve(process.cwd(), 'src/plugins', pluginPath, 'config-override.json5'));
+		return { path: overridePath, config: JSON5.parse(readFileSync(overridePath, 'utf8')) };
+	} catch (err) {
+		console.error(`[ScoreboardRegistry] Failed to parse ${overridePath}:`, err.message);
+		return null;
 	}
-
-	return Array.from(new Set(candidates));
-}
-
-async function loadRuntimeConfigOverride(pluginPath, runtimePaths = null) {
-	for (const overridePath of getRuntimeConfigOverrideCandidates(pluginPath, runtimePaths)) {
-		if (!existsSync(overridePath)) continue;
-		try {
-			const raw = readFileSync(overridePath, 'utf8');
-			return { path: overridePath, config: JSON5.parse(raw) };
-		} catch (err) {
-			console.error(`[ScoreboardRegistry] Failed to parse ${overridePath}:`, err.message);
-			continue;
-		}
-	}
-
-	return null;
-}
-
-/**
- * Resolve the preferred path to write a generated/updated override file.
- * Reuses an existing config-override.json5 if present; otherwise picks
- * the first candidate location.
- */
-function getRuntimeConfigOverrideWritePath(pluginPath, runtimePaths = null) {
-	const candidates = getRuntimeConfigOverrideCandidates(pluginPath, runtimePaths);
-	const existing = candidates.find((p) => existsSync(p));
-	return existing || candidates[0] || null;
 }
 
 /**
@@ -438,7 +408,7 @@ class ScoreboardRegistry {
 			const baseConfig = baseConfigOf(config);
 			const extendsCore = isHidden(baseConfig);
 			config = clonePluginConfig(extendsCore ? inheritCoreConfig(baseConfig, config) : config);
-			const runtimeConfigOverride = await loadRuntimeConfigOverride(pluginPath, runtimePaths);
+			const runtimeConfigOverride = loadRuntimeConfigOverride(pluginPath);
 			if (runtimeConfigOverride) {
 				protectStoredSecrets(runtimeConfigOverride, config);
 				const overrideResult = applyConfigOverrideDefaults(config, runtimeConfigOverride.config);
@@ -483,6 +453,7 @@ class ScoreboardRegistry {
 						const derivedHelpers = baseHelpersModule.createHelpers(customCalculateScore, {
 							name: folderName,
 							directory: pluginDirectory(pluginPath, runtimePaths),
+							userDirectory: userPluginFolder(pluginPath),
 							exports: configModule
 						});
 						assetHandler = derivedHelpers.getAsset || assetHandler;
@@ -570,7 +541,7 @@ class ScoreboardRegistry {
 
 	/**
 	 * Persist the supplied option values as defaults for `type` by writing
-	 * (or updating) a sibling config-override.json5 file. Only keys that the
+	 * (or updating) config-override.json5 in the user's folder for the plugin. Only keys that the
 	 * plugin actually declares as options are saved.
 	 *
 	 * Options declared `perPlatform: true` are saved for the platform `fop` only, when one is given; the values
@@ -589,10 +560,7 @@ class ScoreboardRegistry {
 			return { success: false, error: 'no_options_declared' };
 		}
 
-		const writePath = getRuntimeConfigOverrideWritePath(scoreboard.pluginPath, scoreboard.runtimePaths);
-		if (!writePath) {
-			return { success: false, error: 'no_writable_location' };
-		}
+		const writePath = overridePathOf(scoreboard.pluginPath);
 
 		// what is saved already, as stored (secrets still encrypted): the values of the other platforms are kept
 		const stored = new Map();

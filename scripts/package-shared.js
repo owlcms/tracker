@@ -7,7 +7,6 @@ import path from 'path';
 import https from 'https';
 import readline from 'readline';
 import { execSync, spawnSync } from 'child_process';
-import { pathToFileURL } from 'url';
 import { gt, valid } from 'semver';
 
 export function promptConfirmation(message) {
@@ -922,7 +921,8 @@ export function shouldCopyWorkspaceEntry(relativePath, isDirectory, selection) {
   }
 
   const topLevel = parts[0];
-  if (['node_modules', 'build', 'dist', '.svelte-kit', '.vite', '.idea', '.vscode'].includes(topLevel)) {
+  // plugins, cache and local are the user's own, on this computer
+  if (['plugins', 'cache', 'local', 'node_modules', 'build', 'dist', '.svelte-kit', '.vite', '.idea', '.vscode'].includes(topLevel)) {
     return false;
   }
 
@@ -1063,67 +1063,6 @@ function copyDir(src, dest) {
 	});
 }
 
-async function extractDefaultOptionsFromConfig(configPath) {
-  if (!fs.existsSync(configPath)) return [];
-
-  const configMtime = fs.statSync(configPath).mtimeMs;
-  const configUrl = `${pathToFileURL(configPath).href}?t=${configMtime}`;
-  const configModule = await import(configUrl);
-  const config = configModule.default || configModule;
-
-  if (!Array.isArray(config?.options)) return [];
-
-  return config.options
-    .filter((option) => option?.key && Object.prototype.hasOwnProperty.call(option, 'default'))
-    .map((option) => ({
-      key: option.key,
-      default: option.default
-    }));
-}
-
-async function writeGeneratedConfigOverride({ configPath, destPath }) {
-  const defaults = await extractDefaultOptionsFromConfig(configPath);
-  if (defaults.length === 0) return false;
-
-  const payload = {
-    options: defaults.map(({ key, default: defaultValue }) => ({ key, default: defaultValue }))
-  };
-
-  const content = [
-    '// Runtime default overrides for this plugin.',
-    '// The tracker reads only options[].default from this file.',
-    '// JSON5 syntax: comments and trailing commas are allowed.',
-    JSON.stringify(payload, null, 2),
-    ''
-  ].join('\n');
-
-  fs.mkdirSync(path.dirname(destPath), { recursive: true });
-  fs.writeFileSync(destPath, content);
-  return true;
-}
-
-async function copyOrGenerateConfigOverride({ pluginDir, buildWorkspaceDir, distDir }) {
-  const configPath = path.join(pluginDir, 'config.js');
-  if (!fs.existsSync(configPath)) return;
-
-  const overridePath = path.join(pluginDir, 'config-override.json5');
-  if (fs.existsSync(overridePath)) {
-    const relativeOverride = path.relative(buildWorkspaceDir, overridePath);
-    const dest = path.join(distDir, relativeOverride);
-    fs.mkdirSync(path.dirname(dest), { recursive: true });
-    fs.copyFileSync(overridePath, dest);
-    console.log(`✓ Copied ${relativeOverride}`);
-    return;
-  }
-
-  const generatedPath = path.join(pluginDir, 'config-override.json5');
-  const relativeGenerated = path.relative(buildWorkspaceDir, generatedPath);
-  const generatedDest = path.join(distDir, relativeGenerated);
-  if (await writeGeneratedConfigOverride({ configPath, destPath: generatedDest })) {
-    console.log(`✓ Generated ${relativeGenerated}`);
-  }
-}
-
 /**
  * Scan a directory for plugins with config.js containing additionalDependencies
  */
@@ -1252,8 +1191,7 @@ export async function buildAndPackage({
     // Copy required files
     const filesToCopy = [
       'start-with-ws.js',
-      'package.json',
-      'categories.json'
+      'package.json'
     ];
 
     filesToCopy.forEach(file => {
@@ -1277,18 +1215,12 @@ export async function buildAndPackage({
     console.log('✓ Copied build/');
 
     // Copy runtime assets from any plugin (at any nesting depth) that has them.
-    // These are loose files needed at runtime (e.g., OBS scene collection templates, graphics,
-    // and editable config-override.json5 default overrides). Normal plugin JS is not
+    // These are loose files needed at runtime (e.g., OBS scene collection templates and graphics).
+    // Saved settings are not included: they belong to the user. Normal plugin JS is not
     // copied; it is either bundled by Vite or loaded as a runtime extension.
     const pluginsDir = path.join(BUILD_WORKSPACE_DIR, 'src/plugins');
     if (fs.existsSync(pluginsDir)) {
       const findPluginRuntimeAssets = async (dir) => {
-        await copyOrGenerateConfigOverride({
-          pluginDir: dir,
-          buildWorkspaceDir: BUILD_WORKSPACE_DIR,
-          distDir: DIST_DIR
-        });
-
         for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
           const child = path.join(dir, entry.name);
           if (entry.isDirectory() && (entry.name === 'templates' || entry.name === 'graphics')) {

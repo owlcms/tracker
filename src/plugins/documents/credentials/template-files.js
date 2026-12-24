@@ -2,8 +2,8 @@
  * Credential templates.
  *
  * The plugin bundles default templates (templates/*.xlsx). Templates that are
- * uploaded, or opened for editing, are kept in the tracker local folder, in
- * local/credentials/; a template there replaces the bundled one with the same name.
+ * uploaded, or opened for editing, are kept in the user's folder, in
+ * plugins/documents/credentials/templates/; a template there replaces the bundled one with the same name.
  *
  * Vite bundles plugin code, so the bundled XLSX files are imported as assets (?url).
  * In development the URL is the source path (/src/plugins/...); in a production
@@ -14,7 +14,7 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { competitionHub } from '$lib/server/competition-hub.js';
+import { userPluginFolder } from '$lib/server/folders.js';
 
 const bundledUrls = import.meta.glob('./templates/*.xlsx', { query: '?url', import: 'default', eager: true });
 
@@ -23,8 +23,7 @@ const bundled = new Map(Object.entries(bundledUrls).map(([key, url]) => [path.ba
 
 /** Folder of the uploaded and edited templates. */
 export function localTemplatesDir() {
-	const base = competitionHub.getLocalFilesDir ? competitionHub.getLocalFilesDir() : path.join(process.cwd(), 'local');
-	return path.join(base, 'credentials');
+	return path.join(userPluginFolder('documents/credentials'), 'templates');
 }
 
 /** A plain .xlsx file name, without folders; Excel lock files (~$...) are excluded. */

@@ -153,7 +153,7 @@ function sectionFilter(section, options) {
 /**
  * Evaluate the expression cells of the layout for one person.
  * A cell holding a single expression whose value is an image (person.picture,
- * person.flag, logo(), img()) is a picture cell: it shows the image, or nothing if not found.
+ * person.flag, logo()) is a picture cell: it shows the image, or nothing if not found.
  * @returns {{values: object, errors: string[]}} values: range -> { text, image, isPicture }
  */
 function fillBadge(blocks, variables, locale) {
@@ -255,8 +255,8 @@ function openWithDefaultApplication(file) {
  *   sessions, teams and federations, for the checkbox list filters
  * - downloadTemplate: the selected template file
  * - openTemplate: open the selected template in Excel (tracker running on this computer);
- *   a bundled template is first copied to local/credentials so that edits are kept
- * - uploadTemplate: save an uploaded template (fileName, fileContent in base64) in local/credentials
+ *   a bundled template is first copied to the user's folder so that edits are kept
+ * - uploadTemplate: save an uploaded template (fileName, fileContent in base64) in the user's folder
  */
 /** Key of the Template option the action applies to (athletes by default). */
 function selectedTemplateOption(options) {

@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'fs';
-import { resolve } from 'path';
+import { join } from 'path';
 import { logger } from '@owlcms/tracker-core';
+import { pluginsFolder } from './folders.js';
 
 export const DEFAULT_LANDING_PAGE_CATEGORIES = [
 	{ category: 'standard', title: 'Standard Scoreboards' },
@@ -11,11 +12,6 @@ export const DEFAULT_LANDING_PAGE_CATEGORIES = [
 	{ category: 'remote-control', title: 'Remote Control' },
 	{ category: 'video', title: 'Video' },
 	{ category: 'checkpoints', title: 'Checkpoints' }
-];
-
-const CATEGORY_OVERRIDE_PATHS = [
-	resolve(process.cwd(), 'categories.json'),
-	resolve(process.cwd(), 'extensions', 'landing-page', 'categories.json')
 ];
 
 const defaultTitleByCategory = new Map(
@@ -111,23 +107,17 @@ function getVisibleCategories(categories) {
 		.map(({ hidden, ...section }) => ({ ...section }));
 }
 
+/** the sections chosen by the user in plugins/categories.json, or the default ones */
 function loadLandingPageCategoriesFromDisk() {
-	for (const filePath of CATEGORY_OVERRIDE_PATHS) {
-		if (!existsSync(filePath)) {
-			continue;
-		}
-
+	const filePath = join(pluginsFolder(), 'categories.json');
+	if (existsSync(filePath)) {
 		try {
-			const parsed = JSON.parse(readFileSync(filePath, 'utf8'));
-			const normalized = normalizeLandingPageCategories(parsed);
-
-			if (normalized.length === 0) {
-				logger.warn(`[LandingPage] Ignoring empty or invalid category override at ${filePath}`);
-				continue;
+			const normalized = normalizeLandingPageCategories(JSON.parse(readFileSync(filePath, 'utf8')));
+			if (normalized.length > 0) {
+				logger.info(`[LandingPage] Loaded category override from ${filePath}`);
+				return normalized;
 			}
-
-			logger.info(`[LandingPage] Loaded category override from ${filePath}`);
-			return normalized;
+			logger.warn(`[LandingPage] Ignoring empty or invalid category override at ${filePath}`);
 		} catch (error) {
 			logger.warn(`[LandingPage] Failed to load category override from ${filePath}: ${error.message}`);
 		}
