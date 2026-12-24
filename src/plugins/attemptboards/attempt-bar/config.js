@@ -12,7 +12,7 @@ export default {
 	description: 'Replica of the OWLCMS current athlete display: one bar with the athlete, attempt, weight, clock or decision lights, and the athlete results underneath. Shows jury reviews and verdicts. Useful for overlay graphics.',
 	
 	// Category for grouping in the UI
-	category: 'video-overlay',
+	category: 'attempt-information',
 	
 	// on the home page, sort order within the category
 	order: 200,

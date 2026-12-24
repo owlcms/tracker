@@ -6,10 +6,9 @@ export const DEFAULT_LANDING_PAGE_CATEGORIES = [
 	{ category: 'standard', title: 'Standard Scoreboards' },
 	{ category: 'jury', title: 'Jury' },
 	{ category: 'team', title: 'Team Scoreboards' },
-	{ category: 'attempt-board', title: 'Attempt Boards' },
+	{ category: 'attempt-information', title: 'Attempt Information' },
 	{ category: 'documents', title: 'Documents' },
 	{ category: 'remote-control', title: 'Remote Control' },
-	{ category: 'video-overlay', title: 'Video Overlays' },
 	{ category: 'checkpoints', title: 'Checkpoints' }
 ];
 

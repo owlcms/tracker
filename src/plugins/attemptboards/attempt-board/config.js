@@ -17,7 +17,7 @@
 export default {
 	name: 'Attempt Board',
 	description: 'Full-screen display showing current athlete with weight, barbell plates visualization, timer, and decisions. Matches OWLCMS Attempt Board layout.',
-	category: 'attempt-board',
+	category: 'attempt-information',
 	order: 30,
 	requiresPictures: false,
 	// the athlete under review and the review label are computed on the server

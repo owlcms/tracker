@@ -70,7 +70,7 @@ Supported JSON shape (example):
 		"standard",
 		"jury",
 		{ "category": "documents", "title": "Documents" },
-		{ "category": "video-overlay", "hidden": true }
+		{ "category": "attempt-information", "hidden": true }
 	]
 }
 ```
