@@ -1,6 +1,7 @@
 # Sidecar Tracker and Drop-in Plugins
 
-Status: December 2026. Target: owlcms 70. Step 1 of the [order of the work](#order-of-the-work) is implemented; nothing else is. The plugin loader was tried in a scratch copy (see
+Status: December 2026. Target: owlcms 70. Steps 1 and 2 of the [order of the work](#order-of-the-work) are implemented, except
+the [templates](#templates). The plugin loader was tried in a scratch copy (see
 [Trial](#trial)). Points marked *proposed*, and the [open points](#open-points), still need a decision.
 
 ## Goals
@@ -179,10 +180,10 @@ plugins.
    sizes and dates of the files, the versions of Tracker and Svelte, and the location of the installation. The location is
    needed because the prepared files contain absolute addresses.
 3. If it changed, the unit is prepared in `cache/plugins/<unit>/<signature>/`:
-   - `server/` has the JavaScript files, with `$lib/...` replaced by the address of the file in `build/lib/`, and the other
-     files, such as templates, next to them;
+   - `server/` has the JavaScript files, with `$lib/...` replaced by the address of the file in `build/lib/`. The other
+     files, such as templates and graphics, are not copied: `import.meta.url` gives the address of the original file;
    - `client/` has the pages and what they import, translated, with imports pointing to the shared browser files.
-4. The new version is used only when all of it is ready. If there is an error, the last good version stays in use, also
+4. The new version is used only when all of it is ready and its server files are loaded. If there is an error, the last good version stays in use, also
    after a restart.
 
 A new version has a new address, so Node and the browsers load it without a restart. `?raw` imports are supported. Other Vite
@@ -218,6 +219,12 @@ The home page shows the errors, with the file and line, and says which version i
 `iwf-startbook/sections/TitlePage.svelte` line 109, using the previous version".
 
 An error in one unit does not affect the others.
+
+### Development mode
+
+The loader works in the same way. `npm run dev` first makes the shared browser files and `build/lib`, so the development server is
+started again after a change in `src/lib` that a drop-in uses. The standard plugins, and OBS until step 3, stay in `src/plugins`.
+Books are a separate git repository in `plugins/books`, which the tracker's repository ignores.
 
 ## Source and compiled plugins
 
@@ -323,12 +330,13 @@ December 2026, in a scratch copy: a built Tracker without books or OBS, sample d
 
 Shared browser files: 370 KB, or 840 KB with the compressed copies. The loader was about 170 lines.
 
-The code of the trial is in [trial-loader.patch](trial-loader.patch), made against commit `d5d70bb`. It is a prototype to start
-from: it uses the folders `local/tracker/plugins` and `local/plugin-cache`, and does not show errors on the home page.
+The loader is now in `src/lib/server/plugin-loader.js`, and the shared browser files are made by `vite.runtime.config.js`. The
+start book, the results book, the edits, the errors, a restart and the PDF were checked again with it, in a built tracker and in
+development mode.
 
 The results book was also shown from source, in English, French and Spanish, after one recorded live update.
 
-Not tried: a full session with a real owlcms, a real OBS connection, development mode, memory use, Windows and Raspberry Pi.
+Not tried: a full session with a real owlcms, a real OBS connection, memory use, Windows and Raspberry Pi.
 
 ## Order of the work
 
@@ -344,8 +352,8 @@ Not tried: a full session with a real owlcms, a real OBS connection, development
    *Done when* a zip saved with books installs on another computer and prints.
 5. **Cloud.**
 
-The folders are defined in `src/lib/server/folders.js`. Until step 2, extensions stay in `extensions/`: only the settings,
-templates, uploads, pages and `categories.json` are read from `plugins/`.
+The folders are defined in `src/lib/server/folders.js`. The extensions that are still
+in `extensions/` are also read, until they are all moved to `plugins/`.
 
 Step 2 needs a tracker-core release after 2.3.0. That version stores formatted text such as `47,85` over the body weights when
 owlcms sends a live update, and the books then print blank. This is fixed in tracker-core commit `bcbe3cb`.
@@ -354,5 +362,4 @@ owlcms sends a live update, and the books then print blank. This is fixed in tra
 
 1. Does owlcms start the sidecar, and how does it find the Node that the control panel installed?
 2. Which port does the sidecar use by default?
-3. Does the loader also work in development mode, or do developers keep plugins in `src/plugins`?
-4. In the cloud, is a second port or host name possible, and where is `local/tracker` kept?
+3. In the cloud, is a second port or host name possible, and where is `local/tracker` kept?

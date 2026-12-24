@@ -12,6 +12,7 @@ import versionInfo from '$lib/server/version.json';
 export async function load() {
 	// Initialize registry if needed
 	await scoreboardRegistry.initialize();
+	await scoreboardRegistry.refreshDropins();
 
 	// Get available scoreboards
 	const allScoreboards = scoreboardRegistry.getAllScoreboards();
@@ -134,6 +135,7 @@ export async function load() {
 
 	return {
 		scoreboards,
+		dropinProblems: scoreboardRegistry.getDropinProblems(),
 		landingPageCategories,
 		fops: availableFOPs,
 		competitionName,

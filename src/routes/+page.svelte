@@ -876,6 +876,19 @@
       </div>
     {/if}
 
+    {#if data.dropinProblems?.length > 0}
+      <div class="lumo-banner lumo-banner-error" role="alert">
+        <div class="banner-body">
+          <div class="lumo-banner-title">Plugins with errors</div>
+          {#each data.dropinProblems as problem}
+            <p class="banner-text">
+              <strong>{problem.plugin}</strong>: {problem.message}{#if problem.previousInUse}. Using the previous version.{/if}
+            </p>
+          {/each}
+        </div>
+      </div>
+    {/if}
+
     <div class="categories-stack">
       {#each categorySections as section}
         <section

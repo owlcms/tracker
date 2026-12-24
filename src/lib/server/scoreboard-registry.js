@@ -13,11 +13,15 @@
  * 
  * Runtime discovery: Plugins added to src/plugins/ after build can be
  * discovered at runtime via filesystem scan (Node.js only).
+ *
+ * Drop-ins: what the user puts in the plugins folder, prepared by plugin-loader.js. They are read again when they change.
  */
 
 import { bumpCacheEpoch } from './cache-epoch.js';
 import { competitionHub } from './competition-hub.js';
 import { userPluginFolder } from './folders.js';
+import { importFile } from './native-import.js';
+import { dropinErrors, dropinPlugins, refreshDropins } from './plugin-loader.js';
 import { inheritCoreConfig, isHidden, pageTypes } from './plugin-delegation.js';
 import { protectStoredSecrets, revealSecretDefault, savedOptionEntries, writeOverrideFile } from './override-secrets.js';
 import { existsSync, readFileSync, readdirSync, statSync } from 'fs';
@@ -52,11 +56,6 @@ function toFileUrl(filePath, cacheBust = null) {
 	return cacheBust === null ? `file:///${normalized}` : `file:///${normalized}?t=${cacheBust}`;
 }
 
-async function importFromFileUrl(fileUrl) {
-	const dynamicImport = new Function('u', 'return import(u)');
-	return dynamicImport(fileUrl);
-}
-
 function clonePluginConfig(config) {
 	if (!config || typeof config !== 'object') return config;
 	return {
@@ -76,15 +75,30 @@ function clonePluginConfig(config) {
 	};
 }
 
+/** the drop-in with this path, in use now */
+const dropinAt = (pluginPath) => dropinPlugins().find((plugin) => plugin.pluginPath === pluginPath);
+
+const standardConfigAt = (pluginPath) => configModules[`../../plugins/${pluginPath}/config.js`];
+
+/** A standard plugin with the changes made by the config.js that the user has at the same path. Options are matched by key. */
+function extendStandardConfig(standard, own) {
+	const { options: ownOptions = [], delegateTo, pages, ...changes } = own;
+	const changed = new Map(ownOptions.map((option) => [option.key, option]));
+	const options = (standard.options || []).map((option) => ({ ...option, ...changed.get(option.key) }));
+	const known = new Set(options.map((option) => option.key));
+	return { ...standard, ...changes, options: [...options, ...ownOptions.filter((option) => !known.has(option.key))] };
+}
+
 /** the configuration of the plugin that an extension delegates to, as declared; null when there is none */
 function baseConfigOf(config) {
 	if (!config?.delegateTo) return null;
-	const baseConfigModule = configModules[`../../plugins/${config.delegateTo}/config.js`];
+	const baseConfigModule = standardConfigAt(config.delegateTo) || dropinAt(config.delegateTo)?.configModule;
 	return baseConfigModule?.default || baseConfigModule || null;
 }
 
 /** the folder of a plugin, for the plugins that serve files of their own */
 function pluginDirectory(pluginPath, runtimePaths = null) {
+	if (runtimePaths?.dropin) return runtimePaths.sourceDir;
 	if (runtimePaths?.configPath) return dirname(runtimePaths.configPath);
 	const moduleRoot = findPackageRoot(fileURLToPath(new URL('.', import.meta.url)));
 	const candidates = [resolve(process.cwd(), 'src/plugins', pluginPath), resolve(moduleRoot, 'src/plugins', pluginPath)];
@@ -238,6 +252,9 @@ class ScoreboardRegistry {
 		this.initialized = false;
 		this.initializingPromise = null;  // Track ongoing initialization to prevent race conditions
 		this.lastRuntimeSignature = null;  // Cache to skip no-op refreshes
+		this.dropinRefresh = Promise.resolve();  // The refreshes are done one after the other
+		this.refusedDropins = [];
+		this.extendedPlugins = new Set();  // Standard plugins changed by a config.js of the user
 	}
 
 	/**
@@ -297,8 +314,66 @@ class ScoreboardRegistry {
 			await this.registerScoreboard(pluginPath, info.folderName, info.runtime ? info.paths : null);
 		}
 
+		await this.refreshDropins();
 		this.initialized = true;
 		console.log(`[ScoreboardRegistry] Initialized with ${this.scoreboards.size} scoreboards`);
+	}
+
+	/** Use the drop-in plugins as they are now in the plugins folder. Called when a page is opened. */
+	refreshDropins() {
+		this.dropinRefresh = this.dropinRefresh
+			.then(async () => {
+				if (await refreshDropins()) await this.registerDropins();
+			})
+			.catch((err) => console.error('[ScoreboardRegistry] Could not read the plugins folder:', err));
+		return this.dropinRefresh;
+	}
+
+	async registerDropins() {
+		for (const [type, scoreboard] of Array.from(this.scoreboards)) {
+			if (scoreboard.runtimePaths?.dropin) this.scoreboards.delete(type);
+		}
+		this.refusedDropins = [];
+		const refuse = (plugin, message) => {
+			console.error(`[ScoreboardRegistry] ${plugin.pluginPath} refused: ${message}`);
+			this.refusedDropins.push({ plugin: plugin.pluginPath, message });
+		};
+
+		const plugins = dropinPlugins();
+		const extending = plugins.filter((plugin) => standardConfigAt(plugin.pluginPath));
+		for (const plugin of extending.filter((extension) => extension.hasCode)) {
+			refuse(plugin, 'this is a standard plugin, which can be changed by a config.js but not by pages or helpers');
+		}
+		const extended = new Set(extending.filter((plugin) => !plugin.hasCode).map((plugin) => plugin.pluginPath));
+		const changed = new Set([...extended, ...this.extendedPlugins]);
+		this.extendedPlugins = extended;
+		for (const pluginPath of changed) await this.registerScoreboard(pluginPath, pluginPath.split('/').pop());
+
+		for (const plugin of plugins.filter((other) => !extending.includes(other))) {
+			const type = plugin.pluginPath.split('/').pop();
+			const other = this.scoreboards.get(type);
+			if (other) {
+				refuse(plugin, `the name "${type}" is already used by ${other.pluginPath}`);
+				continue;
+			}
+			await this.registerScoreboard(plugin.pluginPath, type, plugin);
+			const { delegateTo } = plugin.configModule.default || plugin.configModule;
+			if (delegateTo && !this.scoreboards.get(type)?.dataHelper) {
+				this.scoreboards.delete(type);
+				refuse(plugin, `it extends ${delegateTo}, which is not installed or cannot be extended`);
+			}
+		}
+	}
+
+	/** What is wrong in the plugins folder, for the home page */
+	getDropinProblems() {
+		return [...dropinErrors(), ...this.refusedDropins.map((refused) => ({ ...refused, previousInUse: false }))];
+	}
+
+	/** Where the browser finds the pages of a scoreboard: those of a drop-in, or null for the pages in the build */
+	getDropinPages(scoreboard) {
+		const provider = scoreboard.config?.delegateTo ? dropinAt(scoreboard.config.delegateTo) : scoreboard.runtimePaths;
+		return provider?.dropin ? provider.pages : null;
 	}
 
 	async refreshRuntimePlugins() {
@@ -367,19 +442,26 @@ class ScoreboardRegistry {
 		try {
 			let config, configModule, dataHelper, actionHandler, assetHandler = null;
 			
-			if (runtimePaths) {
+			if (runtimePaths?.dropin) {
+				configModule = runtimePaths.configModule;
+				config = configModule.default || configModule;
+				const helpersModule = runtimePaths.helpersModule;
+				dataHelper = helpersModule?.getScoreboardData || helpersModule?.processData || helpersModule?.default;
+				actionHandler = helpersModule?.handleAction || null;
+				assetHandler = helpersModule?.getAsset || null;
+			} else if (runtimePaths) {
 				// Runtime-discovered plugin - use dynamic import
 				// Use direct file URL strings (no percent-encoding) for accented paths on Windows
 				try {
 					const configMtime = statSync(runtimePaths.configPath).mtimeMs;
 					const configUrl = toFileUrl(runtimePaths.configPath, configMtime) || `${pathToFileURL(runtimePaths.configPath).href}?t=${configMtime}`;
-					configModule = await importFromFileUrl(configUrl);
+					configModule = await importFile(configUrl);
 					config = configModule.default || configModule;
 					
 					if (runtimePaths.helpersPath) {
 						const helpersMtime = statSync(runtimePaths.helpersPath).mtimeMs;
 						const helpersUrl = toFileUrl(runtimePaths.helpersPath, helpersMtime) || `${pathToFileURL(runtimePaths.helpersPath).href}?t=${helpersMtime}`;
-						const helpersModule = await importFromFileUrl(helpersUrl);
+						const helpersModule = await importFile(helpersUrl);
 						dataHelper = helpersModule.getScoreboardData || helpersModule.processData || helpersModule.default;
 						actionHandler = helpersModule.handleAction || null;
 						assetHandler = helpersModule.getAsset || null;
@@ -403,6 +485,14 @@ class ScoreboardRegistry {
 					: null;
 				actionHandler = helpersModule?.handleAction || null;
 				assetHandler = helpersModule?.getAsset || null;
+
+				if (this.extendedPlugins.has(pluginPath)) {
+					const own = dropinAt(pluginPath).configModule;
+					config = extendStandardConfig(config, own.default || own);
+					if (own.calculateScore && helpersModule?.createHelpers) {
+						dataHelper = helpersModule.createHelpers(own.calculateScore, { name: folderName, exports: own }).getScoreboardData;
+					}
+				}
 			}
 
 			const baseConfig = baseConfigOf(config);
@@ -429,7 +519,9 @@ class ScoreboardRegistry {
 					let baseHelpersModule;
 					const baseGlobKey = `../../plugins/${basePluginPath}/helpers.data.js`;
 					
-					if (helperModules[baseGlobKey]) {
+					if (dropinAt(basePluginPath)) {
+						baseHelpersModule = dropinAt(basePluginPath).helpersModule;
+					} else if (helperModules[baseGlobKey]) {
 						// Build-time: use pre-imported module
 						baseHelpersModule = helperModules[baseGlobKey];
 					} else {

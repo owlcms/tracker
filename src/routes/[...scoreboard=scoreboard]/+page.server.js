@@ -19,6 +19,7 @@ export async function load({ params, url }) {
 	try {
 		// Initialize registry
 		await scoreboardRegistry.initialize();
+		await scoreboardRegistry.refreshDropins();
 		
 		// Get scoreboard type from route param (e.g., "lifting-order")
 		const type = params.scoreboard;
@@ -91,6 +92,7 @@ export async function load({ params, url }) {
 		const returnData = {
 			scoreboardType: type,
 			pluginPath: scoreboard.pluginPath || scoreboard.folderName,  // For component loading
+			dropinPages: scoreboardRegistry.getDropinPages(scoreboard),
 			scoreboardName: scoreboard.config.name,
 			scoreboardDescription: scoreboard.config.description,
 			fopName,

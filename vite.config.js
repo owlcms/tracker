@@ -43,9 +43,11 @@ function collectAdditionalDependencies() {
 const externalDeps = collectAdditionalDependencies();
 // Optional dependencies that may not be installed
 const optionalDeps = ['puppeteer-core'];
+// Used by the plugin loader, which the build must not include
+const loaderDeps = ['svelte/compiler', 'acorn', 'magic-string'];
 
 // Combine with plugin additional dependencies
-const allExternalDeps = [...externalDeps, ...optionalDeps];
+const allExternalDeps = [...externalDeps, ...optionalDeps, ...loaderDeps];
 if (allExternalDeps.length > 0) {
 	console.log(`[Vite] External dependencies: ${allExternalDeps.join(', ')}`);
 }
@@ -199,7 +201,8 @@ export default defineConfig({
 		include: [
 			'tests/**/*.{test,spec}.{js,ts}',
 			'src/plugins/**/*.{test,spec}.{js,ts}',
-			'extensions/**/*.{test,spec}.{js,ts}'
+			'extensions/**/*.{test,spec}.{js,ts}',
+			'plugins/**/*.{test,spec}.{js,ts}'
 		]
 	}
 });
