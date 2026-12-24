@@ -284,11 +284,17 @@ owlcms zip. Tracker and tracker-core need no release of their own for this.
 | updated | with owlcms | on its own |
 
 - The control panel installs Node when it is missing, as it does for Java.
-- In the owlcms tab of the control panel, an option prevents the start of the sidecar. It is started by default.
-- The Tracker tab, for a separate Tracker, is shown only when one is installed.
-- The sidecar has its own port (*proposed*). An address such as `/tracker` on the owlcms port is not used, because SvelteKit
-  fixes the prefix during the build, and the sidecar would no longer be the released Tracker.
-- A separate Tracker on the same computer needs another port.
+- In the owlcms tab of the control panel, the box "Run the built-in tracker if present" prevents the start of the sidecar. It
+  is meant for computers that cannot run both. The box is checked by default from owlcms 70 on. Each owlcms version can
+  override the default.
+- The Tracker tab, for a separate Tracker, is shown by default only when one is installed.
+- The sidecar uses port 8096, or `CONTROLPANEL_BUILTIN_TRACKER_PORT` from the `env.properties` of the control panel. An
+  address such as `/tracker` on the owlcms port is not used, because SvelteKit fixes the prefix during the build, and the
+  sidecar would no longer be the released Tracker.
+- owlcms has a connection for the sidecar only: `OWLCMS_TRACKER` and `OWLCMS_TRACKERKEY`, given by the control panel, with a
+  new key at each launch. The other connections stay available for separate and remote trackers.
+- When the sidecar cannot start, owlcms starts without it, and the control panel gives the reason.
+- A separate Tracker on the same computer needs another port. On the same port, only the sidecar is started.
 
 ### Updates and zips
 
@@ -373,5 +379,4 @@ A separate Tracker for owlcms 70 needs a tracker-core release from `dev70`. The 
 
 ## Open points
 
-1. Which port does the sidecar use by default?
-2. In the cloud, is a second port or host name possible, and how is `tracker/plugins` sent and kept?
+1. In the cloud, is a second port or host name possible, and how is `tracker/plugins` sent and kept?
