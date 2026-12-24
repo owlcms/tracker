@@ -15,6 +15,8 @@ import {
 const labels = {
 	'JuryNotification.Reversal': 'Jury REVERSAL',
 	'JuryNotification.Confirmed': 'Jury Confirmation',
+	'JuryNotification.PanelReversal': 'Panel REVERSAL',
+	'JuryNotification.PanelConfirmed': 'Panel Confirmation',
 	'JuryDialog.GoodLiftLabel': 'Good Lift',
 	'JuryDialog.BadLiftLabel': 'No Lift',
 	'Scoreboard.NewRecord': 'New Record!',
@@ -213,6 +215,16 @@ describe('adjudication card', () => {
 		const goodLift = buildAdjudicationCard(adjudication({ decision: true, reversal: false, ruleCode: 0 }), labels, 'X');
 		expect(goodLift.rule).toBe('Referee Decision Stands as Called');
 		expect(goodLift.decision).toBe('Good Lift');
+	});
+
+	it('says whether the panel or the jury decided', () => {
+		const status = (extra, texts = labels) => buildAdjudicationCard(adjudication(extra), texts, 'X').status;
+		expect(status({ panelDecision: true, reversal: true })).toBe('Panel REVERSAL');
+		expect(status({ panelDecision: true, reversal: false })).toBe('Panel Confirmation');
+		expect(status({ panelDecision: false, reversal: true })).toBe('Jury REVERSAL');
+		expect(status({ panelDecision: false, reversal: false })).toBe('Jury Confirmation');
+		// an OWLCMS without the panel texts
+		expect(status({ panelDecision: true, reversal: true }, { 'JuryNotification.Reversal': 'Jury REVERSAL' })).toBe('Jury REVERSAL');
 	});
 
 	it('has no status when OWLCMS does not say whether the jury reversed', () => {

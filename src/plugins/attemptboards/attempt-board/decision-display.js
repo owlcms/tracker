@@ -10,6 +10,8 @@ export const DEFAULT_CARD_SECONDS = 5;
 export const JURY_LABEL_KEYS = [
 	'JuryNotification.Reversal',
 	'JuryNotification.Confirmed',
+	'JuryNotification.PanelReversal',
+	'JuryNotification.PanelConfirmed',
 	'JuryDialog.GoodLiftLabel',
 	'JuryDialog.BadLiftLabel',
 	'Scoreboard.NewRecord',
@@ -144,9 +146,13 @@ export function buildAdjudicationCard(adjudication, labels, athleteName) {
 		return null;
 	}
 	const success = adjudication.decision;
+	// worded for the seven-person panel or for the jury, as OWLCMS does (JuryNotification.getReversalStatusKey)
 	let status = '';
-	if (adjudication.reversal === true) status = labels?.['JuryNotification.Reversal'] || 'JuryNotification.Reversal';
-	else if (adjudication.reversal === false) status = labels?.['JuryNotification.Confirmed'] || 'JuryNotification.Confirmed';
+	if (typeof adjudication.reversal === 'boolean') {
+		const outcome = adjudication.reversal ? 'Reversal' : 'Confirmed';
+		const juryKey = `JuryNotification.${outcome}`;
+		status = (adjudication.panelDecision === true && labels?.[`JuryNotification.Panel${outcome}`]) || labels?.[juryKey] || juryKey;
+	}
 
 	// a No Lift rule, or code 0 when the referees' decision stands as called (Good Lift or No Lift), shown without a
 	// number
