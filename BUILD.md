@@ -151,7 +151,9 @@ npm run zip -- --standard --local
 # creates dist/owlcms-tracker_3.5.1-local.zip
 ```
 
-The package is made again only if a source file of either repository changed. Delete the zip to force it.
+The package is made again only if a source file of either repository changed. Delete the zip to force it. `package.json` in the package gives the commits it was made from.
+
+In every package, `node_modules` has only the libraries that the tracker loads, bundled by `scripts/bundle-dependencies.js`. Nothing is installed on the user's computer.
 
 Selectors do not change the ZIP filename by themselves. Use `--name` to append install-preserved package metadata:
 

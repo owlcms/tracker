@@ -1,7 +1,7 @@
 import fs from 'fs';
 import { valid } from 'semver';
 
-import { buildAndPackage, localSourceFingerprint, runVersionChecks } from './package-shared.js';
+import { buildAndPackage, localSources, runVersionChecks } from './package-shared.js';
 
 const packageJson = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 const DEFAULT_TRACKER_VERSION = packageJson.version;
@@ -250,7 +250,8 @@ async function main() {
   // A local package is made again only when a source file changed. Added checkouts are ignored by git, so
   // their changes are not seen: a package with a selection is always made again.
   const sourceFile = `dist/owlcms-tracker_${VERSION}.zip.source`;
-  const source = local && !hasExplicitSelections ? localSourceFingerprint() : null;
+  const sources = local ? localSources() : null;
+  const source = hasExplicitSelections ? null : sources?.fingerprint;
   if (source && fs.existsSync(sourceFile.replace(/\.source$/, '')) && fs.existsSync(sourceFile)
     && fs.readFileSync(sourceFile, 'utf8') === source) {
     console.log(`✓ dist/owlcms-tracker_${VERSION}.zip is up to date`);
@@ -270,8 +271,9 @@ async function main() {
 
   console.log(local ? '✓ Using ../tracker-core' : `✓ Using tracker-core@${trackerCoreVersion}`);
   if (local) {
-    // shown by the tracker, so that a test package is recognized
-    process.env.TRACKER_VERSION_OVERRIDE = VERSION;
+    // shown by the tracker: a package with changes that are not committed is recognized
+    const committed = !`${sources.tracker} ${sources['tracker-core']}`.includes('+changes');
+    process.env.TRACKER_VERSION_OVERRIDE = committed ? requestedVersion : VERSION;
   }
 
   await buildAndPackage({
@@ -279,6 +281,7 @@ async function main() {
     version: VERSION,
     trackerCoreVersion,
     localTrackerCore: local,
+    sources,
     selectedSubmodules,
     selectedCheckouts,
     selectedPlugins,
