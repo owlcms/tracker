@@ -1,7 +1,7 @@
 export default {
 	name: 'Celebrations',
 	description: 'Embeds an OWLCMS Vaadin scoreboard and overlays a result video when its referee decision becomes visible.',
-	category: 'celebrations',
+	category: 'video',
 	order: 100,
 	requiresPictures: false,
 	options: [

@@ -9,6 +9,7 @@ export const DEFAULT_LANDING_PAGE_CATEGORIES = [
 	{ category: 'attempt-information', title: 'Attempt Information' },
 	{ category: 'documents', title: 'Documents' },
 	{ category: 'remote-control', title: 'Remote Control' },
+	{ category: 'video', title: 'Video' },
 	{ category: 'checkpoints', title: 'Checkpoints' }
 ];
 
