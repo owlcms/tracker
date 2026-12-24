@@ -1,11 +1,12 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 
-// as owlcms does for the tracker that runs next to it
-const userFolder = mkdtempSync(join(tmpdir(), 'tracker-user-'));
-process.env.TRACKER_USERDIR = userFolder;
+// the tracker uses the plugins folder of the folder it runs in
+const before = process.cwd();
+const userFolder = realpathSync(mkdtempSync(join(tmpdir(), 'tracker-user-')));
+process.chdir(userFolder);
 const plugins = join(userFolder, 'plugins');
 mkdirSync(join(plugins, 'documents/medal-count'), { recursive: true });
 writeFileSync(join(plugins, 'documents/medal-count/config-override.json5'), '{ options: [{ key: "language", default: "es" }] }');
@@ -17,7 +18,7 @@ const templates = await import('../src/plugins/documents/credentials/template-fi
 await scoreboardRegistry.initialize();
 
 afterAll(() => {
-	delete process.env.TRACKER_USERDIR;
+	process.chdir(before);
 	rmSync(userFolder, { recursive: true, force: true });
 });
 

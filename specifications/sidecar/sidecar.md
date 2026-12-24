@@ -26,37 +26,39 @@ Tracker.
 | drop-in | anything the user puts in the plugins folder |
 | full plugin | a drop-in with its own pages, such as books |
 | extension | a drop-in that uses the pages of another plugin, or adds files to a standard one |
-| user folder | the folder that contains `plugins/` |
 
 ## Folders
 
 ```
 owlcms 70.x/                         tracker 4.x/
-  local/tracker/                       plugins/          user's
-    plugins/          user's           cache/            Tracker's
-  tracker/                             build/
-    cache/            Tracker's        node_modules/
-    build/                             start-with-ws.js
-    node_modules/
-    start-with-ws.js
+  database/
+  local/
+  tracker/
+    plugins/          user's           plugins/          user's
+    cache/            Tracker's        cache/            Tracker's
+    build/                             build/
+    node_modules/                      node_modules/
+    start-with-ws.js                   start-with-ws.js
 ```
 
-| What | owlcms with sidecar | Separate Tracker |
-|---|---|---|
-| Plugins, extensions, templates, saved settings | `local/tracker/plugins/` | `plugins/` |
-| Tracker program | `tracker/` | top folder |
-| What Tracker fetches: flags, logos, pictures, GAMX tables | `tracker/cache/` | `cache/` |
-| Drop-ins prepared by the loader | `tracker/cache/plugins/` | `cache/plugins/` |
+The `tracker/` folder of the sidecar has the same content as a separate installation:
 
-- The plugins are always in `<user folder>/plugins`. The user folder is the top folder of Tracker by default; owlcms sets it
-  to its own `local/tracker` for the sidecar.
+| What | Folder |
+|---|---|
+| Plugins, extensions, templates, saved settings | `plugins/` |
+| What Tracker fetches: flags, logos, pictures, GAMX tables | `cache/` |
+| Drop-ins prepared by the loader | `cache/plugins/` |
+
+- **owlcms and Tracker do not share folders.** owlcms needs nothing inside `tracker/`, and its `local/` folder, which overrides
+  the files of owlcms, does not override those of Tracker. Tracker receives flags, logos and pictures from owlcms by the
+  connection, as a separate one does.
+- User files are not put in `local/` for two more reasons. owlcms serves everything there at `/local/...`, which would include
+  saved settings with encrypted passwords. It can also store that folder in its database, and in the exports.
 - The content of `plugins/` is the same in both, and can be copied from one to the other.
 - **`plugins/` belongs to the user.** It is kept on updates and included in zips. Tracker writes there only what the user
   saves: settings and uploaded templates.
 - **`cache/` belongs to Tracker.** It can be deleted while Tracker is stopped, and is neither copied nor zipped. Resources
   are fetched again when owlcms connects, and drop-ins are prepared again.
-- In the sidecar, `tracker/plugins` is not used, because `tracker/` is replaced by updates. Tracker logs a warning with the
-  right location if it finds files there.
 - `extensions/` and `src/plugins/` are no longer in the release.
 
 Files that users have today are moved once. The release notes give this table:
@@ -226,6 +228,21 @@ The loader works in the same way. `npm run dev` first makes the shared browser f
 started again after a change in `src/lib` that a drop-in uses. The standard plugins, and OBS until step 3, stay in `src/plugins`.
 Books are a separate git repository in `plugins/books`, which the tracker's repository ignores.
 
+### Testing the sidecar
+
+The development server is for changing Tracker. The sidecar is tested with a real package, run where owlcms will run it.
+
+- **Tracker makes the package.** `npm run zip -- --standard --local` follows the steps of a release, but takes
+  `../tracker-core` as it is, and publishes nothing. The version ends with `-local`. The package is made
+  again only if a source file changed. Tracker does not know who uses it.
+- **owlcms fetches it.** In the owlcms repository, `scripts/install-tracker-sidecar.sh` has the package made and unpacks it in
+  `owlcms/tracker/`, which is not committed. It replaces the program and keeps `plugins/`, `cache/` and `logs/`. It can also be
+  given a zip, such as a released one.
+- **The "owlcms + tracker sidecar" launch entry** of owlcms does this, then starts both. "owlcms + tracker" starts the
+  development server instead. Both use port 8096, so only one of them runs at a time.
+
+Books are tested by putting a link to their repository in `owlcms/tracker/plugins/books`.
+
 ## Source and compiled plugins
 
 - **Books are delivered as source,** so that they can be edited on site.
@@ -267,7 +284,7 @@ version and verifies its checksum. Another Tracker release or a custom build can
 | | Sidecar | Separate Tracker |
 |---|---|---|
 | started and stopped by | owlcms (*proposed*) | control panel |
-| user folder | set by owlcms: `TRACKER_USERDIR=<owlcms>/local/tracker` | top folder |
+| folder it runs in | `tracker/`, set by owlcms when it starts it | top folder |
 | connection with owlcms | set up by owlcms | configured by the user |
 | updated | with owlcms | on its own |
 
@@ -282,8 +299,9 @@ version and verifies its checksum. Another Tracker release or a custom build can
   (`tracker/actions.go`), so that the same control panel works with older versions of Tracker. This version of the control
   panel must be available before the new Tracker. With an older one, the user's plugins stay in the folder of the old
   version.
-- **owlcms update:** keeps `local/`, which includes `local/tracker`, and replaces `tracker/`.
-- **Save as zip:** includes `local/tracker`, and leaves out `tracker/cache` and `tracker/logs`. Today it takes the whole
+- **Control panel, owlcms:** update and import copy `tracker/plugins`, when it exists, as well as `database/` and `local/`
+  (`owlcms/actions.go`). Each version is installed in its own folder, so nothing is replaced in place.
+- **Save as zip:** includes `tracker/plugins`, and leaves out `tracker/cache` and `tracker/logs`. Today it takes the whole
   folder, including the database. A choice to leave out the competition data is needed before zips are given to others
   (*proposed*).
 - Plugins run with all the rights of Tracker. A zip or a plugin is installed only from a trusted source.
@@ -296,8 +314,8 @@ The sidecar runs next to owlcms in the cloud. These points must be solved:
 |---|---|
 | Node | the owlcms image has only Java |
 | Port | only one is open; the sidecar needs a second port or host name |
-| User's plugins | an uploaded `local` zip is unpacked in memory, where Node cannot read it. `local/tracker` must be written to disk |
-| Restarts | the disk is lost. `local/tracker`, including saved settings, must be kept elsewhere. Losing `cache/` does no harm |
+| User's plugins | the `local` zip uploaded to owlcms is not for Tracker. Another way to send `tracker/plugins` is needed |
+| Restarts | the disk is lost. `tracker/plugins`, including saved settings, must be kept elsewhere. Losing `cache/` does no harm |
 | Memory | the machine has 1 GB, and Java can take 75% of it. The memory used by Tracker has not been measured |
 | PDFs | there is no Chrome |
 
@@ -362,4 +380,4 @@ owlcms sends a live update, and the books then print blank. This is fixed in tra
 
 1. Does owlcms start the sidecar, and how does it find the Node that the control panel installed?
 2. Which port does the sidecar use by default?
-3. In the cloud, is a second port or host name possible, and where is `local/tracker` kept?
+3. In the cloud, is a second port or host name possible, and how is `tracker/plugins` sent and kept?
