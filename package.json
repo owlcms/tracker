@@ -56,7 +56,7 @@
     "obs-websocket-js": "^5.0.6",
     "pagedjs": "0.4.3",
     "puppeteer-core": "^24.0.0",
-    "svelte": "^5.1.9",
+    "svelte": "5.39.10",
     "ws": "^8.23.2"
   }
 }
