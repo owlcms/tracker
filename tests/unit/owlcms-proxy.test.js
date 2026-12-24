@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import http from 'node:http';
 import net from 'node:net';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { WebSocketServer, WebSocket } from 'ws';
@@ -440,6 +440,18 @@ describe('proxy path helpers and /local Referer routing', () => {
 			expect(resolveLocalAssetAction('/sounds/initialWarning.mp3', trackerPage, localDir).action).toBe('not_found');
 			expect(resolveLocalAssetAction('/sounds/initialWarning.mp3', '', localDir).action).toBe('not_found');
 			expect(resolveLocalAssetAction('/local/../../etc/passwd', proxyPage, localDir).action).toBe('forbidden');
+
+			// the pages of the user come after the files of the cache; what is under plugins/ is never served
+			const pages = join(localDir, 'plugins', 'pages');
+			await mkdir(pages, { recursive: true });
+			await writeFile(join(pages, 'screen.html'), '<p>screen</p>');
+			await writeFile(join(localDir, 'plugins', 'config-override.json5'), '{}');
+			const folders = [localDir, pages];
+			expect(resolveLocalAssetAction('/local/screen.html', trackerPage, folders)).toEqual({ action: 'local', filePath: join(pages, 'screen.html') });
+			expect(resolveLocalAssetAction('/local/logo.svg', trackerPage, folders).action).toBe('local');
+			expect(resolveLocalAssetAction('/local/plugins/config-override.json5', trackerPage, folders).action).toBe('not_found');
+			expect(resolveLocalAssetAction('/local/x/../plugins/config-override.json5', trackerPage, folders).action).toBe('not_found');
+			expect(resolveLocalAssetAction('/local/../config-override.json5', trackerPage, folders).action).toBe('forbidden');
 		} finally {
 			await rm(localDir, { recursive: true, force: true });
 		}

@@ -5,6 +5,7 @@
 
 import fs from 'fs';
 import path from 'path';
+import { cacheFolder } from '$lib/server/folders.js';
 
 const MIME_TYPES = {
 	'.png': 'image/png',
@@ -26,7 +27,7 @@ export async function GET({ params }) {
 			return new Response('Not Found', { status: 404 });
 		}
 
-		const flagsDir = path.join(process.cwd(), 'local', 'flags');
+		const flagsDir = path.join(cacheFolder(), 'flags');
 		const filePath = path.join(flagsDir, filename);
 
 		// Verify the resolved path is within flags directory

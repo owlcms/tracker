@@ -86,7 +86,7 @@ process.on('unhandledRejection', (reason, promise) => {
       console.warn('[Startup] OWLCMS proxy not available:', err?.message || err);
     }
 
-    const localDir = path.join(process.cwd(), 'local');
+    const localDir = path.join(process.cwd(), 'cache');
 
     // Create HTTP server with proxy middleware before SvelteKit handler
     const httpServer = createServer((req, res) => {

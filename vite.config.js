@@ -3,6 +3,7 @@ import { defineConfig } from 'vite';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import fs from 'fs';
+import { cacheFolder, localAssetFolders } from './src/lib/server/folders.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const IS_VITEST = process.env.VITEST === 'true';
@@ -71,7 +72,7 @@ export default defineConfig({
 							server: server.httpServer,
 							path: '/ws',
 							hub: competitionHub,
-							localFilesDir: path.join(__dirname, 'local'),
+							localFilesDir: cacheFolder(),
 							localUrlPrefix: '/local',
 							onConnect: () => console.log('[WebSocket] OWLCMS connected'),
 							onAuthenticatedConnection: (connectionInfo) => {
@@ -102,14 +103,14 @@ export default defineConfig({
 						console.warn('[OWLCMS Proxy] Failed to attach:', err.message);
 					});
 					
-					// Serve /local directory (flags, pictures, styles)
-					const localDir = path.join(__dirname, 'local');
+					// Serve the /local/ addresses (flags, pictures, the user's pages)
+					const localDir = cacheFolder();
 					server.middlewares.use('/local', (req, res, next) => {
 						if (resolveLocalAssetActionFn) {
 							const { action, filePath } = resolveLocalAssetActionFn(
 								req.url,
 								req.headers?.referer,
-								localDir
+								localAssetFolders()
 							);
 							if (action === 'forbidden') {
 								res.statusCode = 403;

@@ -8,14 +8,11 @@
  * - start-with-ws.js (Custom production startup)
  */
 
-import path from 'path';
-import { fileURLToPath } from 'url';
 import { competitionHub } from './competition-hub.js';
 import { clearOwlcmsTargetFromDisconnection, updateOwlcmsTargetFromConnection } from './owlcms-proxy.js';
+import { cacheFolder } from './folders.js';
 import { attachWebSocketToServer } from '@owlcms/tracker-core/websocket';
 import { logger } from '@owlcms/tracker-core';
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 // Track if WebSocket server is already attached to prevent double initialization
 // Use globalThis so both bundled and copied server files share the same flag.
@@ -38,7 +35,7 @@ export async function initializeWebSocketServer(httpServer) {
       server: httpServer,
       path: '/ws',
       hub: competitionHub,
-      localFilesDir: path.join(process.cwd(), 'local'),
+      localFilesDir: cacheFolder(),
       localUrlPrefix: '/local',
       onConnect: () => logger.info('[WebSocket] OWLCMS connected'),
       onAuthenticatedConnection: (connectionInfo) => {

@@ -72,7 +72,7 @@ primary_region = "yyz"
 # Mounts for persistent data (if needed)
 # [[mounts]]
 #   source = "tracker_data"
-#   destination = "/app/local"
+#   destination = "/app/plugins"
 
 # Same entrypoint as local production: attaches the /ws WebSocket handler.
 # (node build/index.js alone would serve HTTP but never accept OWLCMS WebSockets.)
