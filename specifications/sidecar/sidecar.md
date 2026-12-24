@@ -1,6 +1,6 @@
 # Sidecar Tracker and Drop-in Plugins
 
-Status: December 2026. Target: owlcms 70. The home page sections have their new names; nothing else is implemented. The plugin loader was tried in a scratch copy (see
+Status: December 2026. Target: owlcms 70. Step 1 of the [order of the work](#order-of-the-work) is implemented; nothing else is. The plugin loader was tried in a scratch copy (see
 [Trial](#trial)). Points marked *proposed*, and the [open points](#open-points), still need a decision.
 
 ## Goals
@@ -344,10 +344,8 @@ Not tried: a full session with a real owlcms, a real OBS connection, development
    *Done when* a zip saved with books installs on another computer and prints.
 5. **Cloud.**
 
-For step 1, web addresses such as `/local/flags/...` do not change; only the folder behind them does. Tracker-core already
-receives the location as `localFilesDir`. These name the folder directly and must be changed: `start-with-ws.js`,
-`vite.config.js`, `src/hooks.server.js`, `src/lib/server/initialize-server.js`, `src/routes/local/flags/[filename]/+server.js`,
-and in tracker-core `src/scoring/gamx2.js`. Several other files use `local` when no location is set.
+The folders are defined in `src/lib/server/folders.js`. Until step 2, extensions stay in `extensions/`: only the settings,
+templates, uploads, pages and `categories.json` are read from `plugins/`.
 
 Step 2 needs a tracker-core release after 2.3.0. That version stores formatted text such as `47,85` over the body weights when
 owlcms sends a live update, and the books then print blank. This is fixed in tracker-core commit `bcbe3cb`.
