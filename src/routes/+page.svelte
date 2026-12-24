@@ -353,9 +353,13 @@
   function getOptionTabs(scoreboard, values, fop = '') {
     const uploads = uploadsInDialog(scoreboard, fop);
     const tabs = getSettingTabs(scoreboard, values, fop);
-    return uploads.length === 0 ? tabs : [
-      ...tabs,
-      { groupName: UPLOADS_TAB, groupLabel: scoreboard.config.uploadsLabel || 'files', options: [], uploads }
+    if (uploads.length === 0) return tabs;
+    // a checkbox marked `withUploads` is about the files: it is shown with them
+    const withFiles = (option) => option.withUploads && option.type === 'boolean';
+    return [
+      ...tabs.map((tab) => ({ ...tab, options: tab.options.filter((option) => !withFiles(option)) }))
+        .filter((tab) => tab.options.length > 0),
+      { groupName: UPLOADS_TAB, groupLabel: scoreboard.config.uploadsLabel || 'files', options: tabs.flatMap((tab) => tab.options.filter(withFiles)), uploads }
     ];
   }
 
@@ -1183,6 +1187,16 @@
             {/if}
             {#if activeTab?.uploads}
               <div role="tabpanel">
+                {#each activeTab.options as option (option.key)}
+                  <div class="lumo-checkbox uploads-option">
+                    <input
+                      type="checkbox"
+                      id="{modalScoreboard.type}-{modalFop}-{option.key}"
+                      bind:checked={scoreboardOptions[modalScoreboard.type][modalFop][option.key]}
+                    />
+                    <label for="{modalScoreboard.type}-{modalFop}-{option.key}">{option.label}</label>
+                  </div>
+                {/each}
                 <UploadList
                   items={activeTab.uploads}
                   states={uploadStates[modalScoreboard.type]}
@@ -1636,5 +1650,9 @@
     .version-stamp {
       display: none;
     }
+  }
+
+  .uploads-option {
+    margin-bottom: var(--lumo-space-m);
   }
 </style>
