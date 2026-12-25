@@ -230,16 +230,17 @@ The development server is for changing Tracker. The sidecar is a real package, m
   `../tracker-core` as it is, and publishes nothing. The package is made again only if a source file changed. Tracker does not
   know who uses it.
 - **owlcms fetches it.** In the owlcms repository, `scripts/install-tracker-sidecar.sh` has the package made and unpacks it in
-  `owlcms/tracker/`. It replaces the program and keeps `plugins/`, `cache/` and `logs/`.
-- **The "owlcms + tracker sidecar" launch entry** of owlcms does this, then starts both. "owlcms + tracker" starts the
-  development server instead. Both use port 8096, so only one of them runs at a time.
+  `owlcms/tracker/`. With `--dev`, it goes in `owlcms/tracker-dev/`, which git ignores. It replaces the program and keeps
+  `plugins/`, `cache/` and `logs/`.
+- **The "owlcms + tracker sidecar" launch entry** of owlcms does this in `owlcms/tracker-dev/`, then starts both.
+  "owlcms + tracker" starts the development server instead. Both use port 8096, so only one of them runs at a time.
 - **owlcms adopts it by committing `owlcms/tracker/`,** without `plugins/`, `cache/` and `logs/`. The release
   script of owlcms does it when the sources changed. Each commit of owlcms gives the tracker that it runs with.
 
 `package.json` in the package gives the commits of Tracker and tracker-core it was made from. The release script of owlcms
 stops if either has changes that are not committed or pushed.
 
-Books are tested by putting a link to their repository in `owlcms/tracker/plugins/books`.
+Books are tested by putting a link to their repository in `owlcms/tracker-dev/plugins/books`.
 
 ## Source and compiled plugins
 
