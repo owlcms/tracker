@@ -150,6 +150,10 @@
 			<div class="space" style={spaceCss(sheet.spaces[i])}>
 			<div class="scaled" style="width: {layout.width * scale}pt; height: {layout.height * scale}pt;">
 			<div class="card" style="width: {layout.width}pt; height: {layout.height}pt; transform: scale({scale});">
+				{#if data.background}
+					<!-- a picture and not a CSS background, which browsers may leave out when printing -->
+					<img class="background" src={data.background} alt="" />
+				{/if}
 				{#each layout.blocks as block (block.range)}
 					{@const value = badge.values[block.range] || block}
 					<div class="cell" style="{boxCss(block)} {block.css}" title={block.range}>
@@ -268,6 +272,15 @@
 		position: relative;
 		transform-origin: top left;
 		color: black;
+	}
+
+	.background {
+		position: absolute;
+		top: 0;
+		left: 0;
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
 	}
 
 	.cell {

@@ -2,18 +2,22 @@
  * Credential templates.
  *
  * The templates that are used are those in the user's folder, plugins/credentials/templates/, where they can be
- * edited, added and removed. When there are none, the tracker puts the standard ones (templates/*.xlsx) there as it starts.
+ * edited, added and removed. When there are none, the tracker puts the standard ones (templates/*.xlsx) there as it starts,
+ * with the standard background.
  *
  * Vite bundles plugin code, so the bundled XLSX files are imported as assets (?url).
  * In development the URL is the source path (/src/plugins/...); in a production
  * build it is a hashed asset under /_app/immutable/assets/ that SvelteKit copies
  * to build/client. The file is read from disk at either location.
+ *
+ * A picture named background (svg, png or jpeg) in the same folder is drawn behind every card.
  */
 
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { userPluginFolder } from '$lib/server/folders.js';
+import standardBackground from './templates/background.svg?raw';
 
 const bundledUrls = import.meta.glob('./templates/*.xlsx', { query: '?url', import: 'default', eager: true });
 
@@ -23,6 +27,24 @@ const bundled = new Map(Object.entries(bundledUrls).map(([key, url]) => [path.ba
 /** Folder of the templates. */
 function templatesFolder() {
 	return path.join(userPluginFolder('documents/credentials'), 'templates');
+}
+
+// the first one found is used
+const BACKGROUND_TYPES = { '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg' };
+
+/** The background of the cards as a data URL, or null when there is none. */
+export function readBackground() {
+	let names;
+	try {
+		names = fs.readdirSync(templatesFolder());
+	} catch {
+		return null;
+	}
+	for (const [extension, type] of Object.entries(BACKGROUND_TYPES)) {
+		const name = names.find((entry) => entry.toLowerCase() === `background${extension}`);
+		if (name) return `data:${type};base64,${fs.readFileSync(path.join(templatesFolder(), name)).toString('base64')}`;
+	}
+	return null;
 }
 
 /** A plain .xlsx file name, without folders; Excel lock files (~$...) are excluded. */
@@ -39,19 +61,19 @@ export function listTemplates() {
 	}
 }
 
-/** Put the standard templates in the user's folder, when it has no templates. */
+/** Put the standard templates and background in the user's folder, when it has no templates. */
 export function createTemplates() {
 	if (listTemplates().length > 0) return;
 	for (const name of bundled.keys()) {
-		const file = bundledFile(name);
+		const file = bundledFile(bundled.get(name));
 		if (!file) throw new Error(`standard template ${name} not found`);
 		saveTemplate(name, fs.readFileSync(file));
 	}
+	if (!readBackground()) fs.writeFileSync(path.join(templatesFolder(), 'background.svg'), standardBackground);
 }
 
-function bundledFile(name) {
-	const url = bundled.get(name);
-	if (!url) return null;
+/** The path of a bundled file, given its asset URL. */
+function bundledFile(url) {
 	const relative = decodeURIComponent(url.split('?')[0]).replace(/^\/+/, '');
 	const candidates = [path.join(process.cwd(), relative), path.join(process.cwd(), 'build', 'client', relative)];
 	// Walk up from this module (build/server/chunks/...) to find client/ or server/ next to it

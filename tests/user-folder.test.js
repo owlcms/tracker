@@ -54,6 +54,19 @@ describe('the user folder', () => {
 		expect(templates.listTemplates()).toEqual(['Athletes_A4.xlsx', 'Coaches_A4.xlsx']);
 	});
 
+	it('gives the background of the cards, when there is one', () => {
+		const folder = join(plugins, 'credentials/templates');
+		// the standard one came with the standard templates
+		expect(readFileSync(join(folder, 'background.svg'), 'utf8')).toContain('<svg');
+		rmSync(join(folder, 'background.svg'));
+		expect(templates.readBackground()).toBeNull();
+		writeFileSync(join(folder, 'background.JPG'), 'jpeg');
+		expect(templates.readBackground()).toBe(`data:image/jpeg;base64,${Buffer.from('jpeg').toString('base64')}`);
+		writeFileSync(join(folder, 'background.svg'), '<svg/>');
+		expect(templates.readBackground()).toMatch(/^data:image\/svg\+xml;base64,/);
+		expect(templates.listTemplates()).toEqual(['Athletes_A4.xlsx', 'Coaches_A4.xlsx']);
+	});
+
 	it('gives the sections of the home page', () => {
 		expect(loadLandingPageCategories().map((section) => section.category)).toEqual(['documents']);
 	});

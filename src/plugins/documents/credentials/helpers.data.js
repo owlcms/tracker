@@ -11,7 +11,7 @@ import { spawn } from 'child_process';
 import path from 'path';
 import { competitionHub } from '$lib/server/competition-hub.js';
 import { buildLayout } from './xlsx-layout.js';
-import { createTemplates, isTemplateName, listTemplates, readTemplate, saveTemplate, templateFile } from './template-files.js';
+import { createTemplates, isTemplateName, listTemplates, readBackground, readTemplate, saveTemplate, templateFile } from './template-files.js';
 import { evaluateTemplate, hasExpression, splitTemplate } from './expressions.js';
 import { buildCredentialContext, ImageValue } from './credential-data.js';
 import { toDate, toLocaleTag } from './filters.js';
@@ -116,6 +116,8 @@ function filterChoices(options) {
 }
 
 const isTrue = (value) => value === true || value === 'true';
+// for the options that are on when they are not given
+const isFalse = (value) => value === false || value === 'false';
 
 function normalize(text) {
 	return String(text ?? '')
@@ -173,7 +175,7 @@ function fillBadge(blocks, variables, locale) {
 /**
  * @param {string} fopName - not used, the document covers the whole competition
  * @param {object} options - per section: print, template, filters (see SECTIONS);
- *   pageLayout, cutMarks, language, showGrid
+ *   pageLayout, includeBackground, cutMarks, language, showGrid
  */
 export function getScoreboardData(fopName = '*', options = {}) {
 	const language = options.language || options.lang || 'en';
@@ -223,6 +225,7 @@ export function getScoreboardData(fopName = '*', options = {}) {
 		status: 'ready',
 		message: badges.length ? '' : 'No badges to print: select a section, or change the filters',
 		...common,
+		background: isFalse(options.includeBackground) ? null : readBackground(),
 		layouts,
 		sections,
 		badges,
