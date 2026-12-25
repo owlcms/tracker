@@ -8,7 +8,7 @@
   - A Tracker build is present in the `tracker` folder.
   - `tracker/cache` holds what the Tracker receives from OWLCMS. It replaces the Tracker's old `local` folder.
   - `tracker/plugins` can be used to add the source files of your own plugins; they are built for you.
-  - The control panel (version 3.13 or later) keeps `tracker/plugins` when it updates OWLCMS.
+  - The control panel (version 4.0 or later) keeps `tracker/plugins` when it updates OWLCMS.
 - 4.0.0: **Saved settings have moved** to `plugins/<plugin name>/`, from `src/plugins/...`. Your own credential templates now go in `plugins/credentials/templates/`, and your own web pages in `plugins/pages/`.
 - 4.0.0: Credential cards can have a background picture, named `background` (svg, png or jpeg) in the templates folder. A checkbox on the Layout tab turns it off. The `img()` function of the credential templates was removed.
 - **Migration Notes**: If you ran Tracker 3.x, you will have to save your defaults again, unless you move your `.json5` settings files yourself, from `src/plugins/...` to `plugins/<plugin name>/`.
