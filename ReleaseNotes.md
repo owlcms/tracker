@@ -11,6 +11,7 @@
   - The control panel (version 4.0 or later) keeps `tracker/plugins` when it updates OWLCMS.
 - 4.0.0: **Saved settings have moved** to `plugins/<plugin name>/`, from `src/plugins/...`. Your own credential templates now go in `plugins/credentials/templates/`, and your own web pages in `plugins/pages/`.
 - 4.0.0: Credential cards can have a background picture, named `background` (svg, png or jpeg) in the templates folder. A checkbox on the Layout tab turns it off. The `img()` function of the credential templates was removed.
+- 4.0.0: Books and OBS (Stream Control), which are delivered separately, now go in `plugins/books` and `plugins/OBS`. Restart the Tracker after installing or updating OBS.
 - **Migration Notes**: If you ran Tracker 3.x, you will have to save your defaults again, unless you move your `.json5` settings files yourself, from `src/plugins/...` to `plugins/<plugin name>/`.
 
 ## 3.6
