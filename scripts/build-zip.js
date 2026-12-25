@@ -271,9 +271,8 @@ async function main() {
 
   console.log(local ? '✓ Using ../tracker-core' : `✓ Using tracker-core@${trackerCoreVersion}`);
   if (local) {
-    // shown by the tracker: a package with changes that are not committed is recognized
-    const committed = !`${sources.tracker} ${sources['tracker-core']}`.includes('+changes');
-    process.env.TRACKER_VERSION_OVERRIDE = committed ? requestedVersion : VERSION;
+    // shown by the tracker: a local package is not taken for the release
+    process.env.TRACKER_VERSION_OVERRIDE = VERSION;
   }
 
   await buildAndPackage({
