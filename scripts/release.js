@@ -21,7 +21,7 @@ import { execSync } from 'child_process';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { checkTagExists, fetchLatestGitHubTag, promptConfirmation, runVersionChecks } from './package-shared.js';
+import { checkTagExists, fetchLatestGitHubTag, promptConfirmation, refreshPackageLock, runVersionChecks } from './package-shared.js';
 
 function getDirtyPaths() {
   try {
@@ -154,7 +154,7 @@ try {
     promptOnAuto: true,
     allowRelease: true,
     updatePackageJson: true,
-    updatePackageLockFile: true
+    updatePackageLockFile: false
   });
   console.log(`✓ Using tracker-core@${trackerCoreVersion}\n`);
 } catch (error) {
@@ -172,7 +172,13 @@ try {
   process.exit(1);
 }
 
-// Dependency + lock updates handled by runVersionChecks
+// After the version, which package-lock.json also contains: otherwise the next npm install changes the file
+try {
+  refreshPackageLock();
+} catch (error) {
+  console.error('❌ Failed to update package-lock.json:', error.message);
+  process.exit(1);
+}
 
 // Show what we got
 console.log('\n📋 Checking installed version...');
