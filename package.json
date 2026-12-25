@@ -47,7 +47,7 @@
   },
   "type": "module",
   "dependencies": {
-    "@owlcms/tracker-core": "github:owlcms/tracker-core#2.3.0",
+    "@owlcms/tracker-core": "github:owlcms/tracker-core#2.4.0-alpha01",
     "acorn": "^8.15.0",
     "adm-zip": "^0.6.1",
     "angular-expressions": "^1.7.2",
