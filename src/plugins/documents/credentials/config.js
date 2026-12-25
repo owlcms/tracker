@@ -163,6 +163,15 @@ export default {
 			description: 'Paper size and number of badges per sheet. Badges are made as large as possible, keeping their proportions, and centered in their space.'
 		},
 		{
+			key: 'includeBackground',
+			label: 'Include Background Image',
+			type: 'boolean',
+			default: true,
+			group: 'layout',
+			groupLabel: 'Layout',
+			description: 'Draw the picture named background (svg, png or jpeg) of the templates folder behind every card'
+		},
+		{
 			key: 'cutMarks',
 			label: 'Cut Marks',
 			type: 'boolean',

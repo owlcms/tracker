@@ -5,6 +5,8 @@
 
 import { competitionHub } from '$lib/server/competition-hub.js';
 import { scoreboardRegistry } from '$lib/server/scoreboard-registry.js';
+import { resolveLocalAssetAction } from '$lib/server/owlcms-proxy.js';
+import { localAssetFolders } from '$lib/server/folders.js';
 
 const LEARNING_MODE = process.env.LEARNING_MODE === 'true';
 
@@ -116,26 +118,20 @@ export async function handle({ event, resolve }) {
     console.log('');
   }
 
-  // Serve /local directory files (flags, pictures, styles) in production
+  // Serve the /local/ addresses (flags, pictures, the user's pages) in production
   // Dev mode uses Vite middleware, production uses this hook
   if (event.url.pathname.startsWith('/local/')) {
     const fs = await import('fs');
     const path = await import('path');
     
-    // Decode URL-encoded path (e.g., "AK%20Bj%C3%B8rgvin.png" → "AK Bjørgvin.png")
-    const decodedPath = decodeURIComponent(event.url.pathname.slice(7)); // Remove '/local/' prefix
-    const filePath = path.join(process.cwd(), 'local', decodedPath);
-    
-    // Security: prevent directory traversal
-    const resolvedPath = path.resolve(filePath);
-    const resolvedDir = path.resolve(path.join(process.cwd(), 'local'));
-    if (!resolvedPath.startsWith(resolvedDir)) {
+    const { action, filePath } = resolveLocalAssetAction(event.url.pathname, null, localAssetFolders());
+    if (action === 'forbidden') {
       return new Response('Forbidden', { status: 403 });
     }
     
     // Try to serve the file
     try {
-      if (fs.existsSync(filePath) && fs.statSync(filePath).isFile()) {
+      if (action === 'local') {
         const fileBuffer = fs.readFileSync(filePath);
         const ext = path.extname(filePath).toLowerCase();
         const mimeTypes = {

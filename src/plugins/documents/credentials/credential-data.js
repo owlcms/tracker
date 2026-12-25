@@ -5,25 +5,22 @@
  * - athlete (jx:each items="athletes"), coach (items="coaches"), to (items="tos")
  * - competition
  * - t("Key"): translation in the document language
- * - logo("name"): picture from local/logos/<name> (any image extension)
- * - img("name"): picture from local/img/<name> (any image extension)
+ * - logo("name"): picture /local/logos/<name>, received from owlcms (any image extension)
  *
  * Property names follow the OWLCMS templates: athlete.fixedName, athlete.team
  * (team name), athlete.group (session, prints as its name) with
  * localizedStartDay and localizedStartHour, athlete.membershipId, ...
  *
  * Each person also has two images, looked up only when a template uses them:
- * - picture: local/pictures/<membershipId> (officials: <federationId>)
- * - flag: local/flags/<team> (officials: <federation>)
+ * - picture: /local/pictures/<membershipId> (officials: <federationId>)
+ * - flag: /local/flags/<team> (officials: <federation>)
  */
 
-import fs from 'fs';
-import path from 'path';
 import { getFlagUrl, getLogoUrl, getPictureUrl } from '@owlcms/tracker-core/utils';
 import { competitionHub } from '$lib/server/competition-hub.js';
 import { toDate, toLocaleTag } from './filters.js';
 
-/** Value of the picture and flag properties and of logo() and img(): an image to draw in the cell. */
+/** Value of the picture and flag properties and of logo(): an image to draw in the cell. */
 export class ImageValue {
 	constructor(url) {
 		this.url = url || null;
@@ -31,23 +28,6 @@ export class ImageValue {
 
 	toString() {
 		return '';
-	}
-}
-
-const IMAGE_EXTENSIONS = ['.svg', '.png', '.jpg', '.jpeg', '.gif', '.webp'];
-
-/** URL of local/img/<name>.<extension> (name and extension compared without case), or null. */
-function getImgUrl(name) {
-	const baseDir = competitionHub.getLocalFilesDir ? competitionHub.getLocalFilesDir() : path.join(process.cwd(), 'local');
-	const prefix = (competitionHub.getLocalUrlPrefix ? competitionHub.getLocalUrlPrefix() : '/local').replace(/\/$/, '');
-	const wanted = String(name).toLowerCase();
-	try {
-		const file = fs
-			.readdirSync(path.join(baseDir, 'img'), { withFileTypes: true })
-			.find((entry) => entry.isFile() && IMAGE_EXTENSIONS.includes(path.extname(entry.name).toLowerCase()) && path.parse(entry.name).name.toLowerCase() === wanted);
-		return file ? `${prefix}/img/${file.name}` : null;
-	} catch {
-		return null;
 	}
 }
 
@@ -167,8 +147,7 @@ export function buildCredentialContext(database, translations, language) {
 		variables: {
 			competition: { ...(database.competition || {}) },
 			t: translate,
-			logo: (name) => new ImageValue(name ? getLogoUrl({ teamName: String(name) }) : null),
-			img: (name) => new ImageValue(name ? getImgUrl(name) : null)
+			logo: (name) => new ImageValue(name ? getLogoUrl({ teamName: String(name) }) : null)
 		}
 	};
 }

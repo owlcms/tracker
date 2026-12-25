@@ -1,6 +1,7 @@
 <script>
 	import { page } from '$app/stores';
 	import { browser } from '$app/environment';
+	import DropinPage from '$lib/components/DropinPage.svelte';
 	import { translations } from '$lib/stores.js';
 	import { subscribeSSE, connectSSE, getClientId, pauseSSEUntilVisible, isNoExpiryEnabled } from '$lib/sse-client.js';
 	import { onMount, onDestroy } from 'svelte';
@@ -332,7 +333,12 @@
 		? `../../plugins/${delegatePath}/${componentFile}`
 		: `../../plugins/${data.pluginPath}/${componentFile}`}
 	{@const moduleLoader = pageModules[modulePath]}
-	{#if moduleLoader}
+	{#if data.dropinPages}
+		<DropinPage
+			url={`${data.dropinPages}/${componentFile}.js`}
+			props={{ data: scoreboardData, config: data.config, options: data.options, scoreboardType: data.scoreboardType }}
+		/>
+	{:else if moduleLoader}
 		{#await moduleLoader()}
 			<div class="loading">Loading scoreboard...</div>
 		{:then module}

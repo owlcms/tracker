@@ -6,9 +6,10 @@ import fs from 'fs';
 import path from 'path';
 import https from 'https';
 import readline from 'readline';
-import { execSync, spawnSync } from 'child_process';
-import { pathToFileURL } from 'url';
-import { gt, valid } from 'semver';
+import { createHash } from 'crypto';
+import { execFileSync, execSync, spawnSync } from 'child_process';
+import { gt, prerelease, valid } from 'semver';
+import { bundleDependencies } from './bundle-dependencies.js';
 
 export function promptConfirmation(message) {
   return new Promise((resolve) => {
@@ -124,7 +125,7 @@ export function fetchLatestGitHubTag(owner, repo, { majorVersion = null } = {}) 
           const validTags = tags
             .map(tag => tag.name)
             .map(name => name.replace(/^v/, ''))
-            .filter(version => valid(version))
+            .filter(version => valid(version) && !prerelease(version)) // a pre-release must be asked for
             .filter(version => majorVersion == null || version.startsWith(`${majorVersion}.`))
             .sort((a, b) => (gt(a, b) ? -1 : gt(b, a) ? 1 : 0));
 
@@ -308,6 +309,55 @@ export function updatePackageJsonDependency(filePath, trackerCoreVersion) {
   fs.writeFileSync(filePath, JSON.stringify(pkg, null, 2) + '\n');
 }
 
+/**
+ * Pack the tracker-core next to this repository, as it is now, for a package that is not released.
+ * The packed file is put in packDir; returns its path and the version it declares.
+ */
+export function packLocalTrackerCore({ packDir, coreDir = resolveTrackerCoreDir() }) {
+  if (!fs.existsSync(path.join(coreDir, 'package.json'))) {
+    throw new Error(`tracker-core directory not found at ${coreDir}`);
+  }
+  fs.mkdirSync(packDir, { recursive: true });
+  const output = execSync(`npm pack --silent --pack-destination "${path.resolve(packDir)}"`, {
+    cwd: coreDir,
+    encoding: 'utf8'
+  });
+  const { version } = JSON.parse(fs.readFileSync(path.join(coreDir, 'package.json'), 'utf8'));
+  return { file: path.resolve(packDir, output.trim().split('\n').pop()), version };
+}
+
+// what changes nothing in a package
+const NOT_PACKAGED = [':!*.md', ':!tests', ':!specifications', ':!docs', ':!.vscode', ':!.github'];
+
+/**
+ * The sources of a local package, in this repository and in tracker-core: for each, the last commit that matters, with
+ * "+changes" when files are not committed; and a fingerprint of the contents. Files that git ignores are left out, so the
+ * files made by the development server do not count.
+ */
+export function localSources(dirs = { tracker: '.', 'tracker-core': resolveTrackerCoreDir() }) {
+  const hash = createHash('sha1');
+  const sources = {};
+  for (const [name, dir] of Object.entries(dirs)) {
+    const git = (...args) => execFileSync('git', [...args, '--', '.', ...NOT_PACKAGED], { cwd: dir, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+    const changes = git('status', '--porcelain').trim() ? '+changes' : '';
+    sources[name] = `${git('log', '-1', '--format=%h', '--abbrev=10').trim() || 'none'}${changes}`;
+    hash.update(`${name} ${sources[name]}\n`);
+    for (const file of new Set(git('ls-files', '-z', '--cached', '--others', '--exclude-standard').split('\0'))) {
+      const source = path.join(dir, file);
+      if (!file || !fs.statSync(source, { throwIfNoEntry: false })?.isFile()) continue;
+      const content = fs.readFileSync(source);
+      hash.update(`${file} ${content.length}\n`).update(content);
+    }
+  }
+  return { ...sources, fingerprint: hash.digest('hex') };
+}
+
+function setTrackerCoreDependency(filePath, value) {
+  const pkg = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+  pkg.dependencies = { ...pkg.dependencies, '@owlcms/tracker-core': value };
+  fs.writeFileSync(filePath, JSON.stringify(pkg, null, 2) + '\n');
+}
+
 export function prepareRuntimePackageJson(filePath) {
   const pkg = JSON.parse(fs.readFileSync(filePath, 'utf8'));
   delete pkg.devDependencies;
@@ -363,8 +413,8 @@ function discoverNestedCheckouts() {
   return roots.flatMap(({ rootDir, type }) => listDirectoryNames(rootDir)
     .map((dir) => ({ dir, checkoutPath: path.join(rootDir, dir).split(path.sep).join('/') }))
     .filter(({ checkoutPath }) => !submodulePaths.has(checkoutPath)
-      && fs.existsSync(path.join(checkoutPath, '.git'))
-      && fs.statSync(path.join(checkoutPath, '.git')).isDirectory())
+      // a folder in a clone, a file in a worktree
+      && fs.existsSync(path.join(checkoutPath, '.git')))
     .map(({ dir, checkoutPath }) => ({
       kind: 'checkout',
       name: checkoutPath,
@@ -922,7 +972,8 @@ export function shouldCopyWorkspaceEntry(relativePath, isDirectory, selection) {
   }
 
   const topLevel = parts[0];
-  if (['node_modules', 'build', 'dist', '.svelte-kit', '.vite', '.idea', '.vscode'].includes(topLevel)) {
+  // plugins, cache and local are the user's own, on this computer
+  if (['plugins', 'cache', 'local', 'node_modules', 'build', 'dist', '.svelte-kit', '.vite', '.idea', '.vscode'].includes(topLevel)) {
     return false;
   }
 
@@ -1063,67 +1114,6 @@ function copyDir(src, dest) {
 	});
 }
 
-async function extractDefaultOptionsFromConfig(configPath) {
-  if (!fs.existsSync(configPath)) return [];
-
-  const configMtime = fs.statSync(configPath).mtimeMs;
-  const configUrl = `${pathToFileURL(configPath).href}?t=${configMtime}`;
-  const configModule = await import(configUrl);
-  const config = configModule.default || configModule;
-
-  if (!Array.isArray(config?.options)) return [];
-
-  return config.options
-    .filter((option) => option?.key && Object.prototype.hasOwnProperty.call(option, 'default'))
-    .map((option) => ({
-      key: option.key,
-      default: option.default
-    }));
-}
-
-async function writeGeneratedConfigOverride({ configPath, destPath }) {
-  const defaults = await extractDefaultOptionsFromConfig(configPath);
-  if (defaults.length === 0) return false;
-
-  const payload = {
-    options: defaults.map(({ key, default: defaultValue }) => ({ key, default: defaultValue }))
-  };
-
-  const content = [
-    '// Runtime default overrides for this plugin.',
-    '// The tracker reads only options[].default from this file.',
-    '// JSON5 syntax: comments and trailing commas are allowed.',
-    JSON.stringify(payload, null, 2),
-    ''
-  ].join('\n');
-
-  fs.mkdirSync(path.dirname(destPath), { recursive: true });
-  fs.writeFileSync(destPath, content);
-  return true;
-}
-
-async function copyOrGenerateConfigOverride({ pluginDir, buildWorkspaceDir, distDir }) {
-  const configPath = path.join(pluginDir, 'config.js');
-  if (!fs.existsSync(configPath)) return;
-
-  const overridePath = path.join(pluginDir, 'config-override.json5');
-  if (fs.existsSync(overridePath)) {
-    const relativeOverride = path.relative(buildWorkspaceDir, overridePath);
-    const dest = path.join(distDir, relativeOverride);
-    fs.mkdirSync(path.dirname(dest), { recursive: true });
-    fs.copyFileSync(overridePath, dest);
-    console.log(`✓ Copied ${relativeOverride}`);
-    return;
-  }
-
-  const generatedPath = path.join(pluginDir, 'config-override.json5');
-  const relativeGenerated = path.relative(buildWorkspaceDir, generatedPath);
-  const generatedDest = path.join(distDir, relativeGenerated);
-  if (await writeGeneratedConfigOverride({ configPath, destPath: generatedDest })) {
-    console.log(`✓ Generated ${relativeGenerated}`);
-  }
-}
-
 /**
  * Scan a directory for plugins with config.js containing additionalDependencies
  */
@@ -1164,6 +1154,8 @@ export async function buildAndPackage({
   distDir,
   version,
   trackerCoreVersion,
+  localTrackerCore = false,
+  sources = null,
   updateDistDependency = true,
   selectedSubmodules = [],
   selectedCheckouts = [],
@@ -1247,13 +1239,13 @@ export async function buildAndPackage({
     // Remove pre-compressed files (server-side only)
     execSync("find build/client -name '*.gz' -delete", { cwd: BUILD_WORKSPACE_DIR, stdio: 'inherit' });
     execSync("find build/client -name '*.br' -delete", { cwd: BUILD_WORKSPACE_DIR, stdio: 'inherit' });
-    console.log('✓ Removed .gz and .br files from build');
+    execSync("find build -name '*.map' -delete", { cwd: BUILD_WORKSPACE_DIR, stdio: 'inherit' });
+    console.log('✓ Removed .gz, .br and .map files from build');
 
     // Copy required files
     const filesToCopy = [
       'start-with-ws.js',
-      'package.json',
-      'categories.json'
+      'package.json'
     ];
 
     filesToCopy.forEach(file => {
@@ -1265,7 +1257,12 @@ export async function buildAndPackage({
     });
 
     // Update tracker-core dependency inside the packaged copy
-    if (updateDistDependency && trackerCoreVersion) {
+    let localCore = null;
+    if (localTrackerCore) {
+      localCore = packLocalTrackerCore({ packDir: path.join(BUILD_WORKSPACE_DIR, 'tracker-core-pack') });
+      setTrackerCoreDependency(path.join(DIST_DIR, 'package.json'), `file:${localCore.file}`);
+      console.log(`✓ Packed ../tracker-core (${localCore.version}) as it is now`);
+    } else if (updateDistDependency && trackerCoreVersion) {
       updatePackageJsonDependency(path.join(DIST_DIR, 'package.json'), trackerCoreVersion);
       console.log(`✓ Set tracker-core@${trackerCoreVersion} in packaged package.json`);
     }
@@ -1276,22 +1273,17 @@ export async function buildAndPackage({
     copyDir(path.join(BUILD_WORKSPACE_DIR, 'build'), path.join(DIST_DIR, 'build'));
     console.log('✓ Copied build/');
 
-    // Copy runtime assets from any plugin (at any nesting depth) that has them.
-    // These are loose files needed at runtime (e.g., OBS scene collection templates
-    // and editable config-override.json5 default overrides). Normal plugin JS is not
+    // Copy runtime assets from the added plugins (at any nesting depth) that have them.
+    // These are loose files needed at runtime (e.g., OBS scene collection templates and graphics).
+    // Those of the standard plugins are in the build.
+    // Saved settings are not included: they belong to the user. Normal plugin JS is not
     // copied; it is either bundled by Vite or loaded as a runtime extension.
     const pluginsDir = path.join(BUILD_WORKSPACE_DIR, 'src/plugins');
     if (fs.existsSync(pluginsDir)) {
       const findPluginRuntimeAssets = async (dir) => {
-        await copyOrGenerateConfigOverride({
-          pluginDir: dir,
-          buildWorkspaceDir: BUILD_WORKSPACE_DIR,
-          distDir: DIST_DIR
-        });
-
         for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
           const child = path.join(dir, entry.name);
-          if (entry.isDirectory() && entry.name === 'templates') {
+          if (entry.isDirectory() && (entry.name === 'templates' || entry.name === 'graphics')) {
             const relativeChild = path.relative(BUILD_WORKSPACE_DIR, child);
             copyDir(child, path.join(DIST_DIR, relativeChild));
             console.log(`✓ Copied ${relativeChild}`);
@@ -1300,19 +1292,21 @@ export async function buildAndPackage({
           }
         }
       };
-      await findPluginRuntimeAssets(pluginsDir);
+      for (const added of buildSelection.selectedPluginSubmoduleTopLevels) {
+        const addedDir = path.join(pluginsDir, added);
+        if (fs.existsSync(addedDir)) await findPluginRuntimeAssets(addedDir);
+      }
     }
 
-    // Copy explicitly selected extensions (runtime plugins), or create an empty folder with README.
+    // Copy explicitly selected extensions (runtime plugins)
     const workspaceExtensionsDir = path.join(BUILD_WORKSPACE_DIR, 'extensions');
-    const copied = copySelectedExtensions({
-      distDir: DIST_DIR,
-      sourceDir: workspaceExtensionsDir,
-      includeStandardFiles: true,
-      allowedExtensionDirs
-    });
-    if (copied === 0) {
-      console.log('✓ No runtime extensions selected; created extensions/ with README only');
+    if (allowedExtensionDirs.length > 0) {
+      copySelectedExtensions({
+        distDir: DIST_DIR,
+        sourceDir: workspaceExtensionsDir,
+        includeStandardFiles: true,
+        allowedExtensionDirs
+      });
     }
 
     // Install production dependencies only
@@ -1330,6 +1324,11 @@ export async function buildAndPackage({
       execSync(`npm install --omit=dev --prefix ${DIST_DIR} --no-package-lock --no-save ${workspaceAdditionalDeps.join(' ')}`, { stdio: 'inherit' });
     }
 
+    // The packed file is not kept, so the package only states the version
+    if (localCore) {
+      setTrackerCoreDependency(path.join(DIST_DIR, 'package.json'), localCore.version);
+    }
+
     // Remove any accidental self-dependency (prevents recursive packaging)
     const selfDepPath = path.join(DIST_DIR, 'node_modules', 'owlcms-tracker');
     if (fs.existsSync(selfDepPath)) {
@@ -1342,34 +1341,18 @@ export async function buildAndPackage({
       console.log('✓ Removed package-lock.json from package');
     }
 
-    // Create README
-    const readme = `OWLCMS Competition Tracker
-==========================
+    const runtimePackage = JSON.parse(fs.readFileSync(path.join(DIST_DIR, 'package.json'), 'utf8'));
+    await bundleDependencies(DIST_DIR, [...Object.keys(runtimePackage.dependencies), ...workspaceAdditionalDeps]);
+    console.log('✓ Bundled the libraries in node_modules');
 
-This package contains the tracker application files.
-It is intended to be launched by the OWLCMS control panel.
-
-REQUIREMENTS:
-=============
-- Node.js 22+ installed (https://nodejs.org/)
-
-MANUAL LAUNCH (if needed):
-==========================
-  node start-with-ws.js
-
-OWLCMS CONFIGURATION:
-====================
-In OWLCMS, go to:
-  Prepare Competition → Language and System Settings → Connections
-  
-Set "URL for Video Data" to:
-  ws://localhost:8096/ws
-
-The tracker will receive competition data automatically.
-`;
-
-    fs.writeFileSync(path.join(DIST_DIR, 'README.txt'), readme);
-    console.log('✓ Created README.txt');
+    // Nothing is installed from this file: it states what the package is and what it was made from
+    fs.writeFileSync(path.join(DIST_DIR, 'package.json'), `${JSON.stringify({
+      name: runtimePackage.name,
+      version: runtimePackage.version,
+      private: true,
+      type: runtimePackage.type,
+      ...(sources ? { madeFrom: sources } : {})
+    }, null, 2)}\n`);
 
     if (customBuild) {
       const pluginLine = includedPluginNames.length > 0

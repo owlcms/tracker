@@ -1,6 +1,7 @@
 import { scoreboardRegistry } from '$lib/server/scoreboard-registry.js';
+import { isHidden } from '$lib/server/plugin-delegation.js';
 import { competitionHub } from '$lib/server/competition-hub.js';
-import { loadLandingPageCategories } from '$lib/server/landing-page-categories.js';
+import { isBuiltInTracker, loadLandingPageCategories } from '$lib/server/landing-page-categories.js';
 import { existsSync, readdirSync } from 'fs';
 import { resolve } from 'path';
 import versionInfo from '$lib/server/version.json';
@@ -11,11 +12,13 @@ import versionInfo from '$lib/server/version.json';
 export async function load() {
 	// Initialize registry if needed
 	await scoreboardRegistry.initialize();
+	await scoreboardRegistry.refreshDropins();
 
 	// Get available scoreboards
 	const allScoreboards = scoreboardRegistry.getAllScoreboards();
 	const scoreboards = allScoreboards
 		.filter(sb => !sb.isSubPage) // Exclude sub-pages (e.g., export pages)
+		.filter(sb => !isHidden(sb.config)) // Exclude the cores, used only through their extensions
 		.map(sb => {
 			const options = (sb.config.options || []).map((opt) => ({
 				...opt,
@@ -132,6 +135,7 @@ export async function load() {
 
 	return {
 		scoreboards,
+		dropinProblems: scoreboardRegistry.getDropinProblems(),
 		landingPageCategories,
 		fops: availableFOPs,
 		competitionName,
@@ -140,6 +144,7 @@ export async function load() {
 		hasConfirmedFops: confirmedFopsAvailable,
 		availableLocales,
 		languageNames,
+		builtIn: isBuiltInTracker(),
 		versionInfo
 	};
 }

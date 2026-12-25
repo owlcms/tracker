@@ -13,10 +13,16 @@
  * 
  * Runtime discovery: Plugins added to src/plugins/ after build can be
  * discovered at runtime via filesystem scan (Node.js only).
+ *
+ * Drop-ins: what the user puts in the plugins folder, prepared by plugin-loader.js. They are read again when they change.
  */
 
 import { bumpCacheEpoch } from './cache-epoch.js';
 import { competitionHub } from './competition-hub.js';
+import { pluginsFolder, userPluginFolder, userPluginPath } from './folders.js';
+import { importFile } from './native-import.js';
+import { dropinErrors, dropinPlugins, refreshDropins } from './plugin-loader.js';
+import { inheritCoreConfig, isHidden, pageTypes } from './plugin-delegation.js';
 import { protectStoredSecrets, revealSecretDefault, savedOptionEntries, writeOverrideFile } from './override-secrets.js';
 import { existsSync, readFileSync, readdirSync, statSync } from 'fs';
 import { dirname, resolve, join } from 'path';
@@ -50,11 +56,6 @@ function toFileUrl(filePath, cacheBust = null) {
 	return cacheBust === null ? `file:///${normalized}` : `file:///${normalized}?t=${cacheBust}`;
 }
 
-async function importFromFileUrl(fileUrl) {
-	const dynamicImport = new Function('u', 'return import(u)');
-	return dynamicImport(fileUrl);
-}
-
 function clonePluginConfig(config) {
 	if (!config || typeof config !== 'object') return config;
 	return {
@@ -72,6 +73,44 @@ function clonePluginConfig(config) {
 			? config.pages.map((page) => ({ ...page }))
 			: config.pages
 	};
+}
+
+/** the drop-in with this path, in use now */
+const dropinAt = (pluginPath) => dropinPlugins().find((plugin) => plugin.pluginPath === pluginPath);
+
+const standardConfigAt = (pluginPath) => configModules[`../../plugins/${pluginPath}/config.js`];
+
+/** the path in the plugins folder -> the path of the standard plugin that is extended there */
+const standardPaths = new Map(Object.keys(configModules)
+	.map((file) => file.slice('../../plugins/'.length, -'/config.js'.length))
+	.map((pluginPath) => [userPluginPath(pluginPath), pluginPath]));
+
+/** the folder with what the user has for a plugin, standard or not */
+const userFolderOf = (pluginPath) => (standardConfigAt(pluginPath) ? userPluginFolder(pluginPath) : join(pluginsFolder(), pluginPath));
+
+/** A standard plugin with the changes made by the config.js that the user has under its name. Options are matched by key. */
+function extendStandardConfig(standard, own) {
+	const { options: ownOptions = [], delegateTo, pages, ...changes } = own;
+	const changed = new Map(ownOptions.map((option) => [option.key, option]));
+	const options = (standard.options || []).map((option) => ({ ...option, ...changed.get(option.key) }));
+	const known = new Set(options.map((option) => option.key));
+	return { ...standard, ...changes, options: [...options, ...ownOptions.filter((option) => !known.has(option.key))] };
+}
+
+/** the configuration of the plugin that an extension delegates to, as declared; null when there is none */
+function baseConfigOf(config) {
+	if (!config?.delegateTo) return null;
+	const baseConfigModule = standardConfigAt(config.delegateTo) || dropinAt(config.delegateTo)?.configModule;
+	return baseConfigModule?.default || baseConfigModule || null;
+}
+
+/** the folder of a plugin, for the plugins that serve files of their own */
+function pluginDirectory(pluginPath, runtimePaths = null) {
+	if (runtimePaths?.dropin) return runtimePaths.sourceDir;
+	if (runtimePaths?.configPath) return dirname(runtimePaths.configPath);
+	const moduleRoot = findPackageRoot(fileURLToPath(new URL('.', import.meta.url)));
+	const candidates = [resolve(process.cwd(), 'src/plugins', pluginPath), resolve(moduleRoot, 'src/plugins', pluginPath)];
+	return candidates.find((candidate) => existsSync(candidate)) || candidates[0];
 }
 
 function applyConfigOverrideDefaults(config, overrideConfig) {
@@ -113,49 +152,18 @@ function applyConfigOverrideDefaults(config, overrideConfig) {
 	return { config: merged, overriddenKeys };
 }
 
-function getRuntimeConfigOverrideCandidates(pluginPath, runtimePaths = null) {
-	const candidates = [];
+/** the settings saved for a plugin, in the user's folder for it */
+const overridePathOf = (pluginPath) => join(userFolderOf(pluginPath), 'config-override.json5');
 
-	if (runtimePaths?.configPath) {
-		candidates.push(join(dirname(runtimePaths.configPath), 'config-override.json5'));
-	}
-
+function loadRuntimeConfigOverride(pluginPath) {
+	const overridePath = overridePathOf(pluginPath);
+	if (!existsSync(overridePath)) return null;
 	try {
-		const moduleDir = fileURLToPath(new URL('.', import.meta.url));
-		const moduleRoot = findPackageRoot(moduleDir);
-		candidates.push(resolve(process.cwd(), 'src/plugins', pluginPath, 'config-override.json5'));
-		candidates.push(resolve(moduleRoot, 'src/plugins', pluginPath, 'config-override.json5'));
-	} catch {
-		candidates.push(resolve(process.cwd(), 'src/plugins', pluginPath, 'config-override.json5'));
+		return { path: overridePath, config: JSON5.parse(readFileSync(overridePath, 'utf8')) };
+	} catch (err) {
+		console.error(`[ScoreboardRegistry] Failed to parse ${overridePath}:`, err.message);
+		return null;
 	}
-
-	return Array.from(new Set(candidates));
-}
-
-async function loadRuntimeConfigOverride(pluginPath, runtimePaths = null) {
-	for (const overridePath of getRuntimeConfigOverrideCandidates(pluginPath, runtimePaths)) {
-		if (!existsSync(overridePath)) continue;
-		try {
-			const raw = readFileSync(overridePath, 'utf8');
-			return { path: overridePath, config: JSON5.parse(raw) };
-		} catch (err) {
-			console.error(`[ScoreboardRegistry] Failed to parse ${overridePath}:`, err.message);
-			continue;
-		}
-	}
-
-	return null;
-}
-
-/**
- * Resolve the preferred path to write a generated/updated override file.
- * Reuses an existing config-override.json5 if present; otherwise picks
- * the first candidate location.
- */
-function getRuntimeConfigOverrideWritePath(pluginPath, runtimePaths = null) {
-	const candidates = getRuntimeConfigOverrideCandidates(pluginPath, runtimePaths);
-	const existing = candidates.find((p) => existsSync(p));
-	return existing || candidates[0] || null;
 }
 
 /**
@@ -252,6 +260,9 @@ class ScoreboardRegistry {
 		this.initialized = false;
 		this.initializingPromise = null;  // Track ongoing initialization to prevent race conditions
 		this.lastRuntimeSignature = null;  // Cache to skip no-op refreshes
+		this.dropinRefresh = Promise.resolve();  // The refreshes are done one after the other
+		this.refusedDropins = [];
+		this.extendedPlugins = new Set();  // Standard plugins changed by a config.js of the user
 	}
 
 	/**
@@ -311,8 +322,75 @@ class ScoreboardRegistry {
 			await this.registerScoreboard(pluginPath, info.folderName, info.runtime ? info.paths : null);
 		}
 
+		// before the plugins folder is read
+		for (const [file, helpers] of Object.entries(helperModules)) {
+			try {
+				helpers.createUserFiles?.();
+			} catch (err) {
+				console.error(`[ScoreboardRegistry] Could not create the user's files for ${file}:`, err.message);
+			}
+		}
+
+		await this.refreshDropins();
 		this.initialized = true;
 		console.log(`[ScoreboardRegistry] Initialized with ${this.scoreboards.size} scoreboards`);
+	}
+
+	/** Use the drop-in plugins as they are now in the plugins folder. Called when a page is opened. */
+	refreshDropins() {
+		this.dropinRefresh = this.dropinRefresh
+			.then(async () => {
+				if (await refreshDropins()) await this.registerDropins();
+			})
+			.catch((err) => console.error('[ScoreboardRegistry] Could not read the plugins folder:', err));
+		return this.dropinRefresh;
+	}
+
+	async registerDropins() {
+		for (const [type, scoreboard] of Array.from(this.scoreboards)) {
+			if (scoreboard.runtimePaths?.dropin) this.scoreboards.delete(type);
+		}
+		this.refusedDropins = [];
+		const refuse = (plugin, message) => {
+			console.error(`[ScoreboardRegistry] ${plugin.pluginPath} refused: ${message}`);
+			this.refusedDropins.push({ plugin: plugin.pluginPath, message });
+		};
+
+		const plugins = dropinPlugins();
+		const extending = plugins.filter((plugin) => standardPaths.has(plugin.pluginPath));
+		for (const plugin of extending.filter((extension) => extension.hasCode)) {
+			refuse(plugin, 'this is a standard plugin, which can be changed by a config.js but not by pages or helpers');
+		}
+		const extended = new Set(extending.filter((plugin) => !plugin.hasCode).map((plugin) => standardPaths.get(plugin.pluginPath)));
+		const changed = new Set([...extended, ...this.extendedPlugins]);
+		this.extendedPlugins = extended;
+		for (const pluginPath of changed) await this.registerScoreboard(pluginPath, pluginPath.split('/').pop());
+
+		for (const plugin of plugins.filter((other) => !extending.includes(other))) {
+			const type = plugin.pluginPath.split('/').pop();
+			const other = this.scoreboards.get(type);
+			if (other) {
+				refuse(plugin, `the name "${type}" is already used by ${other.pluginPath}`);
+				continue;
+			}
+			await this.registerScoreboard(plugin.pluginPath, type, plugin);
+			const { delegateTo } = plugin.configModule.default || plugin.configModule;
+			if (delegateTo && !this.scoreboards.get(type)?.dataHelper) {
+				this.scoreboards.delete(type);
+				refuse(plugin, `it extends ${delegateTo}, which is not installed or cannot be extended`);
+			}
+		}
+	}
+
+	/** What is wrong in the plugins folder, for the home page */
+	getDropinProblems() {
+		return [...dropinErrors(), ...this.refusedDropins.map((refused) => ({ ...refused, previousInUse: false }))];
+	}
+
+	/** Where the browser finds the pages of a scoreboard: those of a drop-in, or null for the pages in the build */
+	getDropinPages(scoreboard) {
+		const provider = scoreboard.config?.delegateTo ? dropinAt(scoreboard.config.delegateTo) : scoreboard.runtimePaths;
+		return provider?.dropin ? provider.pages : null;
 	}
 
 	async refreshRuntimePlugins() {
@@ -379,23 +457,31 @@ class ScoreboardRegistry {
 		}
 		
 		try {
-			let config, configModule, dataHelper, actionHandler;
+			let config, configModule, dataHelper, actionHandler, assetHandler = null;
 			
-			if (runtimePaths) {
+			if (runtimePaths?.dropin) {
+				configModule = runtimePaths.configModule;
+				config = configModule.default || configModule;
+				const helpersModule = runtimePaths.helpersModule;
+				dataHelper = helpersModule?.getScoreboardData || helpersModule?.processData || helpersModule?.default;
+				actionHandler = helpersModule?.handleAction || null;
+				assetHandler = helpersModule?.getAsset || null;
+			} else if (runtimePaths) {
 				// Runtime-discovered plugin - use dynamic import
 				// Use direct file URL strings (no percent-encoding) for accented paths on Windows
 				try {
 					const configMtime = statSync(runtimePaths.configPath).mtimeMs;
 					const configUrl = toFileUrl(runtimePaths.configPath, configMtime) || `${pathToFileURL(runtimePaths.configPath).href}?t=${configMtime}`;
-					configModule = await importFromFileUrl(configUrl);
+					configModule = await importFile(configUrl);
 					config = configModule.default || configModule;
 					
 					if (runtimePaths.helpersPath) {
 						const helpersMtime = statSync(runtimePaths.helpersPath).mtimeMs;
 						const helpersUrl = toFileUrl(runtimePaths.helpersPath, helpersMtime) || `${pathToFileURL(runtimePaths.helpersPath).href}?t=${helpersMtime}`;
-						const helpersModule = await importFromFileUrl(helpersUrl);
+						const helpersModule = await importFile(helpersUrl);
 						dataHelper = helpersModule.getScoreboardData || helpersModule.processData || helpersModule.default;
 						actionHandler = helpersModule.handleAction || null;
+						assetHandler = helpersModule.getAsset || null;
 					}
 				} catch (importErr) {
 					console.error(`[ScoreboardRegistry] Failed to import runtime plugin ${pluginPath}:`, importErr.message);
@@ -415,10 +501,21 @@ class ScoreboardRegistry {
 					? helpersModule.getScoreboardData || helpersModule.processData || helpersModule.default
 					: null;
 				actionHandler = helpersModule?.handleAction || null;
+				assetHandler = helpersModule?.getAsset || null;
+
+				if (this.extendedPlugins.has(pluginPath)) {
+					const own = dropinAt(userPluginPath(pluginPath)).configModule;
+					config = extendStandardConfig(config, own.default || own);
+					if (own.calculateScore && helpersModule?.createHelpers) {
+						dataHelper = helpersModule.createHelpers(own.calculateScore, { name: folderName, exports: own }).getScoreboardData;
+					}
+				}
 			}
 
-			config = clonePluginConfig(config);
-			const runtimeConfigOverride = await loadRuntimeConfigOverride(pluginPath, runtimePaths);
+			const baseConfig = baseConfigOf(config);
+			const extendsCore = isHidden(baseConfig);
+			config = clonePluginConfig(extendsCore ? inheritCoreConfig(baseConfig, config) : config);
+			const runtimeConfigOverride = loadRuntimeConfigOverride(pluginPath);
 			if (runtimeConfigOverride) {
 				protectStoredSecrets(runtimeConfigOverride, config);
 				const overrideResult = applyConfigOverrideDefaults(config, runtimeConfigOverride.config);
@@ -439,7 +536,9 @@ class ScoreboardRegistry {
 					let baseHelpersModule;
 					const baseGlobKey = `../../plugins/${basePluginPath}/helpers.data.js`;
 					
-					if (helperModules[baseGlobKey]) {
+					if (dropinAt(basePluginPath)) {
+						baseHelpersModule = dropinAt(basePluginPath).helpersModule;
+					} else if (helperModules[baseGlobKey]) {
 						// Build-time: use pre-imported module
 						baseHelpersModule = helperModules[baseGlobKey];
 					} else {
@@ -459,19 +558,22 @@ class ScoreboardRegistry {
 						}
 						
 						// Create helpers with custom scoring (or null for default)
-						const derivedHelpers = baseHelpersModule.createHelpers(customCalculateScore);
+						// The second argument is everything the extension provides, for the base plugins that use more
+						const derivedHelpers = baseHelpersModule.createHelpers(customCalculateScore, {
+							name: folderName,
+							directory: pluginDirectory(pluginPath, runtimePaths),
+							userDirectory: userFolderOf(pluginPath),
+							exports: configModule
+						});
+						assetHandler = derivedHelpers.getAsset || assetHandler;
 						dataHelper = derivedHelpers.getScoreboardData;
 						if (!actionHandler && derivedHelpers.handleAction) {
 							actionHandler = derivedHelpers.handleAction;
 						}
 
 						// Inherit pages from base config if extension doesn't define its own
-						if (!config.pages) {
-							const baseConfigModule = configModules[`../../plugins/${basePluginPath}/config.js`];
-							const baseConfig = baseConfigModule?.default || baseConfigModule;
-							if (baseConfig?.pages) {
-								config.pages = baseConfig.pages;
-							}
+						if (!config.pages && baseConfig?.pages) {
+							config.pages = baseConfig.pages;
 						}
 					} else {
 						console.warn(`[ScoreboardRegistry] ${folderName}: base plugin ${basePluginPath} has no createHelpers export`);
@@ -490,6 +592,7 @@ class ScoreboardRegistry {
 				config,
 				dataHelper,
 				handleAction: actionHandler,
+				getAsset: assetHandler,
 				path: `../../plugins/${pluginPath}`,
 				runtime: !!runtimePaths,
 				runtimePaths
@@ -497,8 +600,8 @@ class ScoreboardRegistry {
 
 			console.log(`[ScoreboardRegistry] Registered: ${type} (path: ${pluginPath}${runtimePaths ? ', runtime' : ''}${actionHandler ? ', has actions' : ''})`);
 
-			// Register additional pages if config declares them
-			if (config.pages && Array.isArray(config.pages)) {
+			// Register additional pages if config declares them; those of a core are registered by its extensions
+			if (!isHidden(config) && config.pages && Array.isArray(config.pages)) {
 				for (const page of config.pages) {
 					if (!page.key || !page.component) {
 						console.warn(`[ScoreboardRegistry] ${type}: invalid page entry (missing key or component)`);
@@ -514,9 +617,7 @@ class ScoreboardRegistry {
 						parentType: type
 					};
 
-					// An extension inherits the page keys of its base plugin, and the last one registered has the short address.
-					// The second address always leads to the page of this plugin; the home page uses it.
-					for (const pageType of [page.key, `${type}--${page.key}`]) {
+					for (const pageType of pageTypes(type, page.key, { extendsCore })) {
 						this.scoreboards.set(pageType, {
 							type: pageType,
 							folderName,
@@ -549,7 +650,7 @@ class ScoreboardRegistry {
 
 	/**
 	 * Persist the supplied option values as defaults for `type` by writing
-	 * (or updating) a sibling config-override.json5 file. Only keys that the
+	 * (or updating) config-override.json5 in the user's folder for the plugin. Only keys that the
 	 * plugin actually declares as options are saved.
 	 *
 	 * Options declared `perPlatform: true` are saved for the platform `fop` only, when one is given; the values
@@ -568,10 +669,7 @@ class ScoreboardRegistry {
 			return { success: false, error: 'no_options_declared' };
 		}
 
-		const writePath = getRuntimeConfigOverrideWritePath(scoreboard.pluginPath, scoreboard.runtimePaths);
-		if (!writePath) {
-			return { success: false, error: 'no_writable_location' };
-		}
+		const writePath = overridePathOf(scoreboard.pluginPath);
 
 		// what is saved already, as stored (secrets still encrypted): the values of the other platforms are kept
 		const stored = new Map();
@@ -671,7 +769,12 @@ class ScoreboardRegistry {
 		if (requires.length > 0) {
 			const ready = await competitionHub.ensurePluginPreconditions(requires);
 			if (!ready) {
-				return { status: 'waiting', message: 'Waiting for resources...' };
+				// A document is produced once, on request: better without the missing files than never.
+				if (scoreboard.config.category !== 'documents') {
+					return { status: 'waiting', message: 'Waiting for resources...' };
+				}
+				const missing = competitionHub.checkPluginPreconditions(requires);
+				console.warn(`[ScoreboardRegistry] ${type} produced without ${missing.join(', ')}: not received from OWLCMS`);
 			}
 		}
 

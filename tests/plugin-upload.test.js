@@ -39,6 +39,12 @@ describe('plugin upload actions', () => {
 		expect(call).toHaveBeenLastCalledWith(expect.objectContaining({ fileName: 'event.png', fileContent: 'encoded', overwrite: true }), []);
 	});
 
+	it('asks the question given by the server, when there is one', async () => {
+		const args = setup({ call: vi.fn().mockResolvedValue({ success: false, error: 'file_exists', confirmMessage: 'Replace the logo?' }) });
+		await runUploadAction(args);
+		expect(args.confirm).toHaveBeenCalledWith('event.png', 'Replace the logo?');
+	});
+
 	it('does not retry after cancellation or a cancelled picker', async () => {
 		const cancelled = setup({ call: vi.fn().mockResolvedValue({ success: false, error: 'file_exists' }), confirm: vi.fn().mockResolvedValue(false) });
 		expect(await runUploadAction(cancelled)).toBeNull();

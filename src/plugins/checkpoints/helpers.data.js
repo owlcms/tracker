@@ -2,22 +2,23 @@
  * Checkpoints - server side.
  *
  * Pulls checkpoints from OWLCMS (/competition/checkpoint) into a checkpoint folder while started. The page drives it
- * through actions: status, save, start, stop, checkpoint, browse, mkdir. Settings and the started state are kept in this
- * plugin's config-override.json5, so a tracker restart resumes polling if it was started.
+ * through actions: status, save, start, stop, checkpoint, browse, mkdir. Settings and the started state are kept in
+ * plugins/checkpoints/config-override.json5, so a tracker restart resumes polling if it was started.
  */
 
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { dirname, resolve } from 'node:path';
+import { dirname, join } from 'node:path';
 import JSON5 from 'json5';
 import { competitionHub } from '$lib/server/competition-hub.js';
+import { userPluginFolder } from '$lib/server/folders.js';
 import { decryptSecret, encryptSecret, isEncrypted } from '$lib/server/secret-store.js';
 import { createFolder, folderSummary, listFolders, pullCheckpoint, recoverPendingCheckpoints } from './checkpoint-core.js';
 import { CheckpointRunner } from './checkpoint-runner.js';
 
 const TAG = '[Checkpoints]';
 const SETTINGS_KEYS = ['owlcmsUrl', 'secret', 'folder', 'intervalMinutes', 'started'];
-const STATE_PATH = resolve(process.cwd(), 'src/plugins/checkpoints/config-override.json5');
+const STATE_PATH = join(userPluginFolder('checkpoints'), 'config-override.json5');
 
 function isFolder(path) {
 	try {

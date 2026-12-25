@@ -69,7 +69,7 @@ npm run release -- 2.4.0
 **What the script does:**
 
 1. **Validates version** - Checks semver format (X.Y.Z or X.Y.Z-beta01)
-2. **Resolves tracker-core version** - Uses the provided version, or queries GitHub for the latest semver tag. Verifies publication with `git ls-remote --exit-code --refs` against the GitHub repository, not local tags or the GitHub REST API.
+2. **Resolves tracker-core version** - Uses the provided version, or queries GitHub for the latest stable tag. A pre-release such as `2.4.0-alpha01` must be given explicitly. Verifies publication with `git ls-remote --exit-code --refs` against the GitHub repository, not local tags or the GitHub REST API.
 3. **Pins tracker-core in package.json** - Uses `npm pkg set` to set `@owlcms/tracker-core` to `github:owlcms/tracker-core#<version>`
 4. **Updates package-lock.json** - Uses `npm install --package-lock-only` (does not touch `node_modules`, so it won't break local links)
 5. **Commits changes** - Stages and commits `package.json`, `package-lock.json`, and `ReleaseNotes.md`
@@ -143,6 +143,17 @@ Use `--timestamp` to append timestamp metadata that is preserved when installed 
 npm run zip -- 2.18.0 --timestamp --include-category documents
 # creates dist/owlcms-tracker_2.18.0+2026-05-12.14h37.zip
 ```
+
+Use `--local` for a package that is tested on this computer before anything is released. `../tracker-core` is packed as it is now, uncommitted changes included, and nothing is looked up on GitHub or published:
+
+```bash
+npm run zip -- --standard --local
+# creates dist/owlcms-tracker_3.5.1-local.zip
+```
+
+The package is made again only if a source file of either repository changed. Delete the zip to force it. `package.json` in the package gives the commits it was made from.
+
+In every package, `node_modules` has only the libraries that the tracker loads, bundled by `scripts/bundle-dependencies.js`. Nothing is installed on the user's computer.
 
 Selectors do not change the ZIP filename by themselves. Use `--name` to append install-preserved package metadata:
 

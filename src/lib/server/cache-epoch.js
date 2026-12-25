@@ -6,13 +6,12 @@
 // Caches register themselves here so they can be cleared when the epoch bumps,
 // preventing orphaned entries from accumulating in memory.
 
-let cacheEpoch = 0;
-
-/** @type {Set<Map<any, any>>} */
-const registeredCaches = new Set();
+// The drop-in plugins have their own copy of this file: the state is common to all.
+/** @type {{ epoch: number, caches: Set<Map<any, any>> }} */
+const state = (globalThis.__trackerCacheEpoch ??= { epoch: 0, caches: new Set() });
 
 export function getCacheEpoch() {
-	return cacheEpoch;
+	return state.epoch;
 }
 
 /**
@@ -21,7 +20,7 @@ export function getCacheEpoch() {
  * @param {Map<any, any>} cacheMap
  */
 export function registerCache(cacheMap) {
-	registeredCaches.add(cacheMap);
+	state.caches.add(cacheMap);
 }
 
 /**
@@ -29,14 +28,14 @@ export function registerCache(cacheMap) {
  * Returns the new epoch value.
  */
 export function bumpCacheEpoch() {
-	cacheEpoch += 1;
+	state.epoch += 1;
 	let totalCleared = 0;
-	for (const cache of registeredCaches) {
+	for (const cache of state.caches) {
 		totalCleared += cache.size;
 		cache.clear();
 	}
 	if (totalCleared > 0) {
-		console.log(`[CacheEpoch] Cleared ${totalCleared} entries from ${registeredCaches.size} caches`);
+		console.log(`[CacheEpoch] Cleared ${totalCleared} entries from ${state.caches.size} caches`);
 	}
-	return cacheEpoch;
+	return state.epoch;
 }

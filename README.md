@@ -53,14 +53,12 @@ way.  A sample page follows:
 
 The tracker entry page ships with a built-in default category order. You can override it with external JSON without modifying source code.
 
-Override lookup order:
-- `categories.json` at the tracker root. This is the simplest option for a local customization, and it is now copied into the packaged zip when present. If you are working from a fork and don't want this file accidentally committed or pushed, mark it as local-only:
-  ```bash
-  git update-index --skip-worktree categories.json
-  ```
-- `extensions/landing-page/categories.json`. This is the zip-friendly location for a custom runtime extension when you build a custom zip with additional plugins.
+Put the file at `plugins/categories.json`. The `plugins/` folder is yours: it is kept when the tracker is updated.
 
-If neither file exists, the built-in default is used.
+Without this file, the sections depend on how the tracker is started:
+
+- built-in tracker, started with owlcms: Documents, Video, Jury, Team Scoreboards, Standard Scoreboards, Attempt Information, Checkpoints
+- separate or remote tracker: Standard Scoreboards, Team Scoreboards, Attempt Information, Documents, Video. Jury and Checkpoints are not listed; add them in the file if you need them.
 
 Supported JSON shape (example):
 
@@ -70,7 +68,7 @@ Supported JSON shape (example):
 		"standard",
 		"jury",
 		{ "category": "documents", "title": "Documents" },
-		{ "category": "video-overlay", "hidden": true }
+		{ "category": "attempt-information", "hidden": true }
 	]
 }
 ```
@@ -79,7 +77,7 @@ String entries use the built-in title for known categories. Object entries let y
 
 If a plugin declares a category that is not part of the built-in set and not listed in your override, tracker appends it automatically after the configured categories using a title-cased label.
 
-Restart the tracker process after changing either override file.
+Restart the tracker process after changing the file.
 
 
 

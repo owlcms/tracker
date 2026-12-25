@@ -39,9 +39,9 @@ function readExistingVersion() {
   return readJson(outFile) || {};
 }
 
-function gitShortHead() {
+function gitShortHead(dir = root) {
   const result = spawnSync('git', ['rev-parse', '--short', 'HEAD'], {
-    cwd: root,
+    cwd: dir,
     encoding: 'utf8'
   });
   if (result.status === 0 && result.stdout) {
@@ -72,6 +72,13 @@ function resolveTrackerVersion(pkg, existing) {
 }
 
 function resolveTrackerCore() {
+  // On a development computer, the module is a link to the tracker-core that is used
+  const module = path.join(root, 'node_modules', '@owlcms', 'tracker-core');
+  if (fs.lstatSync(module, { throwIfNoEntry: false })?.isSymbolicLink()) {
+    const linked = readJson(path.join(module, 'package.json'));
+    if (linked?.version) return { version: linked.version, commit: gitShortHead(fs.realpathSync(module)) || 'unknown' };
+  }
+
   // package-lock.json is copied into the Docker image, so it is the most
   // reliable source inside the container. Fall back to the installed module
   // (used for local npm-linked development).

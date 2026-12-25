@@ -3,7 +3,7 @@ export default {
 	description: 'Lower third with current attempt, attempt results, decisions and review status.',
 
 	// Category for grouping in the UI
-	category: 'video-overlay',
+	category: 'attempt-information',
 
 	// on the home page, sort order within the category
 	order: 100,

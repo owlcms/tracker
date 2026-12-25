@@ -12,16 +12,17 @@ dist-rpi/
 !.env.example
 vite.config.js.timestamp-*
 samples/
-local/flags/
+# The user's plugins, and what is received from owlcms
+/plugins/
+/cache/
+/local/
 build/
+# Built from src/plugin-runtime and src/lib
+static/plugin-runtime/
 
 # Compliance folder - ignore all files except README.md
 compliance/*
 !compliance/README.md
-local/pictures
-local/logos/
-local/gamx/
-local/credentials/
 src/plugins/custom/*
 !src/plugins/custom/README.txt
 

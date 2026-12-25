@@ -221,10 +221,10 @@ export function isAllowedOwlcmsProxyPath(reqUrl = '', { upgrade = false } = {}) 
  * Decide how Tracker should handle a /local/* request:
  * - 'forbidden': path traversal or invalid encoding
  * - 'proxy': the Referer is a /proxy page (for OWLCMS versions predating base-relative asset URLs)
- * - 'local': serve from Tracker's local/ dir
- * - 'not_found': not in Tracker's local/ dir
+ * - 'local': serve from the first of Tracker's folders that has the file
+ * - 'not_found': in none of these folders, or a prepared drop-in of cache/plugins/
  */
-export function resolveLocalAssetAction(reqUrl, referer, localDir) {
+export function resolveLocalAssetAction(reqUrl, referer, folders) {
   const pathname = String(reqUrl || '/').split('?')[0];
   const relativePath = pathname.startsWith('/local/')
     ? pathname.slice('/local/'.length)
@@ -237,17 +237,23 @@ export function resolveLocalAssetAction(reqUrl, referer, localDir) {
     return { action: 'forbidden', filePath: null };
   }
 
-  const resolvedDir = path.resolve(localDir);
-  const resolvedPath = path.resolve(resolvedDir, decodedPath);
-  if (resolvedPath !== resolvedDir && !resolvedPath.startsWith(resolvedDir + path.sep)) {
-    return { action: 'forbidden', filePath: null };
+  const candidates = [];
+  for (const folder of [folders].flat()) {
+    const resolvedDir = path.resolve(folder);
+    const resolvedPath = path.resolve(resolvedDir, decodedPath);
+    if (resolvedPath !== resolvedDir && !resolvedPath.startsWith(resolvedDir + path.sep)) {
+      return { action: 'forbidden', filePath: null };
+    }
+    const [top] = path.relative(resolvedDir, resolvedPath).split(path.sep);
+    if (top.toLowerCase() !== 'plugins') candidates.push(resolvedPath);
   }
 
   if (isProxyReferer(referer)) {
     return { action: 'proxy', filePath: null };
   }
-  if (resolvedPath !== resolvedDir && fs.existsSync(resolvedPath) && fs.statSync(resolvedPath).isFile()) {
-    return { action: 'local', filePath: resolvedPath };
+  const filePath = candidates.find((candidate) => fs.statSync(candidate, { throwIfNoEntry: false })?.isFile());
+  if (filePath) {
+    return { action: 'local', filePath };
   }
   return { action: 'not_found', filePath: null };
 }

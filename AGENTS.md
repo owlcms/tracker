@@ -152,7 +152,7 @@ src/
 │   │   └── SystemStatus.svelte        # Connection status
 │   └── stores.js                      # Client-side reactive stores
 ├── routes/
-│   ├── [scoreboard=scoreboard]/       # Dynamic scoreboard routes
+│   ├── [...scoreboard=scoreboard]/    # Dynamic scoreboard routes
 │   │   ├── +page.server.js            # Route handler
 │   │   └── +page.svelte               # Generic wrapper
 │   ├── ws/+server.js                  # WebSocket endpoint for OWLCMS
@@ -183,7 +183,7 @@ The WebSocket message handling itself lives in `@owlcms/tracker-core`.
 - If a test is shared by several plugins inside one plugin family, put it at the nearest shared owner, for example `src/plugins/books/tests/` or `src/plugins/books/iwf-helpers/tests/`.
 - Keep top-level `tests/` only for genuinely shared system, protocol, packaging, or integration checks that are not owned by one plugin family.
 - Do not create new plugin-owned tests in `tests/unit/`.
-- When adding plugin-local tests, keep the usual `*.test.js` or `*.spec.js` names. Vitest is configured to discover tests under `tests/`, `src/plugins/`, and `extensions/`, and packaging excludes plugin-local `tests/` directories and plugin-local `*.test`/`*.spec` files from build artifacts.
+- When adding plugin-local tests, keep the usual `*.test.js` or `*.spec.js` names. Vitest is configured to discover tests under `tests/`, `src/plugins/`, `extensions/`, and `plugins/` (the drop-ins, such as books), and packaging excludes plugin-local `tests/` directories and plugin-local `*.test`/`*.spec` files from build artifacts.
 
 ------
 

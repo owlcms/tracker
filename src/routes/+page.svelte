@@ -7,6 +7,7 @@
   import { openReplaysPage } from '../plugins/jury/replays/token-session.js';
   import { isOptionVisible } from '$lib/option-visibility.js';
   import { returnedOptionValues, runUploadAction } from '$lib/plugin-upload.js';
+  import UploadList from '$lib/components/UploadList.svelte';
   export let data;
   
   // Store option selections per scoreboard type AND per FOP
@@ -57,6 +58,10 @@
   let runtimeOptionChoices = {};
   let refreshingOptionKeys = new Set();
 
+  // What is in use for each file that can be uploaded, from the listUploads action: { [pluginType]: { [key]: {...} } }
+  let uploadStates = {};
+  const UPLOADS_TAB = '__uploads';
+
   function mergeOptionChoices(pluginType, fop, choices) {
     if (!choices || typeof choices !== 'object') return;
     const byType = runtimeOptionChoices[pluginType] || {};
@@ -67,8 +72,9 @@
     };
   }
 
-  function getOptionChoices(option) {
-    const runtime = runtimeOptionChoices[modalScoreboard?.type]?.[modalFop]?.[option.key];
+  // The lists arrive after the dialog opens: the page passes them, so that the drop-downs are drawn again when they do.
+  function getOptionChoices(option, offered = runtimeOptionChoices) {
+    const runtime = offered[modalScoreboard?.type]?.[modalFop]?.[option.key];
     if (Array.isArray(runtime) && runtime.length) {
       const current = scoreboardOptions[modalScoreboard.type]?.[modalFop]?.[option.key];
       const hasGroupedChoices = runtime.some((choice) => choice && typeof choice === 'object' && Array.isArray(choice.options));
@@ -101,8 +107,8 @@
   }
 
   // multiselect options: the value is a comma-separated list of the checked choices
-  function getMultiselectChoices(option) {
-    const runtime = runtimeOptionChoices[modalScoreboard?.type]?.[modalFop]?.[option.key];
+  function getMultiselectChoices(option, offered = runtimeOptionChoices) {
+    const runtime = offered[modalScoreboard?.type]?.[modalFop]?.[option.key];
     if (Array.isArray(runtime) && runtime.length) return runtime;
     return (option.options || []).map((opt) => ({ value: opt, label: getDisplayName(opt, option.key) }));
   }
@@ -326,6 +332,9 @@
     for (const option of scoreboard.options || []) {
       if (option.refreshAction) refreshOptionChoices(option);
     }
+    if (uploadsInDialog(scoreboard, optionKey).length > 0) {
+      callPluginAction(scoreboard.type, 'listUploads', optionKey, { silent: true });
+    }
   }
   
   function closeModal() {
@@ -336,7 +345,25 @@
     activeOptionTab = null;
   }
 
+  /** the files that can be replaced are the same for all platforms: with the event settings when there are two dialogs */
+  function uploadsInDialog(scoreboard, fop = '') {
+    return fop && hasPlatformSettings(scoreboard) ? [] : scoreboard?.config?.uploads || [];
+  }
+
   function getOptionTabs(scoreboard, values, fop = '') {
+    const uploads = uploadsInDialog(scoreboard, fop);
+    const tabs = getSettingTabs(scoreboard, values, fop);
+    if (uploads.length === 0) return tabs;
+    // a checkbox marked `withUploads` is about the files: it is shown with them
+    const withFiles = (option) => option.withUploads && option.type === 'boolean';
+    return [
+      ...tabs.map((tab) => ({ ...tab, options: tab.options.filter((option) => !withFiles(option)) }))
+        .filter((tab) => tab.options.length > 0),
+      { groupName: UPLOADS_TAB, groupLabel: scoreboard.config.uploadsLabel || 'files', options: tabs.flatMap((tab) => tab.options.filter(withFiles)), uploads }
+    ];
+  }
+
+  function getSettingTabs(scoreboard, values, fop = '') {
     const options = optionsInDialog(scoreboard, fop).filter((option) => isOptionVisible(option, values));
     const groupNames = [...new Set(options.filter((option) => option.group).map((option) => option.group))];
 
@@ -424,7 +451,7 @@
 
   let confirmedFops = data.hasConfirmedFops ?? false;
   let protocolError = null;
-  const defaultPageTitle = 'OWLCMS Tracker';
+  const defaultPageTitle = data.builtIn ? 'OWLCMS Plug-ins' : 'OWLCMS Tracker';
   $: pageTitle = confirmedFops && data.competitionName && data.competitionName !== 'OWLCMS Competition'
     ? data.competitionName
     : defaultPageTitle;
@@ -474,8 +501,7 @@
       }
     });
     
-    // the address of the page for this plugin, see scoreboard-registry.js: extensions share the short one
-    const url = `/${encodeURIComponent(`${type}--${exportPageKey}`)}?${params.toString()}`;
+    const url = `/${type}/${exportPageKey}?${params.toString()}`;
     window.open(url, '_blank', 'noopener,noreferrer');
     closeModal();
   }
@@ -683,6 +709,7 @@
       const result = await response.json();
 
       mergeOptionChoices(pluginType, getOptionContextKey(fop), result.optionChoices);
+      if (result.uploads) uploadStates = { ...uploadStates, [pluginType]: result.uploads };
 
       if (silent) {
         if (!result.success) {
@@ -733,6 +760,7 @@
 
   async function runModalAction(actionDef) {
     if (!modalScoreboard || !actionDef?.action) return;
+    if (actionDef.question && !window.confirm(actionDef.question)) return;
     const scoreboard = modalScoreboard;
     const fop = modalFop;
     const context = getOptionContextKey(fop);
@@ -744,7 +772,8 @@
       if (actionDef.upload === true) {
         result = await runUploadAction({
           action: actionDef, options: currentOptions, pickFile, readFile: fileToBase64,
-          confirm: (name) => generation === modalGeneration && window.confirm(`A file named "${name}" already exists. Overwrite it?`),
+          confirm: (name, question) => generation === modalGeneration
+            && window.confirm(question || `A file named "${name}" already exists. Overwrite it?`),
           call: (values, handledErrors) => generation === modalGeneration
             ? callPluginAction(scoreboard.type, actionDef.action, fop, { optionValues: values, handledErrors })
             : null
@@ -843,6 +872,19 @@
         <div class="banner-body">
           <div class="lumo-banner-title">Waiting for competition data</div>
           <p class="banner-text">This page will automatically update when OWLCMS connects.</p>
+        </div>
+      </div>
+    {/if}
+
+    {#if data.dropinProblems?.length > 0}
+      <div class="lumo-banner lumo-banner-error" role="alert">
+        <div class="banner-body">
+          <div class="lumo-banner-title">Plugins with errors</div>
+          {#each data.dropinProblems as problem}
+            <p class="banner-text">
+              <strong>{problem.plugin}</strong>: {problem.message}{#if problem.previousInUse}. Using the previous version.{/if}
+            </p>
+          {/each}
         </div>
       </div>
     {/if}
@@ -1146,6 +1188,7 @@
                   <button
                     type="button"
                     class="lumo-tab"
+                    class:active={activeTab?.groupName === tab.groupName}
                     role="tab"
                     aria-selected={activeTab?.groupName === tab.groupName}
                     on:click={() => activeOptionTab = tab.groupName}
@@ -1155,7 +1198,26 @@
                 {/each}
               </div>
             {/if}
-            {#if activeTab}
+            {#if activeTab?.uploads}
+              <div role="tabpanel">
+                {#each activeTab.options as option (option.key)}
+                  <div class="lumo-checkbox uploads-option">
+                    <input
+                      type="checkbox"
+                      id="{modalScoreboard.type}-{modalFop}-{option.key}"
+                      bind:checked={scoreboardOptions[modalScoreboard.type][modalFop][option.key]}
+                    />
+                    <label for="{modalScoreboard.type}-{modalFop}-{option.key}">{option.label}</label>
+                  </div>
+                {/each}
+                <UploadList
+                  items={activeTab.uploads}
+                  states={uploadStates[modalScoreboard.type]}
+                  actions={modalScoreboard.config.uploadActions}
+                  run={runModalAction}
+                />
+              </div>
+            {:else if activeTab}
               <div class={getTabPanelClass(activeTab.groupName)} role="tabpanel">
                 {#each activeTab.options as option}
                   {#if !option.hidden && !option.attachTo}
@@ -1171,7 +1233,7 @@
                             bind:value={scoreboardOptions[modalScoreboard.type][modalFop][option.key]}
                             disabled={isOptionDisabled(option, scoreboardOptions[modalScoreboard.type][modalFop])}
                           >
-                            {#each getOptionChoices(option) as choice}
+                            {#each getOptionChoices(option, runtimeOptionChoices) as choice}
                               {#if choice && typeof choice === 'object' && Array.isArray(choice.options)}
                                 <optgroup label={choice.group || 'Options'}>
                                   {#each choice.options as nested}
@@ -1210,7 +1272,7 @@
                       {:else if option.type === 'multiselect'}
                         {@const checkedValues = getMultiselectValues(scoreboardOptions[modalScoreboard.type][modalFop][option.key])}
                         <div class="checkbox-list" id="{modalScoreboard.type}-{modalFop}-{option.key}">
-                          {#each getMultiselectChoices(option) as choice (choice.value)}
+                          {#each getMultiselectChoices(option, runtimeOptionChoices) as choice (choice.value)}
                             <label class="checkbox-list-item">
                               <input
                                 type="checkbox"
@@ -1601,5 +1663,9 @@
     .version-stamp {
       display: none;
     }
+  }
+
+  .uploads-option {
+    margin-bottom: var(--lumo-space-m);
   }
 </style>

@@ -1,7 +1,7 @@
 import fs from 'fs';
 import { valid } from 'semver';
 
-import { buildAndPackage, runVersionChecks } from './package-shared.js';
+import { buildAndPackage, localSources, runVersionChecks } from './package-shared.js';
 
 const packageJson = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 const DEFAULT_TRACKER_VERSION = packageJson.version;
@@ -66,6 +66,12 @@ Package name metadata:
       sanitized for Windows filenames and control panel install parsing. Underscores become
       hyphens because the control panel extracts the version after the last underscore.
 
+    --local
+      Make a package for tests on this computer. ../tracker-core is packed as it is now, uncommitted
+      changes included, instead of a released version. Nothing is looked up on GitHub or released.
+      -local is added to the version. Nothing is done when no source file changed since the last one;
+      delete the ZIP to have it made again.
+
     --timestamp
       Add timestamp metadata after any --name metadata.
 
@@ -95,6 +101,8 @@ Selectors:
 
 Examples:
   npm run zip -- --standard
+  npm run zip -- --standard --local
+      package for tests on this computer, with ../tracker-core; not a release
   npm run zip -- 2.17.2 --standard --include-category remote-control
       add remote-control to the standard kit
   npm run zip -- 2.18.0 --name comp --include-categories documents,jury
@@ -162,8 +170,13 @@ function addPackageMetadata(version, metadataValues, { includeTimestamp = true }
   return `${baseVersion}+${metadataParts.join('.')}`;
 }
 
+function addLocalSuffix(version) {
+  const [base, metadata] = version.split('+');
+  return `${base}-local${metadata ? `+${metadata}` : ''}`;
+}
+
 function validateSelectorArgs(parsed) {
-  const allowedFlags = new Set(['--standard', '--timestamp', '--help']);
+  const allowedFlags = new Set(['--standard', '--local', '--timestamp', '--help']);
   const allowedOptions = new Set([
     '--include',
     '--include-category',
@@ -216,7 +229,12 @@ async function main() {
   const hasExplicitSelections = selectedSubmodules.length > 0 || selectedCheckouts.length > 0 || selectedPlugins.length > 0 || selectedPluginCategories.length > 0;
   const includeStandardPlugins = includeStandard || !hasExplicitSelections;
   const positional = parsed.positional;
-  const baseVersion = positional[0] || DEFAULT_TRACKER_VERSION;
+  const local = parsed.flags.has('--local');
+  if (local && positional[1]) {
+    throw new UsageError('--local uses ../tracker-core, so a tracker-core version cannot be given.');
+  }
+  const requestedVersion = positional[0] || DEFAULT_TRACKER_VERSION;
+  const baseVersion = local ? addLocalSuffix(requestedVersion) : requestedVersion;
   const packageNameMetadata = parseCsvOption(parsed.options.get('--name') || []);
   const includeTimestamp = parsed.flags.has('--timestamp');
   const VERSION = addPackageMetadata(baseVersion, packageNameMetadata, { includeTimestamp });
@@ -229,9 +247,21 @@ async function main() {
     console.log(`✓ Using package filename version ${VERSION}`);
   }
 
+  // A local package is made again only when a source file changed. Added checkouts are ignored by git, so
+  // their changes are not seen: a package with a selection is always made again.
+  const sourceFile = `dist/owlcms-tracker_${VERSION}.zip.source`;
+  const sources = local ? localSources() : null;
+  const source = hasExplicitSelections ? null : sources?.fingerprint;
+  if (source && fs.existsSync(sourceFile.replace(/\.source$/, '')) && fs.existsSync(sourceFile)
+    && fs.readFileSync(sourceFile, 'utf8') === source) {
+    console.log(`✓ dist/owlcms-tracker_${VERSION}.zip is up to date`);
+    return;
+  }
+  fs.rmSync(sourceFile, { force: true });
+
   console.log('📦 Building universal tracker package...\n');
 
-  const trackerCoreVersion = await runVersionChecks({
+  const trackerCoreVersion = local ? null : await runVersionChecks({
     requestedVersion: trackerCoreRequested,
     promptOnAuto: false,
     allowRelease: true,
@@ -239,18 +269,29 @@ async function main() {
     updatePackageLockFile: false
   });
 
-  console.log(`✓ Using tracker-core@${trackerCoreVersion}`);
+  console.log(local ? '✓ Using ../tracker-core' : `✓ Using tracker-core@${trackerCoreVersion}`);
+  if (local) {
+    // shown by the tracker: a package with changes that are not committed is recognized
+    const committed = !`${sources.tracker} ${sources['tracker-core']}`.includes('+changes');
+    process.env.TRACKER_VERSION_OVERRIDE = committed ? requestedVersion : VERSION;
+  }
 
   await buildAndPackage({
     distDir: 'dist/package',
     version: VERSION,
     trackerCoreVersion,
+    localTrackerCore: local,
+    sources,
     selectedSubmodules,
     selectedCheckouts,
     selectedPlugins,
     selectedPluginCategories,
     includeStandard: includeStandardPlugins
   });
+
+  if (source) {
+    fs.writeFileSync(sourceFile, source);
+  }
 }
 
 try {

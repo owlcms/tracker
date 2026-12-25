@@ -4,7 +4,7 @@
  * Cell text may contain expressions in ${...}, for example ${athlete.fixedName}
  * or ${t("Group")} ${athlete.group}. The expressions are JavaScript-like and are
  * evaluated by angular-expressions, which only sees the names given to it (the
- * person, competition, t, logo, img): no globals, no prototypes, no constructors.
+ * person, competition, t, logo): no globals, no prototypes, no constructors.
  * Templates can therefore be uploaded without giving access to the server.
  *
  * Property access is lenient: a.b.c is undefined when a or b is missing.

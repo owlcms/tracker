@@ -3,6 +3,16 @@
 
 > #### ⚠ It is recommended to update OWLCMS to the latest stable version when updating Tracker.
 
+## 4.0
+- 4.0.0: OWLCMS 70 adds a `tracker` folder next to `database` and `local`, and opens it with the **Plug-ins** menu entry. A separate Tracker can still be used.
+  - A Tracker build is present in the `tracker` folder.
+  - `tracker/cache` holds what the Tracker receives from OWLCMS. It replaces the Tracker's old `local` folder.
+  - `tracker/plugins` can be used to add the source files of your own plugins; they are built for you.
+  - The control panel (version 4.0 or later) keeps `tracker/plugins` when it updates OWLCMS.
+- 4.0.0: **Saved settings have moved** to `plugins/<plugin name>/`, from `src/plugins/...`. Your own credential templates now go in `plugins/credentials/templates/`, and your own web pages in `plugins/pages/`.
+- 4.0.0: Credential cards can have a background picture, named `background` (svg, png or jpeg) in the templates folder. A checkbox on the Layout tab turns it off. The `img()` function of the credential templates was removed.
+- **Migration Notes**: If you ran Tracker 3.x, you will have to save your defaults again, unless you move your `.json5` settings files yourself, from `src/plugins/...` to `plugins/<plugin name>/`.
+
 ## 3.6
 - 3.6.0: The attempt board says whether the Adjudication Panel or the jury reversed or confirmed the decision, as OWLCMS does.
 - 3.6.0: Fix: During a session, team scores that depend on body weight could be wrong when OWLCMS used a language with a decimal comma. Uses tracker-core 2.3.1.

@@ -9,7 +9,7 @@ describe('additional pages that have the same key in two plugins', () => {
 	});
 
 	it.each(['team-scoreboard', 'my-teams'])('are reached by the name of the plugin: %s', (type) => {
-		const page = scoreboardRegistry.getScoreboard(`${type}--team-export`);
+		const page = scoreboardRegistry.getScoreboard(`${type}/team-export`);
 		expect(page.parentType).toBe(type);
 		expect(page.isSubPage).toBe(true);
 		expect(page.config.pageComponent).toBe('page-export.svelte');

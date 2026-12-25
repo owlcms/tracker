@@ -9,6 +9,8 @@ dist-macos
 dist-rpi
 samples
 local
+cache
+plugins
 compliance
 *.md
 !README.md
