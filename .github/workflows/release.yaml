@@ -133,6 +133,22 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: node scripts/build-zip.js "${{ env.REVISION }}" "${{ env.TRACKER_CORE_VERSION }}" --standard
       
+      - name: Select Docker tags
+        id: docker_tags
+        env:
+          IMAGE: ${{ vars.DOCKER_REG }}/owlcms/tracker
+        run: |
+          set -euo pipefail
+          # A pre-release (4.0.0-alpha01) does not become the latest version
+          {
+            echo "tags<<EOF"
+            echo "${IMAGE}:${REVISION}"
+            if [[ "${REVISION}" != *-* ]]; then
+              echo "${IMAGE}:latest"
+            fi
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
       - name: Setup Docker buildx
         uses: docker/setup-buildx-action@v4
       
@@ -152,9 +168,7 @@ jobs:
           build-args: |
             TRACKER_VERSION_OVERRIDE=${{ env.REVISION }}
             TRACKER_COMMIT=${{ github.sha }}
-          tags: |
-            ${{ vars.DOCKER_REG }}/owlcms/tracker:${{ env.REVISION }}
-            ${{ vars.DOCKER_REG }}/owlcms/tracker:latest
+          tags: ${{ steps.docker_tags.outputs.tags }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
       
@@ -186,11 +200,18 @@ jobs:
           git tag ${{ env.REVISION }}
           git push origin ${{ env.REVISION }}
           
+          # A pre-release (4.0.0-alpha01) does not become the latest release
+          prerelease=()
+          if [[ "${REVISION}" == *-* ]]; then
+            prerelease=(--prerelease)
+          fi
+
           # Create release with package and release notes
           # Use --target to avoid race condition where tag push hasn't propagated yet
           gh release create ${{ env.REVISION }} \
             --target "${{ github.sha }}" \
             --title "${{ env.REVISION }}" \
             --notes-file ReleaseNotes.md \
+            "${prerelease[@]}" \
             dist/owlcms-tracker_${{ env.REVISION }}.zip
           set +x

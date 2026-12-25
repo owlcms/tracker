@@ -8,7 +8,7 @@ import https from 'https';
 import readline from 'readline';
 import { createHash } from 'crypto';
 import { execFileSync, execSync, spawnSync } from 'child_process';
-import { gt, valid } from 'semver';
+import { gt, prerelease, valid } from 'semver';
 import { bundleDependencies } from './bundle-dependencies.js';
 
 export function promptConfirmation(message) {
@@ -125,7 +125,7 @@ export function fetchLatestGitHubTag(owner, repo, { majorVersion = null } = {}) 
           const validTags = tags
             .map(tag => tag.name)
             .map(name => name.replace(/^v/, ''))
-            .filter(version => valid(version))
+            .filter(version => valid(version) && !prerelease(version)) // a pre-release must be asked for
             .filter(version => majorVersion == null || version.startsWith(`${majorVersion}.`))
             .sort((a, b) => (gt(a, b) ? -1 : gt(b, a) ? 1 : 0));
 
