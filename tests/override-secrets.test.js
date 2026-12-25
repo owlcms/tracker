@@ -6,10 +6,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { protectStoredSecrets, revealSecretDefault, valueForStorage } from '../src/lib/server/override-secrets.js';
 import { isEncrypted } from '../src/lib/server/secret-store.js';
 import replaysConfig from '../src/plugins/jury/replays/config.js';
-import streamControlConfig from '../src/plugins/OBS/stream-core/config.js';
+
+// Stream Control is a separate repository: it is tested only when it is present
+const [streamControlConfig] = Object.values(
+	import.meta.glob('../src/plugins/OBS/stream-core/config.js', { eager: true, import: 'default' })
+);
 
 const SECRETS = {
-	'stream-control': ['obsPassword', 'replayToken'],
+	...(streamControlConfig && { 'stream-control': ['obsPassword', 'replayToken'] }),
 	replays: ['replayToken']
 };
 const configs = { 'stream-control': streamControlConfig, replays: replaysConfig };
@@ -46,7 +50,8 @@ describe('encrypted option defaults', () => {
 		expect(valueForStorage(text, 'visible')).toBe('visible');
 	});
 
-	it.each(['stream-control'])('encrypts secrets saved in plain text in the %s override file', (plugin) => {
+	it.runIf(streamControlConfig)('encrypts secrets saved in plain text in the stream-control override file', () => {
+		const plugin = 'stream-control';
 		const path = join(home, 'config-override.json5');
 		const options = configs[plugin].options.filter((option) => option.type === 'text').slice(0, 2)
 			.map((option) => ({ key: option.key, default: `visible-${option.key}` }))
