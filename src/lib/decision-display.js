@@ -1,5 +1,5 @@
 /**
- * Attempt Board - jury and adjudication display rules (browser and server safe, no imports)
+ * Attempt Board - jury and adjudication display rules (browser and server safe, no imports). Also used by OBS.
  *
  * decisionState is computed by OWLCMS (DecisionElementState); nothing here re-derives the state machine.
  * These helpers only choose what to show: option resolution, review label, and the Good Lift / No Lift card.

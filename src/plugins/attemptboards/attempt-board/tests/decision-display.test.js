@@ -10,7 +10,7 @@ import {
 	resolveCardSeconds,
 	resolveShowJuryVotes,
 	reviewLabelKey
-} from '../decision-display.js';
+} from '$lib/decision-display.js';
 
 const labels = {
 	'JuryNotification.Reversal': 'Jury REVERSAL',

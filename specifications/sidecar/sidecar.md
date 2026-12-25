@@ -219,8 +219,9 @@ An error in one unit does not affect the others.
 ### Development mode
 
 The loader works in the same way. `npm run dev` first makes the shared browser files and `build/lib`, so the development server is
-started again after a change in `src/lib` that a drop-in uses. The standard plugins, and OBS until step 3, stay in `src/plugins`.
-Books are a separate git repository in `plugins/books`, which the tracker's repository ignores.
+started again after a change in `src/lib` that a drop-in uses. It is also started again after a change in OBS, which cannot be
+reloaded. The standard plugins are in `src/plugins`. Books and OBS are separate git repositories in `plugins/books` and
+`plugins/OBS`, which the tracker's repository ignores.
 
 ### Making the sidecar
 
@@ -240,7 +241,7 @@ The development server is for changing Tracker. The sidecar is a real package, m
 `package.json` in the package gives the commits of Tracker and tracker-core it was made from. The release script of owlcms
 stops if either has changes that are not committed or pushed.
 
-Books are tested by putting a link to their repository in `owlcms/tracker-dev/plugins/books`.
+Books and OBS are tested by putting links to their repositories in `owlcms/tracker-dev/plugins/`.
 
 ## Source and compiled plugins
 
@@ -270,8 +271,8 @@ its own name. The package is about 3 MB, 16 MB unpacked, instead of 31 MB and 16
 `node_modules/LICENSES.txt`.
 
 Drop-ins can import these libraries: `@owlcms/tracker-core`, `svelte`, `exceljs`, `puppeteer-core`, `adm-zip`, `json5`, `ws`,
-`obs-websocket-js`, `angular-expressions`, `http-proxy-middleware`, `acorn` and `magic-string`. `mustache` is to be added for the
-OBS templates. A plugin that needs any other library has to include it in its own code. PDFs need Chrome, as today.
+`obs-websocket-js`, `mustache` (for the OBS templates), `angular-expressions`, `http-proxy-middleware`, `acorn` and
+`magic-string`. A plugin that needs any other library has to include it in its own code. PDFs need Chrome, as today.
 
 ## Sidecar
 

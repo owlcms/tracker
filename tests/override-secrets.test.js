@@ -9,7 +9,7 @@ import replaysConfig from '../src/plugins/jury/replays/config.js';
 
 // Stream Control is a separate repository: it is tested only when it is present
 const [streamControlConfig] = Object.values(
-	import.meta.glob('../src/plugins/OBS/stream-core/config.js', { eager: true, import: 'default' })
+	import.meta.glob('../plugins/OBS/stream-core/config.js', { eager: true, import: 'default' })
 );
 
 const SECRETS = {

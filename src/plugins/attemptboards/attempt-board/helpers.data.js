@@ -18,7 +18,7 @@ import {
 	resolveCardSeconds,
 	resolveShowJuryVotes,
 	reviewLabelKey
-} from './decision-display.js';
+} from '$lib/decision-display.js';
 import { getJuryReview } from '$lib/server/jury-review.js';
 
 /**

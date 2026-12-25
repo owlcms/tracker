@@ -17,7 +17,7 @@
 	import PlatesElement from '$lib/components/PlatesElement.svelte';
 	import PlatesGallery from '$lib/components/PlatesGallery.svelte';
 	import { onDestroy } from 'svelte';
-	import { adjudicationKey, buildDecisionView, isCardVisible, latchAdjudicationCard } from './decision-display.js';
+	import { adjudicationKey, buildDecisionView, isCardVisible, latchAdjudicationCard } from '$lib/decision-display.js';
 	
 	export let data = {};
 	
