@@ -13,6 +13,16 @@
 - 4.0.0: Credential cards can have a background picture, named `background` (svg, png or jpeg) in the templates folder. A checkbox on the Layout tab turns it off. The `img()` function of the credential templates was removed.
 - **Migration Notes**: If you ran Tracker 3.x, you will have to save your defaults again, unless you move your `.json5` settings files yourself, from `src/plugins/...` to `plugins/<plugin name>/`.
 
+## 3.6
+- 3.6.0: The attempt board says whether the Adjudication Panel or the jury reversed or confirmed the decision, as OWLCMS does.
+- 3.6.0: Fix: During a session, team scores that depend on body weight could be wrong when OWLCMS used a language with a decimal comma. Uses tracker-core 2.3.1.
+- 3.6.0: Fix: The PDF button on the home page works again.
+- 3.6.0: Fix: With a customized team scoreboard installed (for example "France - Équipes"), "Export Results" now opens the export page of the scoreboard it was chosen from. The standard scoreboard previously opened the customized page.
+- 3.6.0: For plugin authors (see `CREATE_YOUR_OWN.md` for the first two):
+  - Options can be shown only when other options have given values (`visibleWhen`).
+  - Upload actions can limit the file size, ask before overwriting a file, and select the uploaded file.
+  - Options declared `perPlatform: true` are saved separately for each platform. Plugins that have some get an Event Settings dialog and one dialog per platform.
+
 ## 3.5
 - 3.5.1: Lower third: smaller, bottom left by default, with a total column. A Colors tab sets the background and its opacity, the timers and the requested weight.
 - 3.5.1: Lower third: breaks show the session and description, then the reason and the countdown, or STOP in orange.
