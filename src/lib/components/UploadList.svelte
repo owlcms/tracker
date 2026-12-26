@@ -1,12 +1,12 @@
 <!--
   The files that can be replaced by uploading one, as a plugin or extension lists them (`uploads` in its config.js).
-  Each has a preview of what is in use, and buttons to upload a file or go back to the default.
+  Each has a preview of what is in use, and buttons to download the file and, where the files can be changed, to upload one.
 -->
 <script>
   // [{ key, label, accept, maxFileBytes, previewAt }], from the configuration; previewAt: for an animated picture that ends
   // with nothing, the preview is a still of it, taken after this number of seconds
   export let items = [];
-  // key -> { url, video, custom, status, resetQuestion }, from the listUploads action; custom: not the default
+  // key -> { url, video, status, canDownload, canUpload }, from the listUploads action
   export let states = {};
   // more buttons, for the whole list
   export let actions = [];
@@ -17,9 +17,7 @@
     action: 'uploadFile', upload: true, confirmOverwrite: true, accept: item.accept, maxFileBytes: item.maxFileBytes,
     params: { uploadKey: item.key }
   });
-  const reset = (item) => run({
-    action: 'resetUpload', question: states[item.key]?.resetQuestion, params: { uploadKey: item.key }
-  });
+  const download = (item) => run({ action: 'downloadUpload', download: true, params: { uploadKey: item.key } });
 
   function still(image, seconds) {
     if (seconds === undefined) return {};
@@ -57,8 +55,10 @@
         <span>{item.label || item.key}</span>
         <span class="upload-status">{state.status || ''}</span>
       </div>
-      <button type="button" class="lumo-btn lumo-btn-secondary" title="Replace by a file ({item.accept || 'any type'})" on:click={() => upload(item)}>Upload</button>
-      <button type="button" class="lumo-btn lumo-btn-secondary" title="Use the default" disabled={!state.custom} on:click={() => reset(item)}>Reset</button>
+      <button type="button" class="lumo-btn lumo-btn-secondary" title="Download the file" disabled={!state.canDownload} on:click={() => download(item)}>Download</button>
+      {#if state.canUpload}
+        <button type="button" class="lumo-btn lumo-btn-secondary" title="Replace by a file ({item.accept || 'any type'})" on:click={() => upload(item)}>Upload</button>
+      {/if}
     </div>
   {/each}
 </div>
