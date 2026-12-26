@@ -20,11 +20,8 @@
 - **Migration Notes**, if you ran Tracker 3.x:
   - **Saved settings:** save your defaults again, or move your `.json5` settings files yourself, from `src/plugins/...` to `plugins/<plugin name>/`.
   - **Plugins and extensions delivered separately**, as add-ons to OWLCMS: put the sources for Tracker 4.0 in `plugins/<name>/`. The `src/plugins/` and `extensions/` folders are no longer used for this.
-  - Restart the Tracker after installing or updating a plugin that keeps connections open, such as OBS. The others are used when the page is next opened.
+  - Restart the Tracker after installing or updating a plugin that keeps connections open. The others are used when the page is next opened.
 
-- 4.0.0: **OBS Stream Control**: the standard plugin is now `stream-default`, at `/stream-default` instead of `/stream-control`. Run **Configure OBS** again, so that the OBS sources use the new address.
-  - Each plugin uses only its own graphics, in its `files` folder (formerly `graphics`). The standard graphics can be downloaded, but not changed: **Copy as new plugin** makes the plugin of a meet, with all the graphics. **Reset** was removed.
-  - A plugin of your own made with an earlier alpha: rename its `graphics` folder to `files`, and copy in the standard graphics that it does not have.
 - For plugin authors: the files in the `files` folder of a plugin of the `plugins` folder are at `/local/<plugin name>/files/<file name>` (see `CREATE_YOUR_OWN.md`).
 
 ## 3.6
