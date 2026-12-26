@@ -16,6 +16,7 @@
   - The templates are in the `files` folder of the new plugin. They can be changed there, opened in Excel from the options, or downloaded and uploaded. Tracker asks before replacing a template.
   - If you changed templates in `plugins/credentials/templates/` with 4.0.0-alpha01 or alpha02, copy them to the `files` folder of your plugin. The old `plugins/credentials/` folder is no longer used; save your defaults again.
 - 4.0.0: Credential cards can have a background picture, named `background` (svg, png or jpeg) in the `files` folder of your plugin. The Background tab shows it, with a checkbox to turn it off, a button to download it and, in your own plugin, one to upload another one. The `img()` function of the credential templates was removed.
+- 4.0.0: The preferred names entered in OWLCMS 70 are shown on the scoreboards, the lower third and the jury replays page. The replays page needs Video 3.3.0 for this.
 - **Migration Notes**, if you ran Tracker 3.x:
   - **Saved settings:** save your defaults again, or move your `.json5` settings files yourself, from `src/plugins/...` to `plugins/<plugin name>/`.
   - **Plugins and extensions delivered separately**, as add-ons to OWLCMS: put the sources for Tracker 4.0 in `plugins/<name>/`. The `src/plugins/` and `extensions/` folders are no longer used for this.
