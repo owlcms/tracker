@@ -2,7 +2,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
 	buildStatusSocketUrl, buildReplayStateUrl, buildReplaySessionsUrl,
 	buildReplaySessionLiftsUrl, buildReplayUrl, buildExactReplayUrl,
-	buildReplayPlaybackFailurePayload, fetchReplayState, replayBaseUrlWithToken
+	buildReplayPlaybackFailurePayload, buildStatusAttemptKey, fetchReplayState,
+	getReplaySelectionForCamera, parseReplaysStatusMessage, replayBaseUrlWithToken,
+	replayDisplayName, resolveLiveStatusDetails
 } from '../helpers.client.js';
 import config from '../config.js';
 import { openReplaysPage, replayTokenStorageKey } from '../token-session.js';
@@ -116,5 +118,34 @@ describe('replay token URLs', () => {
 		expect(await fetchReplayState('http://example.test/?token=bad')).toEqual({
 			error: 'Replays token missing, wrong or expired'
 		});
+	});
+});
+
+describe('preferred name of the athlete', () => {
+	afterEach(() => vi.unstubAllGlobals());
+	const lift = { athleteName: 'SMITH, Katherine', liftType: 'SNATCH', attemptNumber: 1, session: 'M_1' };
+	const statusOf = (message) => parseReplaysStatusMessage(JSON.stringify({ code: 0, text: 'Reloading...', ...message })).details;
+
+	it('is shown, and the registration name still finds the replay', () => {
+		const details = statusOf({ ...lift, displayName: 'SMITH, Kate' });
+		expect(details.displayName).toBe('SMITH, Kate');
+
+		const camera = { camera: 1, available: true, videoPath: '/videos/M_1/a.mp4', ...lift, displayName: 'SMITH, Kat' };
+		const selection = getReplaySelectionForCamera({ cameras: [camera] }, 1, buildStatusAttemptKey(details));
+		expect(replayDisplayName(selection)).toBe('SMITH, Kat');
+	});
+
+	it('is the registration name with an older Video', () => {
+		expect(statusOf(lift).displayName).toBe('SMITH, Katherine');
+		expect(replayDisplayName({ athlete: 'SMITH, Katherine' })).toBe('SMITH, Katherine');
+		expect(replayDisplayName(undefined)).toBe('');
+	});
+
+	it('comes from the replay state when the status has no athlete', async () => {
+		vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({
+			currentAthlete: 'SMITH, Katherine', currentDisplayName: 'SMITH, Kate', currentLiftType: 'SNATCH', currentAttempt: 1
+		}) }));
+		const details = await resolveLiveStatusDetails('http://example.test', 1, statusOf({}));
+		expect(details).toMatchObject({ athleteName: 'SMITH, Katherine', displayName: 'SMITH, Kate' });
 	});
 });

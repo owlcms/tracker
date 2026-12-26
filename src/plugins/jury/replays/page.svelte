@@ -16,6 +16,7 @@
 		openReplaysStatusSocket,
 		reportReplayPlaybackFailure,
 		replayBaseUrlWithToken,
+		replayDisplayName,
 		replayStateView,
 		resolveLiveStatusDetails
 	} from './helpers.client.js';
@@ -40,6 +41,7 @@
 	let liveStatusMessage = '';
 	let liveStatusCode = null;
 	let liveStatusAthlete = '';
+	let liveStatusDisplayName = '';
 	let liveStatusLiftType = '';
 	let liveStatusAttempt = null;
 	let liveStatusSession = '';
@@ -200,9 +202,10 @@
 		return normalizePlaybackMode(mode) === 'slow' ? 0.5 : 1;
 	}
 
-	function applyLiveStatusDetails({ athleteName, liftType, attemptNumber, session } = {}) {
+	function applyLiveStatusDetails({ athleteName, displayName, liftType, attemptNumber, session } = {}) {
 		if (typeof athleteName === 'string' && athleteName.trim()) {
 			liveStatusAthlete = athleteName.trim();
+			liveStatusDisplayName = replayDisplayName({ athleteName: liveStatusAthlete, displayName });
 		}
 
 		if (typeof liftType === 'string' && liftType.trim()) {
@@ -299,6 +302,7 @@
 	function currentLiveStatusAttemptMessage() {
 		return {
 			athleteName: liveStatusAthlete,
+			displayName: liveStatusDisplayName,
 			liftType: liveStatusLiftType,
 			attemptNumber: liveStatusAttempt,
 			session: liveStatusSession
@@ -326,6 +330,7 @@
 		liveStatusMessage = '';
 		liveStatusCode = null;
 		liveStatusAthlete = '';
+		liveStatusDisplayName = '';
 		liveStatusLiftType = '';
 		liveStatusAttempt = null;
 		liveStatusSession = '';
@@ -381,7 +386,7 @@
 
 	function buildDisplayedStatusMessage() {
 		const detailParts = [];
-		const statusAthlete = replayUrl ? reviewedAthlete : liveStatusAthlete;
+		const statusAthlete = replayUrl ? reviewedAthlete : liveStatusDisplayName;
 		const statusLiftType = replayUrl ? reviewedLiftType : liveStatusLiftType;
 		const statusAttempt = replayUrl ? reviewedAttempt : liveStatusAttempt;
 		const statusSession = replayUrl ? reviewedSession : liveStatusSession;
@@ -441,7 +446,7 @@
 
 		updateReviewedReplayInfo(
 			0,
-			selection.athleteName,
+			replayDisplayName(selection),
 			selection.liftType,
 			selection.attemptNumber,
 			selection.session
@@ -820,6 +825,7 @@
 				camera: replay?.camera,
 				videoPath: replay?.url,
 				athleteName: lift?.athlete,
+				displayName: lift?.displayName,
 				liftType: lift?.liftType,
 				attemptNumber: lift?.attempt,
 				session: selectedReplaySessionId
@@ -1352,7 +1358,7 @@
 					{:else if displayedStatusHeadline}
 						<div class="empty-state-status">{displayedStatusHeadline}</div>
 						{#if liveStatusAthlete}
-							<p class="empty-state-athlete">{liveStatusAthlete}</p>
+							<p class="empty-state-athlete">{liveStatusDisplayName}</p>
 							{#if liveAttemptSummary}
 								<span>{liveAttemptSummary}</span>
 							{/if}
@@ -1526,7 +1532,7 @@
 							{#each replayPickerLifts as lift}
 								<div class="replay-picker-row">
 									<div class="replay-picker-row-main">
-										<div class="replay-picker-athlete">{lift.athlete}</div>
+										<div class="replay-picker-athlete">{replayDisplayName(lift)}</div>
 										<div class="replay-picker-meta">{formatReplayPickerLiftSummary(lift)}  ·  {formatReplayPickerTimestamp(lift.timestamp)}</div>
 									</div>
 									<div class="replay-picker-cameras">

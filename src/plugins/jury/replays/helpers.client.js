@@ -84,10 +84,21 @@ export function buildReplaySelectionAttemptKey(selection) {
 	return buildAttemptKey(selection?.athleteName, selection?.liftType, selection?.attemptNumber, selection?.session);
 }
 
+/**
+ * The name to show. athleteName (athlete in the list of lifts) is the registration name:
+ * it is in the file names and identifies the lift. Older Video versions send nothing else.
+ */
+export function replayDisplayName(source) {
+	const displayName = typeof source?.displayName === 'string' ? source.displayName.trim() : '';
+	return displayName || source?.athleteName || source?.athlete || '';
+}
+
 export function extractStatusAttemptDetails(message = {}) {
 	const parsedAttempt = Number(message?.attemptNumber);
+	const athleteName = typeof message?.athleteName === 'string' ? message.athleteName : '';
 	return {
-		athleteName: typeof message?.athleteName === 'string' ? message.athleteName : '',
+		athleteName,
+		displayName: athleteName ? replayDisplayName(message) : '',
 		liftType: typeof message?.liftType === 'string' ? message.liftType : '',
 		attemptNumber: Number.isInteger(parsedAttempt) && parsedAttempt > 0 ? parsedAttempt : null,
 		session: typeof message?.session === 'string' ? message.session : ''
@@ -153,6 +164,7 @@ function shouldResolveStatusDetailsFromApi(statusCode, details = {}) {
 function replayStateAttemptDetails(replayState) {
 	return {
 		athleteName: replayState?.currentAthlete || '',
+		displayName: replayState?.currentDisplayName || replayState?.currentAthlete || '',
 		liftType: replayState?.currentLiftType || '',
 		attemptNumber: replayState?.currentAttempt || null,
 		session: replayState?.resolvedSession || replayState?.activeSession || ''
@@ -162,6 +174,7 @@ function replayStateAttemptDetails(replayState) {
 export function mergeAttemptDetails(primary = {}, fallback = {}) {
 	return {
 		athleteName: primary.athleteName || fallback.athleteName || '',
+		displayName: replayDisplayName(primary.athleteName ? primary : fallback),
 		liftType: primary.liftType || fallback.liftType || '',
 		attemptNumber: primary.attemptNumber || fallback.attemptNumber || null,
 		session: primary.session || fallback.session || ''
