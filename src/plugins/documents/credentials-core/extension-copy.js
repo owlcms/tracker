@@ -3,9 +3,8 @@
  * background. It is a folder for the plugins folder: put there by the tracker, or downloaded as a zip file.
  */
 
-import AdmZip from 'adm-zip';
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { basename, dirname, join } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { renamePlugin } from '$lib/server/plugin-files.js';
 
 const titleFor = (meetName) => `${meetName || 'My Competition'} - Credentials`;
 
@@ -27,11 +26,6 @@ export default ${JSON.stringify(config, null, 2)};
 `;
 }
 
-/** The config.js of a meet with the name of another one: the first name in it is that of the plugin. */
-const renamed = (config, meetName) => config.replace(
-	/(\bname["']?\s*:\s*)("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*')/, (_match, start) => start + JSON.stringify(titleFor(meetName))
-);
-
 /**
  * What is in a copy.
  * @param {object} copy
@@ -41,32 +35,12 @@ const renamed = (config, meetName) => config.replace(
  * @param {import('./template-files.js').TemplateFiles} copy.files
  * @returns {Array<{ name: string, content: Buffer }>}
  */
-function contentOf({ meetName, configFile, rename = false, files }) {
+export function copyEntries({ meetName, configFile, rename = false, files }) {
 	const config = configFile && existsSync(configFile) ? readFileSync(configFile, 'utf8') : null;
 	const background = files.background();
 	return [
-		{ name: 'config.js', content: Buffer.from(config === null ? configFor(meetName) : rename ? renamed(config, meetName) : config) },
+		{ name: 'config.js', content: Buffer.from(config === null ? configFor(meetName) : rename ? renamePlugin(config, titleFor(meetName)) : config) },
 		...files.list().map((name) => ({ name: `files/${name}`, content: readFileSync(files.fileOf(name)) })),
 		...(background ? [{ name: `files/${background.name}`, content: background.content }] : [])
 	];
-}
-
-/** The copy as a zip file, with its folder in it. @returns {Buffer} */
-export function copyAsZip(folderName, copy) {
-	const zip = new AdmZip();
-	for (const { name, content } of contentOf(copy)) zip.addFile(`${folderName}/${name}`, content);
-	return zip.toBuffer();
-}
-
-/** The copy as a new folder. It has its name only once it is complete, because the tracker reads the plugins at any time. */
-export function copyAsFolder(folder, copy) {
-	const temporary = join(dirname(folder), `.${basename(folder)}.tmp`);
-	rmSync(temporary, { recursive: true, force: true });
-	try {
-		mkdirSync(join(temporary, 'files'), { recursive: true });
-		for (const { name, content } of contentOf(copy)) writeFileSync(join(temporary, name), content);
-		renameSync(temporary, folder);
-	} finally {
-		rmSync(temporary, { recursive: true, force: true });
-	}
 }

@@ -14,10 +14,10 @@ import { existsSync, readFileSync, statSync } from 'fs';
 import path from 'path';
 import { competitionHub } from '$lib/server/competition-hub.js';
 import { pluginsFolder, userPluginFolder } from '$lib/server/folders.js';
-import { extensionFolderName, filesFolderOf, savePluginFile } from '$lib/server/plugin-files.js';
+import { createPluginFolder, extensionFolderName, filesFolderOf, pluginZip, savePluginFile } from '$lib/server/plugin-files.js';
 import { buildLayout } from './xlsx-layout.js';
 import { extensionFiles, saveBackground, standardFiles } from './template-files.js';
-import { copyAsFolder, copyAsZip } from './extension-copy.js';
+import { copyEntries } from './extension-copy.js';
 import { evaluateTemplate, hasExpression, splitTemplate } from './expressions.js';
 import { buildCredentialContext, ImageValue } from './credential-data.js';
 import { toDate, toLocaleTag } from './filters.js';
@@ -330,13 +330,13 @@ async function runAction({ name, directory, files }, action, options) {
 			const folderName = extensionFolderName(meetName, NAME_SUFFIX);
 			const folder = path.join(pluginsFolder(), folderName);
 			if (existsSync(folder)) return { success: false, message: `There is already a plugin named ${folderName}. Please give another name.` };
-			copyAsFolder(folder, { meetName, configFile, rename: true, files });
+			createPluginFolder(folder, copyEntries({ meetName, configFile, rename: true, files }));
 			return { success: true, message: `The new credentials are on the home page. Their files are in ${folder}`, refreshData: true };
 		}
 
 		case 'downloadAsPlugin': {
 			const folderName = files.folder ? name : extensionFolderName(competitionName(), NAME_SUFFIX);
-			const zip = copyAsZip(folderName, { meetName: competitionName(), configFile, files });
+			const zip = pluginZip(folderName, copyEntries({ meetName: competitionName(), configFile, files }));
 			return { success: true, binary: true, buffer: zip.toString('base64'), contentType: 'application/zip', filename: `${folderName}.zip` };
 		}
 

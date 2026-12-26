@@ -3,8 +3,9 @@
  * subfolders, and at the address /local/<plugin>/files/<name>. Nothing else in the folder of a plugin has an address.
  */
 
-import { existsSync, mkdirSync, renameSync, writeFileSync } from 'node:fs';
-import { extname, join } from 'node:path';
+import AdmZip from 'adm-zip';
+import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { basename, dirname, extname, join } from 'node:path';
 
 const DEFAULT_MAX_BYTES = 50_000_000;
 
@@ -67,4 +68,33 @@ export function savePluginFile({ folder, fileName, content, overwrite, types, ma
 export function extensionFolderName(meetName, suffix) {
 	const name = String(meetName || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 	return `${name || 'my-competition'}-${suffix}`;
+}
+
+/*
+ * Copies of a plugin. The entries are its config.js and files: [{ name: 'config.js' | 'files/<name>', content }].
+ */
+
+/** A config.js with another name for the plugin: the first name in it is that of the plugin. */
+export const renamePlugin = (config, title) => config.replace(
+	/(\bname["']?\s*:\s*)("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*')/, (_match, start) => start + JSON.stringify(title)
+);
+
+/** The copy as a zip file, with its folder in it. @returns {Buffer} */
+export function pluginZip(folderName, entries) {
+	const zip = new AdmZip();
+	for (const { name, content } of entries) zip.addFile(`${folderName}/${name}`, content);
+	return zip.toBuffer();
+}
+
+/** The copy as a new folder. It has its name only once it is complete, because the tracker reads the plugins at any time. */
+export function createPluginFolder(folder, entries) {
+	const temporary = join(dirname(folder), `.${basename(folder)}.tmp`);
+	rmSync(temporary, { recursive: true, force: true });
+	try {
+		mkdirSync(join(temporary, 'files'), { recursive: true });
+		for (const { name, content } of entries) writeFileSync(join(temporary, name), content);
+		renameSync(temporary, folder);
+	} finally {
+		rmSync(temporary, { recursive: true, force: true });
+	}
 }
