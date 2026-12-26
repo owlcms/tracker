@@ -1331,16 +1331,6 @@
                               ? getModalText(modalScoreboard, 'booleanTrue', 'Yes')
                               : getModalText(modalScoreboard, 'booleanFalse', 'No')}
                           </label>
-                          {#each option.actions || [] as actionDef}
-                            <button
-                              type="button"
-                              class="lumo-btn lumo-btn-secondary"
-                              title={actionDef.title || actionDef.label}
-                              on:click={() => runModalAction(actionDef)}
-                            >
-                              {actionDef.label}
-                            </button>
-                          {/each}
                         </div>
                       {:else if option.type === 'color'}
                         <div style="display: flex; align-items: center; gap: 0.75rem">

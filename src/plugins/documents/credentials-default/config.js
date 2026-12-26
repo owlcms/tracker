@@ -7,7 +7,7 @@
 
 import coreConfig from '../credentials-core/config.js';
 
-const READ_ONLY_ACTIONS = ['downloadTemplate', 'downloadBackground'];
+const READ_ONLY_ACTIONS = ['downloadTemplate'];
 
 export default {
 	name: 'Credentials (default)',

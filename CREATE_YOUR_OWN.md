@@ -285,7 +285,7 @@ saving defaults.
 
 Select options can use `refreshAction` to obtain choices from a plugin action.
 The action returns `optionChoices: { optionKey: [{ value, label }] }`.
-The `actions` of a select or of a checkbox are buttons next to it. An entry can ask for a text
+The `actions` of a select are buttons next to it. An entry can ask for a text
 with `prompt: { key, question, default }`: the answer is given to the action as the option `key`, and the
 default `'competitionName'` stands for the name of the competition. An `actions` entry can set `upload: true`, `accept` (a browser
 file-picker filter), and `maxFileBytes` (the maximum file size in bytes).

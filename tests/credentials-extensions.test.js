@@ -73,7 +73,7 @@ describe('the standard credentials', () => {
 		const upload = { fileName: 'Athletes_A4.xlsx', fileContent: standardFile('TOs_A4.xlsx').toString('base64'), overwrite: true };
 		expect(await run('credentials-default', 'uploadTemplate', upload)).toMatchObject({ success: false, message: expect.stringContaining('cannot be changed') });
 		expect(await run('credentials-default', 'openTemplate')).toMatchObject({ success: false });
-		expect(await run('credentials-default', 'uploadBackground', { fileName: 'a.png', fileContent: 'cG5n', overwrite: true })).toMatchObject({ success: false });
+		expect(await run('credentials-default', 'uploadFile', { fileName: 'a.png', fileContent: 'cG5n', overwrite: true })).toMatchObject({ success: false });
 		expect(existsSync(join(tracker, 'plugins/credentials-default'))).toBe(false);
 	});
 });
@@ -126,26 +126,27 @@ describe('the credentials of a meet', () => {
 	});
 
 	it('have a background that can be downloaded, and replaced when confirmed', async () => {
-		const buttons = (type) => registry.getScoreboard(type).config.options.find(({ key }) => key === 'includeBackground').actions.map(({ action }) => action);
-		expect(buttons('credentials-default')).toEqual(['downloadBackground']);
-		expect(buttons('summer-cup-credentials')).toEqual(['downloadBackground', 'uploadBackground']);
+		const tab = async (type) => (await run(type, 'listUploads')).uploads.background;
+		expect(registry.getScoreboard('summer-cup-credentials').config).toMatchObject({ uploadsLabel: 'Background', uploads: [{ key: 'background' }] });
+		expect(await tab('credentials-default')).toMatchObject({ url: expect.stringContaining('data:image/svg+xml'), canDownload: true, canUpload: false });
+		expect(await tab('summer-cup-credentials')).toMatchObject({ status: 'background.svg', canDownload: true, canUpload: true });
 		for (const type of ['credentials-default', 'summer-cup-credentials']) {
-			const { buffer, filename } = await run(type, 'downloadBackground');
+			const { buffer, filename } = await run(type, 'downloadUpload');
 			expect([filename, Buffer.from(buffer, 'base64')]).toEqual(['background.svg', standardFile('background.svg')]);
 		}
 
-		const upload = (options) => run('summer-cup-credentials', 'uploadBackground', { fileName: 'Our logo.PNG', fileContent: Buffer.from('png').toString('base64'), ...options });
+		const upload = (options) => run('summer-cup-credentials', 'uploadFile', { fileName: 'Our logo.PNG', fileContent: Buffer.from('png').toString('base64'), ...options });
 		const backgrounds = () => readdirSync(files).filter((name) => !name.endsWith('.xlsx'));
 		expect(await upload({ overwrite: false })).toMatchObject({ success: false, error: 'file_exists', confirmMessage: expect.any(String) });
 		expect(await upload({ fileName: 'a.html', overwrite: true })).toMatchObject({ success: false, message: expect.stringContaining('.svg') });
 		expect(await upload({ fileContent: '', overwrite: true })).toMatchObject({ success: false });
 		expect(backgrounds()).toEqual(['background.svg']);
 		// of another type: the previous one is removed, because only one is used
-		expect((await upload({ overwrite: true })).success).toBe(true);
+		expect(await upload({ overwrite: true })).toMatchObject({ success: true, uploads: { background: { status: 'background.png' } } });
 		expect(backgrounds()).toEqual(['background.png']);
 
 		rmSync(join(files, 'background.png'));
-		expect(await run('summer-cup-credentials', 'downloadBackground')).toMatchObject({ success: false, message: expect.any(String) });
+		expect(await run('summer-cup-credentials', 'downloadUpload')).toMatchObject({ success: false, message: expect.any(String) });
 		expect((await upload({ overwrite: false })).success).toBe(true);
 	});
 

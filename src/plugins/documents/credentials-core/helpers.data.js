@@ -256,6 +256,14 @@ function backgroundAddress(files) {
 	return background && `data:${background.type};base64,${background.content.toString('base64')}`;
 }
 
+/** What the Background tab shows: the picture, and what can be done with it. */
+function backgroundUploads(files) {
+	const background = files.background();
+	return {
+		background: { url: backgroundAddress(files), status: background?.name || 'None', canDownload: Boolean(background), canUpload: Boolean(files.folder) }
+	};
+}
+
 /** Open a file with the default application of the computer running the tracker. */
 function openWithDefaultApplication(file) {
 	const [command, args] =
@@ -285,13 +293,13 @@ function selectedTemplateOption(options) {
  * - listChoices: names of the templates, for the Template options, and the
  *   sessions, teams and federations, for the checkbox list filters
  * - downloadTemplate: the selected template file
- * - downloadBackground: the background picture
+ * - listUploads, downloadUpload: the background picture, for the Background tab
  * - copyAsPlugin: a copy of the extension in the plugins folder, for the competition named meetName
  * - downloadAsPlugin: the same as a zip file, for another tracker
  * and for the extensions of the plugins folder, whose files can be changed:
  * - openTemplate: open the selected template in Excel (tracker running on this computer)
  * - uploadTemplate: save an uploaded template (fileName, fileContent in base64)
- * - uploadBackground: use an uploaded picture as the background
+ * - uploadFile: use an uploaded picture as the background
  */
 async function runAction({ name, directory, files }, action, options) {
 	const selected = () => templateName(files, options[selectedTemplateOption(options)]);
@@ -299,7 +307,7 @@ async function runAction({ name, directory, files }, action, options) {
 	// the copy of the standard extension has a config.js of its own
 	const configFile = files.folder ? path.join(directory, 'config.js') : null;
 
-	if (['openTemplate', 'uploadTemplate', 'uploadBackground'].includes(action) && !files.folder) {
+	if (['openTemplate', 'uploadTemplate', 'uploadFile'].includes(action) && !files.folder) {
 		return { success: false, message: 'The standard templates cannot be changed. Use Copy as new plugin to have your own.' };
 	}
 
@@ -314,16 +322,21 @@ async function runAction({ name, directory, files }, action, options) {
 			return { success: true, binary: true, buffer: readFileSync(file).toString('base64'), contentType: XLSX_TYPE, filename: template };
 		}
 
-		case 'downloadBackground': {
+		case 'listUploads':
+			return { success: true, uploads: backgroundUploads(files) };
+
+		case 'downloadUpload': {
 			const background = files.background();
 			if (!background) return { success: false, message: 'There is no background to download.' };
 			return { success: true, binary: true, buffer: background.content.toString('base64'), contentType: background.type, filename: background.name };
 		}
 
-		case 'uploadBackground':
-			return saveBackground(files.folder, {
+		case 'uploadFile': {
+			const result = saveBackground(files.folder, {
 				fileName: String(options.fileName || ''), content: Buffer.from(String(options.fileContent || ''), 'base64'), overwrite: options.overwrite
 			});
+			return result.success ? { ...result, uploads: backgroundUploads(files) } : result;
+		}
 
 		case 'copyAsPlugin': {
 			const meetName = String(options.meetName ?? '').trim() || competitionName();

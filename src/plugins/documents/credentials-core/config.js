@@ -172,22 +172,8 @@ export default {
 			default: true,
 			group: 'layout',
 			groupLabel: 'Layout',
-			actions: [
-				{
-					action: 'downloadBackground',
-					label: 'Download',
-					title: 'Download the background picture',
-					download: true
-				},
-				{
-					action: 'uploadBackground',
-					label: 'Upload',
-					title: 'Upload a picture, to use it as the background',
-					upload: true,
-					confirmOverwrite: true,
-					accept: '.svg,.png,.jpg,.jpeg'
-				}
-			],
+			// shown on the Background tab, with the picture
+			withUploads: true,
 			description: 'Draw the picture named background (svg, png or jpeg), which is with the templates, behind every card'
 		},
 		{
@@ -218,6 +204,12 @@ export default {
 			groupLabel: 'Layout',
 			description: 'Overlay the template cell grid and cell names, to compare with Excel'
 		}
+	],
+
+	// the tab of the files that are replaced one at a time: the templates have buttons next to their choice
+	uploadsLabel: 'Background',
+	uploads: [
+		{ key: 'background', label: 'Background picture', accept: '.svg,.png,.jpg,.jpeg' }
 	],
 
 	modalActions: [
