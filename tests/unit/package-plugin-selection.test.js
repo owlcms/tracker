@@ -56,7 +56,7 @@ describe('Zip packaging plugin selection', () => {
   });
 
   const hasBooks = existsSync('src/plugins/books/iwf-startbook/config.js') && existsSync('src/plugins/books/iwf-results/config.js');
-  const hasOBS = existsSync('src/plugins/OBS/stream-control/config.js');
+  const hasOBS = existsSync('src/plugins/OBS/stream-default/config.js');
   const hasFranceTeamsExtension = existsSync('extensions/France/\u00e9quipes/config.js') && existsSync('src/plugins/teams/team-scoreboard/config.js');
 
   it.skipIf(!(hasBooks && hasOBS))('maps categories to their backing plugin submodules', () => {
@@ -72,7 +72,7 @@ describe('Zip packaging plugin selection', () => {
 
     expect(Array.from(explicitPluginSelection.selectedPluginSubmoduleTopLevels).sort()).toEqual(['OBS', 'books']);
     expect(shouldCopyWorkspaceEntry('src/plugins/books/iwf-startbook/config.js', false, selection)).toBe(true);
-    expect(shouldCopyWorkspaceEntry('src/plugins/OBS/stream-control/config.js', false, selection)).toBe(true);
+    expect(shouldCopyWorkspaceEntry('src/plugins/OBS/stream-default/config.js', false, selection)).toBe(true);
     expect(shouldCopyWorkspaceEntry('src/plugins/scoreboards/lifting-order/config.js', false, selection)).toBe(false);
   });
 
@@ -86,7 +86,7 @@ describe('Zip packaging plugin selection', () => {
 
     expect(shouldCopyWorkspaceEntry('src/plugins/books', true, standard)).toBe(false);
     expect(shouldCopyWorkspaceEntry('src/plugins/books/iwf-results/config.js', false, standard)).toBe(false);
-    expect(shouldCopyWorkspaceEntry('src/plugins/OBS/stream-control/config.js', false, standard)).toBe(false);
+    expect(shouldCopyWorkspaceEntry('src/plugins/OBS/stream-default/config.js', false, standard)).toBe(false);
 
     const withBooks = computeBuildSelection({
       selectedSubmodules: [],
@@ -97,7 +97,7 @@ describe('Zip packaging plugin selection', () => {
     });
 
     expect(shouldCopyWorkspaceEntry('src/plugins/books/iwf-results/config.js', false, withBooks)).toBe(true);
-    expect(shouldCopyWorkspaceEntry('src/plugins/OBS/stream-control/config.js', false, withBooks)).toBe(false);
+    expect(shouldCopyWorkspaceEntry('src/plugins/OBS/stream-default/config.js', false, withBooks)).toBe(false);
     expect(shouldCopyWorkspaceEntry('src/plugins/books/.git', true, withBooks)).toBe(false);
   });
 
@@ -115,7 +115,7 @@ describe('Zip packaging plugin selection', () => {
       allowedExtensionDirs: []
     });
 
-    expect(shouldCopyWorkspaceEntry('src/plugins/OBS/stream-control/config.js', false, selection)).toBe(true);
+    expect(shouldCopyWorkspaceEntry('src/plugins/OBS/stream-default/config.js', false, selection)).toBe(true);
     expect(shouldCopyWorkspaceEntry('src/plugins/scoreboards/lifting-order/config.js', false, selection)).toBe(true);
   });
 

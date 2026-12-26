@@ -68,7 +68,7 @@ Files that users have today are moved once. The release notes give this table:
 | `local/obs/*.json` | `OBS/stream-core/templates/` |
 | `extensions/<name>/` | `<name>/`, as released again |
 | `src/plugins/<path>/config-override.json5` | `<name>/config-override.json5`, such as `medal-count/` |
-| `local/stream-control/<extension>/` | `uploads/` in the folder of the extension |
+| `local/stream-control/<extension>/` | `files/` in the folder of the extension |
 | `categories.json`, `extensions/landing-page/categories.json` | `categories.json` |
 | HTML pages added in `local/`, with their pictures | `pages/` |
 
@@ -86,8 +86,8 @@ What changes a standard plugin is in a folder with the name of that plugin, whic
 | To | Add |
 |---|---|
 | add books | `books/` |
-| add OBS | `OBS/stream-core/` and `OBS/stream-control/` |
-| add an OBS design for a meet | `mymeet/config.js` with `delegateTo: 'OBS/stream-core'`, and `mymeet/graphics/` |
+| add OBS | `OBS/stream-core/` and `OBS/stream-default/` |
+| add an OBS design for a meet | `mymeet/config.js` with `delegateTo: 'OBS/stream-core'`, and `mymeet/files/` |
 | have credential card templates for a meet | `mymeet-credentials/`, from **Copy as new plugin** in the options of Credentials (default) |
 | change the name, options or scoring of a standard plugin | `<name>/config.js`, such as `medal-count/config.js` |
 
@@ -342,7 +342,7 @@ OBS, replays and other plugins that reach equipment at the venue need a separate
 |---|---|
 | all | find their files relative to their own folder. `src/plugins/...` paths do not exist in an installation |
 | OBS | two such paths: the default graphics in `stream-core/helpers.data.js`, and the templates in `stream-core/lib/scene-provisioner.js` |
-| OBS | uploaded graphics go to `uploads/` in the folder of the extension |
+| OBS | the graphics are in `files/` in the folder of each extension |
 | checkpoints | uses the common place for saved settings. Today it writes in `src/plugins/` |
 | OBS | user templates come from the plugins folder and win over the standard ones. Today the standard one wins |
 
