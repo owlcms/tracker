@@ -55,7 +55,7 @@ The `tracker/` folder of the sidecar has the same content as a separate installa
   saved settings with encrypted passwords. It can also store that folder in its database, and in the exports.
 - The content of `plugins/` is the same in both, and can be copied from one to the other.
 - **`plugins/` belongs to the user.** It is kept on updates and included in zips. Tracker writes there only what the user
-  saves: settings and uploaded templates.
+  saves: settings and uploaded files.
 - **`cache/` belongs to Tracker.** It can be deleted while Tracker is stopped, and is neither copied nor zipped. Resources
   are fetched again when owlcms connects, and drop-ins are prepared again.
 - `extensions/` and `src/plugins/` are no longer in the package.
@@ -64,7 +64,7 @@ Files that users have today are moved once. The release notes give this table:
 
 | Today | New place, in `plugins/` |
 |---|---|
-| `local/credentials/*.xlsx` | `credentials/templates/` |
+| `local/credentials/*.xlsx` | `files/` in the folder of an extension, such as `mymeet-credentials/` |
 | `local/obs/*.json` | `OBS/stream-core/templates/` |
 | `extensions/<name>/` | `<name>/`, as released again |
 | `src/plugins/<path>/config-override.json5` | `<name>/config-override.json5`, such as `medal-count/` |
@@ -72,14 +72,15 @@ Files that users have today are moved once. The release notes give this table:
 | `categories.json`, `extensions/landing-page/categories.json` | `categories.json` |
 | HTML pages added in `local/`, with their pictures | `pages/` |
 
-The address of the pages does not change: `/local/<name>.html`. Tracker looks in `cache/`, then in `plugins/pages/`. Nothing else
-in `plugins/`, and nothing in `cache/plugins/`, can be read at a `/local/` address.
+The address of the pages does not change: `/local/<name>.html`. Tracker looks in `cache/`, then in `plugins/pages/`. The
+files that the user uploads to a plugin are in the `files/` folder of the plugin, and are at `/local/<plugin>/files/<name>`.
+Nothing else in `plugins/`, and nothing in `cache/plugins/`, can be read at a `/local/` address.
 
 The `img("name")` function of the credential cards is removed, with its folder `local/img`. No standard template uses it.
 
 ## What users put in the plugins folder
 
-What changes a standard plugin is in a folder with the name of that plugin, which is also its address: `credentials/`,
+What changes a standard plugin is in a folder with the name of that plugin, which is also its address: `credentials-default/`,
 `medal-count/`, `team-scoreboard/`. The folders that group the plugins in the sources are not used: users cannot know them.
 
 | To | Add |
@@ -87,7 +88,7 @@ What changes a standard plugin is in a folder with the name of that plugin, whic
 | add books | `books/` |
 | add OBS | `OBS/stream-core/` and `OBS/stream-control/` |
 | add an OBS design for a meet | `mymeet/config.js` with `delegateTo: 'OBS/stream-core'`, and `mymeet/graphics/` |
-| change, add or remove credential card templates | `credentials/templates/*.xlsx`, where Tracker puts the standard ones |
+| have credential card templates for a meet | `mymeet-credentials/`, from **Copy as new plugin** in the options of Credentials (default) |
 | change the name, options or scoring of a standard plugin | `<name>/config.js`, such as `medal-count/config.js` |
 
 How a folder is understood:
@@ -110,7 +111,7 @@ not have comes first. A separate Tracker is mainly for scoreboards, often remote
 
 | Section | Plugins | Position in the sidecar | Position in a separate Tracker |
 |---|---|---|---|
-| Documents | credentials, medal count, referee assignments, books when added | 1 | 4 |
+| Documents | credentials-default, medal count, referee assignments, books when added | 1 | 4 |
 | Video | celebrations, OBS when added | 2 | 5 |
 | Jury | replays | 3 | hidden |
 | Team Scoreboards | team rankings, team scoreboard | 4 | 2 |
@@ -137,17 +138,22 @@ site are not merged. Settings saved in the folder are lost too, unless their `co
 
 ## Templates
 
-Templates are made to be edited, so users find them in their own folder, `plugins/<name>/templates/`. The credential cards are
-the first case.
+The credential cards are the first case. There are three parts:
 
-- When Tracker starts and the folder has no templates, it puts the standard ones there. This is done by Tracker and not by the
-  package, so that it is the same for every installation.
-- The templates that are offered are those in the folder. A template that is removed stays removed. To get the standard ones
-  back, remove all the templates and restart Tracker.
-- An update never changes the templates of a user. When a standard template is corrected, the release notes say so, and how to
-  get it.
+| Part | Where | Templates |
+|---|---|---|
+| `credentials-core` | in the build, hidden | none: it has the code, the options and the page |
+| `credentials-default` | in the build | the standard ones, which can be downloaded and not changed |
+| `mymeet-credentials` | `plugins/mymeet-credentials/` | its own, in `files/`, which can be changed, opened in Excel and uploaded |
 
-A plugin does this with a function named `createUserFiles` in its `helpers.data.js`, called once when Tracker starts.
+- The last two are extensions of the core, and do not depend on each other. An extension uses only its own files.
+- **Copy as new plugin** asks for the name of the competition and creates the extension in `plugins/`, with a `config.js` and
+  the templates and background in use. It never replaces a plugin. The saved settings are not copied, because they can
+  contain filters for another meet.
+- **Download as plugin** gives the same as a zip, for another Tracker.
+- The name ends with `-credentials`, because a plugin name is used only once and a meet can also have an OBS design.
+- Tracker puts no template in `plugins/` by itself. Corrections to the standard templates come with updates, and those of an
+  extension are never changed.
 
 ## Saved settings
 

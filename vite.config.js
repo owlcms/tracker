@@ -3,7 +3,7 @@ import { defineConfig } from 'vite';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import fs from 'fs';
-import { cacheFolder, localAssetFolders } from './src/lib/server/folders.js';
+import { cacheFolder, isPluginFileAddress, localAssetFolders } from './src/lib/server/folders.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const IS_VITEST = process.env.VITEST === 'true';
@@ -127,6 +127,7 @@ export default defineConfig({
 								res.end(fs.readFileSync(filePath));
 								return;
 							}
+							if (isPluginFileAddress(`/local${req.url}`)) return next();
 							res.statusCode = 404;
 							res.end('Not found');
 							return;

@@ -9,12 +9,19 @@
   - `tracker/cache` holds what the Tracker receives from OWLCMS. It replaces the Tracker's old `local` folder.
   - `tracker/plugins` can be used to add the source files of your own plugins; they are built for you.
   - The control panel (version 4.0 or later) keeps `tracker/plugins` when it updates OWLCMS.
-- 4.0.0: **Saved settings have moved** to `plugins/<plugin name>/`, from `src/plugins/...`. Your own credential templates now go in `plugins/credentials/templates/`, and your own web pages in `plugins/pages/`.
-- 4.0.0: Credential cards can have a background picture, named `background` (svg, png or jpeg) in the templates folder. A checkbox on the Layout tab turns it off. The `img()` function of the credential templates was removed.
+- 4.0.0: **Saved settings have moved** to `plugins/<plugin name>/`, from `src/plugins/...`. Your own web pages now go in `plugins/pages/`.
+- 4.0.0: **Your own credential templates are now in a plugin of your own**, in the `plugins` folder. The standard credentials are now named **Credentials (default)**, at the address `/credentials-default` instead of `/credentials`. Their templates can be downloaded, but not changed.
+  - In the options of Credentials (default), **Copy as new plugin** asks for the name of the competition and creates the plugin, such as `plugins/summer-cup-credentials/`. It is then on the home page, with its own templates and saved defaults.
+  - **Download as plugin** gives the same as a zip file, to unpack in the `plugins` folder of another Tracker.
+  - The templates are in the `files` folder of the new plugin. They can be changed there, opened in Excel from the options, or downloaded and uploaded. Tracker asks before replacing a template.
+  - If you changed templates in `plugins/credentials/templates/` with 4.0.0-alpha01 or alpha02, copy them to the `files` folder of your plugin. The old `plugins/credentials/` folder is no longer used; save your defaults again.
+- 4.0.0: Credential cards can have a background picture, named `background` (svg, png or jpeg) in the `files` folder of your plugin. The Layout tab has a checkbox to turn it off, and buttons to download it and, in your own plugin, to upload another one. The `img()` function of the credential templates was removed.
 - **Migration Notes**, if you ran Tracker 3.x:
   - **Saved settings:** save your defaults again, or move your `.json5` settings files yourself, from `src/plugins/...` to `plugins/<plugin name>/`.
   - **Plugins and extensions delivered separately**, as add-ons to OWLCMS: put the sources for Tracker 4.0 in `plugins/<name>/`. The `src/plugins/` and `extensions/` folders are no longer used for this.
   - Restart the Tracker after installing or updating a plugin that keeps connections open, such as OBS. The others are used when the page is next opened.
+
+- For plugin authors: the files in the `files` folder of a plugin of the `plugins` folder are at `/local/<plugin name>/files/<file name>` (see `CREATE_YOUR_OWN.md`).
 
 ## 3.6
 - 3.6.0: The attempt board says whether the Adjudication Panel or the jury reversed or confirmed the decision, as OWLCMS does.

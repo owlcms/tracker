@@ -206,7 +206,7 @@ You can also describe a scoreboard from scratch.
 > 
 > Look at the existing lifting-order plugin for styling patterns.
 >
-> **Note:** delegation examples (using `delegateTo` / `createHelpers`) live in `src/plugins/teams/team-scoreboard/` — currently **only** `teams/team-scoreboard` supports being an extension-capable base. Other scoreboards (including `lifting-order`) are display-focused and do not provide `delegateTo`-style extension points.
+> **Note:** delegation examples (using `delegateTo` / `createHelpers`) live in `src/plugins/teams/team-scoreboard/` — currently **only** `teams/team-scoreboard`, and `documents/credentials-core` for credential cards, can be extended. Other scoreboards (including `lifting-order`) are display-focused and do not provide `delegateTo`-style extension points.
 >
 **What the agent creates:**
 1. `src/plugins/top-lifters/config.js` - With the `limit` option
@@ -285,7 +285,9 @@ saving defaults.
 
 Select options can use `refreshAction` to obtain choices from a plugin action.
 The action returns `optionChoices: { optionKey: [{ value, label }] }`.
-An `actions` entry on the select can set `upload: true`, `accept` (a browser
+The `actions` of a select or of a checkbox are buttons next to it. An entry can ask for a text
+with `prompt: { key, question, default }`: the answer is given to the action as the option `key`, and the
+default `'competitionName'` stands for the name of the competition. An `actions` entry can set `upload: true`, `accept` (a browser
 file-picker filter), and `maxFileBytes` (the maximum file size in bytes).
 The server-side action receives `fileName` and base64 `fileContent` and must
 independently validate the file, size, destination, and permissions.
@@ -298,6 +300,34 @@ exists and must refuse unconfirmed overwrites. A successful action may return
 `optionValues` with declared option keys to update the current dialog, and
 `optionChoices` to refresh select choices. These updates do not save defaults;
 the user must choose **Save as Defaults** separately.
+
+#### Where uploaded files go
+
+A plugin in the `plugins/` folder keeps what the user uploads in its `files/` folder, without subfolders:
+
+| Folder | Address | For |
+|---|---|---|
+| `plugins/<path>/<plugin>/files/<name>` | `/local/<plugin>/files/<name>` | what the user can upload and download: templates, pictures, web pages |
+| `plugins/<path>/<plugin>/private/` | none | what the plugin keeps to itself |
+
+The address has only the name of the plugin, not the folders above it. A change in either folder does not make
+Tracker prepare the plugin again. The plugin saves the file from its `handleAction`, after checking what is in it:
+
+```javascript
+import { filesFolderOf, savePluginFile } from '$lib/server/plugin-files.js';
+
+// userDirectory is given to createHelpers
+const result = savePluginFile({
+  folder: filesFolderOf(userDirectory),
+  fileName: options.fileName,
+  content: Buffer.from(options.fileContent, 'base64'),
+  overwrite: options.overwrite,
+  types: ['.svg', '.png']
+});
+```
+
+The answer can be returned as it is: it has `success`, a `message`, and `error: 'file_exists'` when the user has to confirm.
+Anyone who can open Tracker can read `files/`.
 
 ### `helpers.data.js` - Server-Side Processing
 

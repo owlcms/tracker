@@ -1,7 +1,6 @@
 /**
- * Document Configuration
- *
- * Metadata for the "Credentials" document
+ * Credentials Core: the code, the options and the page of the credentials, used through its extensions: credentials-default, with
+ * the standard templates, and those of the meets, in the plugins folder, with their own.
  */
 
 // One tab per kind of badge; template buttons act on the template of their tab
@@ -65,9 +64,10 @@ function templateActions(section) {
 		{
 			action: 'uploadTemplate',
 			label: 'Upload',
-			title: 'Upload an Excel template; it replaces the template with the same name',
+			title: 'Upload an Excel template, to add it or to replace the one with the same name',
 			params,
 			upload: true,
+			confirmOverwrite: true,
 			accept: '.xlsx'
 		}
 	];
@@ -94,7 +94,7 @@ function sectionOptions(section) {
 			refreshButton: false,
 			actions: templateActions(section),
 			...tab,
-			description: 'Excel template for these badges. Uploaded templates replace the bundled ones with the same name.'
+			description: 'Excel template for these badges. To change the standard templates, use Copy as new plugin.'
 		},
 		// filters at the bottom of the tab; all the filled ones must match.
 		// Filters with choices are checkbox lists filled from the competition data.
@@ -123,10 +123,13 @@ function sectionOptions(section) {
 
 export default {
 	// Display name
-	name: 'Credentials',
+	name: 'Credentials Core',
 
 	// Description for AI assistants
-	description: 'Accreditation badges for athletes, coaches and officials, laid out from Excel templates and filled from the competition data.',
+	description: 'The accreditation badges, used through its extensions: the default one, and one per meet',
+
+	// no card and no page of its own: the extensions inherit everything below
+	hidden: true,
 
 	// Category for grouping in the UI
 	category: 'documents',
@@ -157,7 +160,7 @@ export default {
 				'Letter 1 per page (4x6 in)',
 				'Letter 2 per page (4x6 in)'
 			],
-			default: 'A4 1 per page (A6)',
+			default: 'A4 4 per page (A6)',
 			group: 'layout',
 			groupLabel: 'Layout',
 			description: 'Paper size and number of badges per sheet. Badges are made as large as possible, keeping their proportions, and centered in their space.'
@@ -169,7 +172,23 @@ export default {
 			default: true,
 			group: 'layout',
 			groupLabel: 'Layout',
-			description: 'Draw the picture named background (svg, png or jpeg) of the templates folder behind every card'
+			actions: [
+				{
+					action: 'downloadBackground',
+					label: 'Download',
+					title: 'Download the background picture',
+					download: true
+				},
+				{
+					action: 'uploadBackground',
+					label: 'Upload',
+					title: 'Upload a picture, to use it as the background',
+					upload: true,
+					confirmOverwrite: true,
+					accept: '.svg,.png,.jpg,.jpeg'
+				}
+			],
+			description: 'Draw the picture named background (svg, png or jpeg), which is with the templates, behind every card'
 		},
 		{
 			key: 'cutMarks',
@@ -198,6 +217,22 @@ export default {
 			group: 'layout',
 			groupLabel: 'Layout',
 			description: 'Overlay the template cell grid and cell names, to compare with Excel'
+		}
+	],
+
+	modalActions: [
+		{
+			action: 'copyAsPlugin',
+			label: 'Copy as new plugin',
+			title: 'Make a copy of these credentials for a meet, with templates and a background that can be changed',
+			prompt: { key: 'meetName', question: 'Name of the competition for the new credentials:', default: 'competitionName' },
+			closeModalOnSuccess: true
+		},
+		{
+			action: 'downloadAsPlugin',
+			label: 'Download as plugin',
+			title: 'Download a copy of these credentials, for another tracker (zip file, to unpack in its plugins folder)',
+			download: true
 		}
 	],
 

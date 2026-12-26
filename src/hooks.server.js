@@ -6,7 +6,7 @@
 import { competitionHub } from '$lib/server/competition-hub.js';
 import { scoreboardRegistry } from '$lib/server/scoreboard-registry.js';
 import { resolveLocalAssetAction } from '$lib/server/owlcms-proxy.js';
-import { localAssetFolders } from '$lib/server/folders.js';
+import { isPluginFileAddress, localAssetFolders } from '$lib/server/folders.js';
 
 const LEARNING_MODE = process.env.LEARNING_MODE === 'true';
 
@@ -159,6 +159,7 @@ export async function handle({ event, resolve }) {
     } catch (error) {
       // Fall through to 404
     }
+    if (action === 'not_found' && isPluginFileAddress(event.url.pathname)) return resolve(event);
     
     return new Response('Not Found', { status: 404 });
   }

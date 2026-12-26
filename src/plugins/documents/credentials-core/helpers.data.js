@@ -5,16 +5,27 @@
  * officials). Each section has its Excel template and a filter. The template
  * layout is built once; cells containing ${...} expressions are evaluated for
  * each person.
+ *
+ * Everything here is for the extensions of this core: createHelpers gives each its own templates (see template-files.js).
  */
 
 import { spawn } from 'child_process';
+import { existsSync, readFileSync, statSync } from 'fs';
 import path from 'path';
 import { competitionHub } from '$lib/server/competition-hub.js';
+import { pluginsFolder, userPluginFolder } from '$lib/server/folders.js';
+import { extensionFolderName, filesFolderOf, savePluginFile } from '$lib/server/plugin-files.js';
 import { buildLayout } from './xlsx-layout.js';
-import { createTemplates, isTemplateName, listTemplates, readBackground, readTemplate, saveTemplate, templateFile } from './template-files.js';
+import { extensionFiles, saveBackground, standardFiles } from './template-files.js';
+import { copyAsFolder, copyAsZip } from './extension-copy.js';
 import { evaluateTemplate, hasExpression, splitTemplate } from './expressions.js';
 import { buildCredentialContext, ImageValue } from './credential-data.js';
 import { toDate, toLocaleTag } from './filters.js';
+
+/** the extension of the build, with the standard templates */
+const STANDARD_EXTENSION = 'credentials-default';
+/** the end of the names of the others: a name is used by only one plugin, and a meet can have several */
+const NAME_SUFFIX = 'credentials';
 
 const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
@@ -62,27 +73,29 @@ const TEMPLATE_OPTIONS = SECTIONS.map((section) => section.template);
 // template file -> { mtimeMs, layout }
 const layoutCache = new Map();
 
-function getLayout(name) {
-	const { buffer, file, mtimeMs } = readTemplate(name);
+function getLayout(files, name) {
+	const file = files.fileOf(name);
+	if (!file) throw new Error('template not found');
+	const { mtimeMs } = statSync(file);
 	const cached = layoutCache.get(file);
 	if (cached && cached.mtimeMs === mtimeMs) return cached.layout;
-	const layout = buildLayout(buffer);
+	const layout = buildLayout(readFileSync(file));
 	layoutCache.set(file, { mtimeMs, layout });
 	return layout;
 }
 
 /** Template file name from an option value, else the fallback, else the first template. */
-function templateName(option, fallback) {
+function templateName(files, option, fallback) {
 	const base = path.basename(String(option || ''));
 	const name = /\.xlsx$/i.test(base) ? base : `${base}.xlsx`;
-	const available = listTemplates();
+	const available = files.list();
 	if (available.includes(name)) return name;
 	return available.includes(fallback) ? fallback : available[0];
 }
 
 /** Choices of the three Template options. */
-function templateChoices() {
-	const choices = listTemplates().map((name) => ({ value: name, label: name }));
+function templateChoices(files) {
+	const choices = files.list().map((name) => ({ value: name, label: name }));
 	return Object.fromEntries(TEMPLATE_OPTIONS.map((key) => [key, choices]));
 }
 
@@ -173,11 +186,11 @@ function fillBadge(blocks, variables, locale) {
 }
 
 /**
- * @param {string} fopName - not used, the document covers the whole competition
+ * @param {import('./template-files.js').TemplateFiles} files - the templates of the extension
  * @param {object} options - per section: print, template, filters (see SECTIONS);
  *   pageLayout, includeBackground, cutMarks, language, showGrid
  */
-export function getScoreboardData(fopName = '*', options = {}) {
+function getCredentials(files, options) {
 	const language = options.language || options.lang || 'en';
 	const common = {
 		showGrid: isTrue(options.showGrid),
@@ -190,6 +203,10 @@ export function getScoreboardData(fopName = '*', options = {}) {
 		return { status: 'no_data', message: 'No competition data available', ...common, layouts: [], badges: [] };
 	}
 
+	if (files.list().length === 0) {
+		return { status: 'error', message: `There is no Excel template in ${files.folder}`, ...common, layouts: [], badges: [] };
+	}
+
 	const translations = competitionHub.getTranslations({ locale: language });
 	const { lists, variables } = buildCredentialContext(database, translations, language);
 	const locale = toLocaleTag(language);
@@ -199,10 +216,10 @@ export function getScoreboardData(fopName = '*', options = {}) {
 	const sections = [];
 	const errors = new Set();
 	for (const section of SECTIONS.filter((s) => isTrue(options[s.print]))) {
-		const template = templateName(options[section.template], section.defaultTemplate);
+		const template = templateName(files, options[section.template], section.defaultTemplate);
 		let layout;
 		try {
-			layout = getLayout(template);
+			layout = getLayout(files, template);
 		} catch (err) {
 			console.error(`[Credentials] Cannot build layout for ${template}:`, err);
 			errors.add(`${template}: ${err.message}`);
@@ -225,12 +242,18 @@ export function getScoreboardData(fopName = '*', options = {}) {
 		status: 'ready',
 		message: badges.length ? '' : 'No badges to print: select a section, or change the filters',
 		...common,
-		background: isFalse(options.includeBackground) ? null : readBackground(),
+		background: isFalse(options.includeBackground) ? null : backgroundAddress(files),
 		layouts,
 		sections,
 		badges,
 		errors: [...errors]
 	};
+}
+
+/** The background of the cards as a data URL, or null when there is none. */
+function backgroundAddress(files) {
+	const background = files.background();
+	return background && `data:${background.type};base64,${background.content.toString('base64')}`;
 }
 
 /** Open a file with the default application of the computer running the tracker. */
@@ -251,66 +274,114 @@ function openWithDefaultApplication(file) {
 	});
 }
 
-/**
- * Template actions, from the buttons of the options dialog. The buttons of a tab
- * send templateOption, the key of the Template option of their tab.
- * - listChoices: names of the templates, for the Template options, and the
- *   sessions, teams and federations, for the checkbox list filters
- * - downloadTemplate: the selected template file
- * - openTemplate: open the selected template in Excel (tracker running on this computer);
- *   a bundled template is first copied to the user's folder so that edits are kept
- * - uploadTemplate: save an uploaded template (fileName, fileContent in base64) in the user's folder
- */
 /** Key of the Template option the action applies to (athletes by default). */
 function selectedTemplateOption(options) {
 	return TEMPLATE_OPTIONS.includes(options.templateOption) ? options.templateOption : TEMPLATE_OPTIONS[0];
 }
 
-/** Called when the tracker starts */
-export const createUserFiles = createTemplates;
+/**
+ * Actions, from the buttons of the options dialog. The buttons of a tab
+ * send templateOption, the key of the Template option of their tab.
+ * - listChoices: names of the templates, for the Template options, and the
+ *   sessions, teams and federations, for the checkbox list filters
+ * - downloadTemplate: the selected template file
+ * - downloadBackground: the background picture
+ * - copyAsPlugin: a copy of the extension in the plugins folder, for the competition named meetName
+ * - downloadAsPlugin: the same as a zip file, for another tracker
+ * and for the extensions of the plugins folder, whose files can be changed:
+ * - openTemplate: open the selected template in Excel (tracker running on this computer)
+ * - uploadTemplate: save an uploaded template (fileName, fileContent in base64)
+ * - uploadBackground: use an uploaded picture as the background
+ */
+async function runAction({ name, directory, files }, action, options) {
+	const selected = () => templateName(files, options[selectedTemplateOption(options)]);
+	const competitionName = () => competitionHub.getDatabaseState()?.competition?.name;
+	// the copy of the standard extension has a config.js of its own
+	const configFile = files.folder ? path.join(directory, 'config.js') : null;
 
-export async function handleAction({ action, options = {} }) {
+	if (['openTemplate', 'uploadTemplate', 'uploadBackground'].includes(action) && !files.folder) {
+		return { success: false, message: 'The standard templates cannot be changed. Use Copy as new plugin to have your own.' };
+	}
+
 	switch (action) {
 		case 'listChoices':
-			return { success: true, optionChoices: { ...templateChoices(), ...filterChoices(options) } };
+			return { success: true, optionChoices: { ...templateChoices(files), ...filterChoices(options) } };
 
 		case 'downloadTemplate': {
-			const name = templateName(options[selectedTemplateOption(options)]);
-			const { buffer } = readTemplate(name);
-			return { success: true, binary: true, buffer: buffer.toString('base64'), contentType: XLSX_TYPE, filename: name };
+			const template = selected();
+			const file = files.fileOf(template);
+			if (!file) return { success: false, message: 'There is no template to download.' };
+			return { success: true, binary: true, buffer: readFileSync(file).toString('base64'), contentType: XLSX_TYPE, filename: template };
+		}
+
+		case 'downloadBackground': {
+			const background = files.background();
+			if (!background) return { success: false, message: 'There is no background to download.' };
+			return { success: true, binary: true, buffer: background.content.toString('base64'), contentType: background.type, filename: background.name };
+		}
+
+		case 'uploadBackground':
+			return saveBackground(files.folder, {
+				fileName: String(options.fileName || ''), content: Buffer.from(String(options.fileContent || ''), 'base64'), overwrite: options.overwrite
+			});
+
+		case 'copyAsPlugin': {
+			const meetName = String(options.meetName ?? '').trim() || competitionName();
+			const folderName = extensionFolderName(meetName, NAME_SUFFIX);
+			const folder = path.join(pluginsFolder(), folderName);
+			if (existsSync(folder)) return { success: false, message: `There is already a plugin named ${folderName}. Please give another name.` };
+			copyAsFolder(folder, { meetName, configFile, rename: true, files });
+			return { success: true, message: `The new credentials are on the home page. Their files are in ${folder}`, refreshData: true };
+		}
+
+		case 'downloadAsPlugin': {
+			const folderName = files.folder ? name : extensionFolderName(competitionName(), NAME_SUFFIX);
+			const zip = copyAsZip(folderName, { meetName: competitionName(), configFile, files });
+			return { success: true, binary: true, buffer: zip.toString('base64'), contentType: 'application/zip', filename: `${folderName}.zip` };
 		}
 
 		case 'openTemplate': {
 			if (process.env.DOCKER || process.env.FLY_APP_NAME) {
-				return { success: false, message: 'Templates can only be opened when the tracker runs on this computer. Use Download Template instead.' };
+				return { success: false, message: 'Templates can only be opened when the tracker runs on this computer. Use Download instead.' };
 			}
-			const name = templateName(options[selectedTemplateOption(options)]);
-			const file = templateFile(name);
+			const file = files.fileOf(selected());
 			if (!file) return { success: false, message: 'There is no template to open.' };
 			try {
 				await openWithDefaultApplication(file);
 			} catch (err) {
 				return { success: false, message: `Could not open ${file}: ${err.message}` };
 			}
-			return { success: true, message: `Opened ${file}`, optionChoices: templateChoices() };
+			return { success: true, message: `Opened ${file}`, optionChoices: templateChoices(files) };
 		}
 
 		case 'uploadTemplate': {
-			const name = path.basename(String(options.fileName || ''));
-			if (!isTemplateName(name)) {
-				return { success: false, message: 'Please choose an Excel template (.xlsx file).' };
+			const fileName = String(options.fileName || '');
+			const content = Buffer.from(String(options.fileContent || ''), 'base64');
+			if (/\.xlsx$/i.test(fileName)) {
+				try {
+					buildLayout(content);
+				} catch (err) {
+					return { success: false, message: `${fileName} is not a usable template: ${err.message}` };
+				}
 			}
-			const buffer = Buffer.from(String(options.fileContent || ''), 'base64');
-			try {
-				buildLayout(buffer);
-			} catch (err) {
-				return { success: false, message: `${name} is not a usable template: ${err.message}` };
-			}
-			saveTemplate(name, buffer);
-			return { success: true, message: `Uploaded ${name}`, optionChoices: templateChoices() };
+			const result = savePluginFile({ folder: files.folder, fileName, content, overwrite: options.overwrite, types: ['.xlsx'] });
+			return result.success ? { success: true, message: result.message, optionChoices: templateChoices(files) } : result;
 		}
 
 		default:
 			return { success: false, error: 'unknown_action', message: `Unknown action "${action}"` };
 	}
+}
+
+/**
+ * The helpers of one extension.
+ * @param {Function|null} _calculateScore not used: for the team scoreboard
+ * @param {{ name: string, directory?: string, userDirectory?: string }} extension the extension, as given by the registry
+ */
+export function createHelpers(_calculateScore, { name, userDirectory = userPluginFolder(name), directory = userDirectory }) {
+	const files = name === STANDARD_EXTENSION ? standardFiles() : extensionFiles(filesFolderOf(userDirectory));
+	return {
+		getScoreboardData: (_fopName, options = {}) => getCredentials(files, options),
+		handleAction: ({ action, options = {} }) => runAction({ name, directory, files }, action, options)
+	};
 }

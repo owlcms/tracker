@@ -27,7 +27,7 @@ export const PAGE_LAYOUTS = {
 	'Letter 2 per page (4x6 in)': { paper: LETTER_LANDSCAPE, columns: 2, rows: 1, space: FOUR_BY_SIX }
 };
 
-export const DEFAULT_PAGE_LAYOUT = 'A4 1 per page (A6)';
+export const DEFAULT_PAGE_LAYOUT = 'A4 4 per page (A6)';
 
 const PT_PER_MM = 72 / 25.4;
 const PADDING_MM = 3;

@@ -761,12 +761,19 @@
   async function runModalAction(actionDef) {
     if (!modalScoreboard || !actionDef?.action) return;
     if (actionDef.question && !window.confirm(actionDef.question)) return;
+    let answer = {};
+    if (actionDef.prompt) {
+      const { key, question, default: suggested } = actionDef.prompt;
+      const text = window.prompt(question, suggested === 'competitionName' ? data.competitionName : suggested || '');
+      if (text === null) return;
+      answer = { [key]: text };
+    }
     const scoreboard = modalScoreboard;
     const fop = modalFop;
     const context = getOptionContextKey(fop);
     const generation = modalGeneration;
     const currentOptions = scoreboardOptions[scoreboard.type]?.[context] || {};
-    let optionValues = actionDef.params ? { ...currentOptions, ...actionDef.params } : null;
+    let optionValues = actionDef.params || actionDef.prompt ? { ...currentOptions, ...actionDef.params, ...answer } : null;
     let result;
     try {
       if (actionDef.upload === true) {
@@ -1324,6 +1331,16 @@
                               ? getModalText(modalScoreboard, 'booleanTrue', 'Yes')
                               : getModalText(modalScoreboard, 'booleanFalse', 'No')}
                           </label>
+                          {#each option.actions || [] as actionDef}
+                            <button
+                              type="button"
+                              class="lumo-btn lumo-btn-secondary"
+                              title={actionDef.title || actionDef.label}
+                              on:click={() => runModalAction(actionDef)}
+                            >
+                              {actionDef.label}
+                            </button>
+                          {/each}
                         </div>
                       {:else if option.type === 'color'}
                         <div style="display: flex; align-items: center; gap: 0.75rem">
