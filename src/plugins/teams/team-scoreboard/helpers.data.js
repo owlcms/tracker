@@ -833,7 +833,10 @@ function teamAthleteFromDatabase(dbAthlete, context = {}) {
 	// Format name as "LASTNAME, Firstname" to match OWLCMS session format
 	const lastName = (dbAthlete.lastName || '').toUpperCase();
 	const firstName = dbAthlete.firstName || '';
-	const fullName = lastName && firstName ? `${lastName}, ${firstName}` : lastName || firstName || '';
+	// The displayed name uses the preferred names when there are some, as OWLCMS does for the session athletes
+	const displayLastName = (dbAthlete.preferredLastName || dbAthlete.lastName || '').toUpperCase();
+	const displayFirstName = dbAthlete.preferredFirstName || firstName;
+	const fullName = displayLastName && displayFirstName ? `${displayLastName}, ${displayFirstName}` : displayLastName || displayFirstName;
 	
 	// Use teamName from V2 parser (already resolved) or fall back to resolving from team ID
 	const teamName = dbAthlete.teamName || competitionHub.getTeamNameById({ teamId: dbAthlete.team }) || '';
