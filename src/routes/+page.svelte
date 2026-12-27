@@ -8,6 +8,7 @@
   import { isOptionVisible } from '$lib/option-visibility.js';
   import { returnedOptionValues, runUploadAction } from '$lib/plugin-upload.js';
   import UploadList from '$lib/components/UploadList.svelte';
+  import OrderedList from '$lib/components/OrderedList.svelte';
   export let data;
   
   // Store option selections per scoreboard type AND per FOP
@@ -1274,6 +1275,36 @@
                             >
                               {actionDef.label}
                             </button>
+                          {/each}
+                        </div>
+                      {:else if option.type === 'ordered-list'}
+                        <OrderedList
+                          label={option.label}
+                          id="{modalScoreboard.type}-{modalFop}-{option.key}"
+                          value={scoreboardOptions[modalScoreboard.type][modalFop][option.key]}
+                          choices={getMultiselectChoices(option, runtimeOptionChoices)}
+                          disabled={isOptionDisabled(option, scoreboardOptions[modalScoreboard.type][modalFop])}
+                          onchange={(value) => scoreboardOptions[modalScoreboard.type][modalFop][option.key] = value}
+                        />
+                        <div class="select-row">
+                          {#if option.refreshAction && option.refreshButton !== false}
+                            <button
+                              type="button"
+                              class="lumo-btn lumo-btn-secondary lumo-btn-icon"
+                              title="Refresh choices"
+                              aria-label="Refresh {option.label} choices"
+                              disabled={refreshingOptionKeys.has(option.key)}
+                              on:click={() => refreshOptionChoices(option)}
+                            >{refreshingOptionKeys.has(option.key) ? '…' : '⟳'}</button>
+                          {/if}
+                          {#each option.actions || [] as actionDef}
+                            <button
+                              type="button"
+                              class="lumo-btn lumo-btn-secondary"
+                              title={actionDef.title || actionDef.label}
+                              disabled={isOptionDisabled(option, scoreboardOptions[modalScoreboard.type][modalFop])}
+                              on:click={() => runModalAction(actionDef)}
+                            >{actionDef.label}</button>
                           {/each}
                         </div>
                       {:else if option.type === 'multiselect'}
