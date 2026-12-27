@@ -83,10 +83,18 @@ const dropinAt = (pluginPath) => dropinPlugins().find((plugin) => plugin.pluginP
 
 const standardConfigAt = (pluginPath) => configModules[`../../plugins/${pluginPath}/config.js`];
 
-/** the path in the plugins folder -> the path of the standard plugin that is extended there */
+/** the path in the plugins folder -> the path of the standard plugin that is changed or replaced there */
 const standardPaths = new Map(Object.keys(configModules)
 	.map((file) => file.slice('../../plugins/'.length, -'/config.js'.length))
 	.map((pluginPath) => [userPluginPath(pluginPath), pluginPath]));
+
+/**
+ * The drop-in that provides the pages and the helpers of a plugin, given its path in the build or in the plugins folder. A
+ * drop-in with the name of a standard plugin replaces it, unless it has only a config.js: that changes the standard one.
+ */
+const providerAt = (pluginPath) => dropinPlugins().find((plugin) => (standardPaths.has(plugin.pluginPath)
+	? plugin.hasCode && [plugin.pluginPath, standardPaths.get(plugin.pluginPath)].includes(pluginPath)
+	: plugin.pluginPath === pluginPath));
 
 /** the folder with what the user has for a plugin, standard or not */
 const userFolderOf = (pluginPath) => (standardConfigAt(pluginPath) ? userPluginFolder(pluginPath) : join(pluginsFolder(), pluginPath));
@@ -103,12 +111,12 @@ function extendStandardConfig(standard, own) {
 /** the configuration of the plugin that an extension delegates to, as declared; null when there is none */
 function baseConfigOf(config) {
 	if (!config?.delegateTo) return null;
-	const baseConfigModule = standardConfigAt(config.delegateTo) || dropinAt(config.delegateTo)?.configModule;
+	const baseConfigModule = providerAt(config.delegateTo)?.configModule || standardConfigAt(config.delegateTo);
 	return baseConfigModule?.default || baseConfigModule || null;
 }
 
 /** the helpers of a plugin of the build or of the plugins folder */
-const helpersAt = (pluginPath) => dropinAt(pluginPath)?.helpersModule || helperModules[`../../plugins/${pluginPath}/helpers.data.js`];
+const helpersAt = (pluginPath) => (providerAt(pluginPath) || { helpersModule: helperModules[`../../plugins/${pluginPath}/helpers.data.js`] }).helpersModule;
 
 /** the folder of a plugin, for the plugins that serve files of their own */
 function pluginDirectory(pluginPath, runtimePaths = null) {
@@ -269,6 +277,7 @@ class ScoreboardRegistry {
 		this.dropinRefresh = Promise.resolve();  // The refreshes are done one after the other
 		this.refusedDropins = [];
 		this.extendedPlugins = new Set();  // Standard plugins changed by a config.js of the user
+		this.replacedPlugins = new Set();  // Standard plugins replaced by a plugin of the user
 		this.instanceSignatures = new Map();  // Type of an instance -> signature of its settings when it was registered
 		this.refusedInstances = [];
 	}
@@ -360,14 +369,21 @@ class ScoreboardRegistry {
 		};
 
 		const plugins = dropinPlugins();
-		const extending = plugins.filter((plugin) => standardPaths.has(plugin.pluginPath));
-		for (const plugin of extending.filter((extension) => extension.hasCode)) {
-			refuse(plugin, 'this is a standard plugin, which can be changed by a config.js but not by pages or helpers');
-		}
-		const extended = new Set(extending.filter((plugin) => !plugin.hasCode).map((plugin) => standardPaths.get(plugin.pluginPath)));
-		const changed = new Set([...extended, ...this.extendedPlugins]);
+		const named = plugins.filter((plugin) => standardPaths.has(plugin.pluginPath));
+		const extending = named.filter((plugin) => !plugin.hasCode);
+		const standardOf = (plugin) => standardPaths.get(plugin.pluginPath);
+		const extended = new Set(extending.map(standardOf));
+		const replaced = new Set(named.filter((plugin) => plugin.hasCode).map(standardOf));
+		const changed = new Set([...extended, ...this.extendedPlugins, ...this.replacedPlugins]);
 		this.extendedPlugins = extended;
-		for (const pluginPath of changed) await this.registerScoreboard(pluginPath, pluginPath.split('/').pop());
+		this.replacedPlugins = replaced;
+		// a replaced plugin leaves nothing behind, such as pages that the one of the user does not have
+		for (const [type, { pluginPath }] of Array.from(this.scoreboards)) {
+			if (replaced.has(pluginPath)) this.scoreboards.delete(type);
+		}
+		for (const pluginPath of changed) {
+			if (!replaced.has(pluginPath)) await this.registerScoreboard(pluginPath, pluginPath.split('/').pop());
+		}
 
 		for (const plugin of plugins.filter((other) => !extending.includes(other))) {
 			const type = plugin.pluginPath.split('/').pop();
@@ -478,7 +494,7 @@ class ScoreboardRegistry {
 
 	/** Where the browser finds the pages of a scoreboard: those of a drop-in, or null for the pages in the build */
 	getDropinPages(scoreboard) {
-		const provider = scoreboard.config?.delegateTo ? dropinAt(scoreboard.config.delegateTo) : scoreboard.runtimePaths;
+		const provider = scoreboard.config?.delegateTo ? providerAt(scoreboard.config.delegateTo) : scoreboard.runtimePaths;
 		return provider?.dropin ? provider.pages : null;
 	}
 
@@ -625,8 +641,8 @@ class ScoreboardRegistry {
 					let baseHelpersModule;
 					const baseGlobKey = `../../plugins/${basePluginPath}/helpers.data.js`;
 					
-					if (dropinAt(basePluginPath)) {
-						baseHelpersModule = dropinAt(basePluginPath).helpersModule;
+					if (providerAt(basePluginPath)) {
+						baseHelpersModule = providerAt(basePluginPath).helpersModule;
 					} else if (helperModules[baseGlobKey]) {
 						// Build-time: use pre-imported module
 						baseHelpersModule = helperModules[baseGlobKey];

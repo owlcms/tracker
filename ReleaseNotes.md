@@ -8,6 +8,7 @@
   - A Tracker build is present in the `tracker` folder.
   - `tracker/cache` holds what the Tracker receives from OWLCMS. It replaces the Tracker's old `local` folder.
   - `tracker/plugins` can be used to add the source files of your own plugins; they are built for you.
+  - A plugin with the same name as a standard one, such as `tracker/plugins/medal-count`, is used instead of the standard one. If it has only a `config.js`, it changes the options of the standard one.
   - The control panel (version 4.0 or later) keeps `tracker/plugins` when it updates OWLCMS.
 - 4.0.0: **Saved settings have moved** to `plugins/<plugin name>/`, from `src/plugins/...`. Your own web pages now go in `plugins/pages/`.
 - 4.0.0: **Credentials: each competition has its own templates, background and settings.** The Credentials card has a list of competitions. **Open** and **Options** are for the one that is selected.

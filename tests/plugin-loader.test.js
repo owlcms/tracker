@@ -135,12 +135,36 @@ describe('extensions in the plugins folder', () => {
 		expect(medals().name).toBe(name);
 	});
 
+	it.each([['medal-count', 'documents/medal-count'], ['celebrations', 'celebrations']])('replace the standard plugin %s, until they are removed', async (type, standardPath) => {
+		const standard = registry.getScoreboard(type);
+		put(`plugins/${type}/config.js`, 'export default { name: "Mine", options: [{ key: "own", type: "text", default: "" }], pages: [{ key: "more", component: "page-more" }] };');
+		put(`plugins/${type}/helpers.data.js`, 'export const getScoreboardData = () => "mine"; export const createHelpers = (_, { name }) => ({ getScoreboardData: () => `mine for ${name}` });');
+		put(`plugins/${type}/page.svelte`, '<p>mine</p>');
+		put(`plugins/${type}/page-more.svelte`, '<p>more</p>');
+		put(`plugins/${type}/config-override.json5`, '{ options: [{ key: "own", default: "saved" }] }');
+		put('plugins/a-variant/config.js', `export default { name: "Variant", delegateTo: "${standardPath}", options: [] };`);
+		await registry.refreshDropins();
+		const mine = registry.getScoreboard(type);
+		expect(registry.getDropinProblems()).toEqual([]);
+		expect(mine.config.options).toEqual([expect.objectContaining({ key: 'own', default: 'saved' })]);
+		expect(mine.dataHelper()).toBe('mine');
+		expect(registry.getDropinPages(mine)).toMatch(new RegExp(`^/plugins/${type}/`));
+		expect(registry.getAllScoreboards().filter(({ folderName }) => folderName === type).every(({ runtimePaths }) => runtimePaths?.dropin)).toBe(true);
+		expect(registry.getScoreboard('a-variant').dataHelper()).toBe('mine for a-variant');
+		expect(registry.getDropinPages(registry.getScoreboard('a-variant'))).toBe(registry.getDropinPages(mine));
+
+		remove(`plugins/${type}`);
+		await registry.refreshDropins();
+		expect(registry.getScoreboard(type).config.name).toBe(standard.config.name);
+		expect(registry.getDropinPages(registry.getScoreboard(type))).toBeNull();
+		// these standard plugins cannot be extended
+		expect(registry.getScoreboard('a-variant')).toBeUndefined();
+	});
+
 	it.each([
 		['the name of another plugin', 'plugins/mine/medal-count/config.js', 'export default { name: "x", options: [] };', 'mine/medal-count', 'already used by documents/medal-count'],
-		['pages for a standard plugin', 'plugins/medal-count/page.svelte', '<p>x</p>', 'medal-count', 'not by pages or helpers'],
 		['a plugin to extend that is not there', 'plugins/lost/config.js', 'export default { name: "x", delegateTo: "none/such", options: [] };', 'lost', 'none/such, which is not installed']
 	])('are refused with %s', async (_, file, text, plugin, message) => {
-		if (file.endsWith('page.svelte')) put('plugins/medal-count/config.js', 'export default { options: [] };');
 		put(file, text);
 		await registry.refreshDropins();
 		expect(registry.getDropinProblems()).toEqual([{ plugin, message: expect.stringContaining(message), previousInUse: false }]);

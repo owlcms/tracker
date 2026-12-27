@@ -97,15 +97,19 @@ How a folder is understood:
 
 | Folder | Meaning |
 |---|---|
-| name of a standard plugin, with or without `config.js` | extends that plugin |
+| name of a standard plugin, without pages or helpers | changes that plugin: its options, its saved settings |
+| name of a standard plugin, with pages or helpers | replaces that plugin |
 | other path, `config.js` with `delegateTo` | extension, with its own name and address |
 | other path, `config.js` without `delegateTo` | full plugin |
 | `<plugin>/instances/<name>` | instance. A `config.js` there is never read |
 
-- The name of the last folder is the address of the plugin, as today. Two plugins with the same name are an error: the
-  second is refused, and the message names both paths. Today, the last one wins without a message.
+- The name of the last folder is the address of the plugin, as today. Two plugins with the same name are an error,
+  except when `plugins/<name>/` replaces a standard one: the second is refused, and the message names both paths. Today, the
+  last one wins without a message.
 - `delegateTo` can name a standard plugin or a drop-in. Drop-ins that others extend are loaded first.
-- A folder with the name of a standard plugin cannot contain pages or helpers. It is refused, with a message.
+- `plugins/` wins over the build. A plugin with the name of a standard one replaces it as a whole, also for the extensions and
+  the instances that use it: nothing of the standard one is used. Removing the code from the folder brings the standard one
+  back, with the same settings.
 
 ## Home page sections
 
