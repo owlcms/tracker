@@ -1,15 +1,15 @@
 <script>
-  import { isSent } from '$lib/plugin-instances.js';
   import '$lib/styles/lumo-ui.css';
   import { colorScheme, initColorScheme, toggleColorScheme } from '$lib/theme.js';
   import { browser } from '$app/environment';
   import { invalidateAll } from '$app/navigation';
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { openReplaysPage } from '../plugins/jury/replays/token-session.js';
   import { isOptionVisible } from '$lib/option-visibility.js';
   import { returnedOptionValues, runUploadAction } from '$lib/plugin-upload.js';
   import UploadList from '$lib/components/UploadList.svelte';
   import OrderedList from '$lib/components/OrderedList.svelte';
+  import { chosenInstance, hasUnsavedChanges, instancesOf, isSent } from '$lib/plugin-instances.js';
   export let data;
   
   // Store option selections per scoreboard type AND per FOP
@@ -21,6 +21,10 @@
   let modalFop = null;
   let activeOptionTab = null;
   let modalGeneration = 0;
+
+  // The competition chosen on the card of a plugin that has instances: { [card type]: instance type }. Kept in the browser.
+  const CHOSEN_INSTANCES_KEY = 'tracker-chosen-instances';
+  let chosenInstances = {};
 
   // Non-blocking toast notifications (replaces window.alert for plugin actions)
   let toasts = [];
@@ -166,7 +170,7 @@
   $: configuredCategoryOrder = Array.isArray(data.landingPageCategories) ? data.landingPageCategories : [];
 
   // Filter out hidden plugins (order === -1), then group by configured landing-page categories.
-  $: visibleScoreboards = data.scoreboards.filter((scoreboard) => scoreboard.order !== -1);
+  $: visibleScoreboards = data.scoreboards.filter((scoreboard) => scoreboard.order !== -1 && !scoreboard.instanceOf);
 
   $: scoreboardsByCategory = visibleScoreboards.reduce((groups, scoreboard) => {
     const category = scoreboard?.category || '';
@@ -313,9 +317,22 @@
     defaultsInitialized = true;
   }
   
-  function openOptionsModal(scoreboard, fop) {
+  async function openOptionsModal(scoreboard, fop) {
     modalGeneration++;
     const optionKey = fop ?? '';
+
+    // the options of a competition are always those that are saved: they can have been changed from elsewhere
+    if (scoreboard.instanceOf) {
+      const generation = modalGeneration;
+      await invalidateAll();
+      if (generation !== modalGeneration) return;
+      scoreboard = data.scoreboards.find((candidate) => candidate.type === scoreboard.type);
+      if (!scoreboard) {
+        showToast('This competition is no longer in the plugins folder', 'error');
+        return;
+      }
+      resetToSaved(scoreboard);
+    }
 
     // Ensure scoreboardOptions is initialized for this type and FOP
     if (!scoreboardOptions[scoreboard.type]) {
@@ -339,12 +356,72 @@
     }
   }
   
+  /** forget what was typed for a competition: its card and its options start from what is saved */
+  function resetToSaved(scoreboard) {
+    const { [scoreboard.type]: _typed, ...others } = scoreboardOptions;
+    const contexts = Object.keys(_typed || {});
+    scoreboardOptions = { ...others, [scoreboard.type]: Object.fromEntries(['', ...contexts].map((fop) => [fop, getOptionDefaults(scoreboard, fop)])) };
+  }
+
   function closeModal() {
     modalGeneration++;
+    const closed = modalScoreboard;
     showModal = false;
     modalScoreboard = null;
     modalFop = null;
     activeOptionTab = null;
+    // the page has the new values once they are saved
+    const saved = closed?.instanceOf && data.scoreboards.find((candidate) => candidate.type === closed.type);
+    if (saved) resetToSaved(saved);
+  }
+
+  function chooseInstance(card, type) {
+    chosenInstances = { ...chosenInstances, [card.type]: type };
+    try {
+      localStorage.setItem(CHOSEN_INSTANCES_KEY, JSON.stringify(chosenInstances));
+    } catch {
+      // the choice is then for this page only
+    }
+  }
+
+  /** New: a competition with the standard files and settings. It is chosen on the card, and its options are opened. */
+  async function newInstance(card) {
+    const suggested = data.competitionName === 'OWLCMS Competition' ? '' : data.competitionName;
+    const instanceName = window.prompt(`Name of the competition for the new ${card.name}:`, suggested);
+    if (instanceName === null) return;
+    const result = await callPluginAction(card.type, 'createInstance', '', { optionValues: { instanceName } });
+    if (!result?.success) return;
+    await invalidateAll();
+    chooseInstance(card, result.instance);
+    await tick();
+    const created = data.scoreboards.find((scoreboard) => scoreboard.type === result.instance);
+    if (created) await openOptionsModal(created, '');
+  }
+
+  /** Copy As New: what is on the screen is saved under a new name. The dialog stays on the one it was opened for. */
+  async function copyInstance() {
+    const { type, instanceName: current } = modalScoreboard;
+    const instanceName = window.prompt(`Copy ${current} as:`, current);
+    if (instanceName === null) return;
+    const result = await callPluginAction(type, 'copyInstance', modalFop, {
+      optionValues: { ...(scoreboardOptions[type]?.[modalFop] || {}), instanceName }, silent: true
+    });
+    if (!result?.success) {
+      showToast(result?.message || 'Could not make the copy', 'error', 8000);
+      return;
+    }
+    showToast(`${instanceName.trim()} was created. You are still editing ${current}.`, 'success', 8000);
+    await invalidateAll();
+  }
+
+  /** Delete: the settings and the files of the competition. The dialog closes, and the card shows another one. */
+  async function deleteInstance() {
+    const { type, instanceName } = modalScoreboard;
+    if (!window.confirm(`Delete ${instanceName}? Its settings and its files are deleted from this computer. This cannot be undone.`)) return;
+    const result = await callPluginAction(type, 'deleteInstance', '', { optionValues: {} });
+    if (!result?.success) return;
+    closeModal();
+    await invalidateAll();
   }
 
   /** the files that can be replaced are the same for all platforms: with the event settings when there are two dialogs */
@@ -431,6 +508,12 @@
     return text.replace(/(^|[\s/-])(\S)/g, (match, prefix, char) => `${prefix}${char.toUpperCase()}`);
   }
   
+  /** passwords are never in an address: the page that is opened uses the saved ones */
+  function unsavedSecret(scoreboard, fop) {
+    return Boolean(scoreboard?.instanceOf)
+      && hasUnsavedChanges(optionsInDialog(scoreboard, fop).filter((option) => option.type === 'password'), optionsFor(scoreboard.type, fop), getOptionDefaults(scoreboard, fop));
+  }
+
   async function openScoreboard(type, fop, withOptions = false) {
     const options = optionsFor(type, fop);
     const url = getScoreboardUrl(type, fop);
@@ -446,7 +529,11 @@
     }
 
     // keepOptionsOpen: the dialog stays open, to produce other documents with the same choices
-    if (withOptions && !data.scoreboards.find((scoreboard) => scoreboard.type === type)?.config?.keepOptionsOpen) {
+    const opened = data.scoreboards.find((scoreboard) => scoreboard.type === type);
+    if (withOptions && unsavedSecret(opened, fop)) {
+      showToast('A changed password or token is used only once it is saved', 'info', 8000);
+    }
+    if (withOptions && !opened?.config?.keepOptionsOpen) {
       closeModal();
     }
   }
@@ -511,6 +598,11 @@
   onMount(() => {
     if (!browser) return;
     initColorScheme();
+    try {
+      chosenInstances = JSON.parse(localStorage.getItem(CHOSEN_INSTANCES_KEY)) || {};
+    } catch {
+      // nothing chosen yet
+    }
     const eventSource = new EventSource('/api/client-stream');
     const markConfirmed = () => {
       confirmedFops = true;
@@ -572,6 +664,12 @@
       eventSource.close();
     };
   });
+
+  /** the address on a card: a competition is opened with what is saved, whatever was typed in its options */
+  function getCardUrl(scoreboard, fop) {
+    if (!scoreboard.instanceOf) return getScoreboardUrl(scoreboard.type, fop);
+    return `/${scoreboard.type}${fop && scoreboard.fopRequired !== false ? `?fop=${encodeURIComponent(fop)}` : ''}`;
+  }
 
   function getScoreboardUrl(type, fop) {
     const options = optionsFor(type, fop);
@@ -655,8 +753,15 @@
     if (result?.success) {
       await invalidateAll();
       defaultsInitialized = false;
+      // the dialog compares with what is saved now
+      if (modalScoreboard) modalScoreboard = data.scoreboards.find((scoreboard) => scoreboard.type === modalScoreboard.type) || modalScoreboard;
     }
   }
+
+  // Save stands out when what is on the screen is not what is saved
+  $: unsavedChanges = Boolean(showModal && modalScoreboard?.instanceOf) && hasUnsavedChanges(
+    optionsInDialog(modalScoreboard, modalFop), scoreboardOptions[modalScoreboard.type]?.[modalFop], getOptionDefaults(modalScoreboard, modalFop)
+  );
 
   /**
    * Call a plugin action (e.g., configureOBS)
@@ -810,6 +915,38 @@
   }
 </script>
 
+{#snippet competitionChoice(card, scoreboard)}
+  {#if scoreboard && card.hasInstances}
+    <div class="lumo-field instance-choice">
+      <select
+        aria-label="Competition"
+        value={scoreboard.type}
+        on:change={(event) => chooseInstance(card, event.currentTarget.value)}
+      >
+        {#each instancesOf(data.scoreboards, card) as instance (instance.type)}
+          <option value={instance.type}>{instance.instanceName}</option>
+        {/each}
+      </select>
+    </div>
+  {:else if card.hasInstances}
+    <div class="instance-none">No competition yet</div>
+  {/if}
+{/snippet}
+
+<!-- After the Options button, or alone at the bottom of the card when there is none -->
+{#snippet newInstanceButton(card)}
+  {#if card.hasInstances}
+    <button
+      type="button"
+      class="lumo-btn lumo-btn-secondary"
+      title="Create one for another competition, with the standard files and settings"
+      on:click={() => newInstance(card)}
+    >
+      New
+    </button>
+  {/if}
+{/snippet}
+
 <svelte:head>
   <title>{pageTitle}</title>
 </svelte:head>
@@ -929,23 +1066,26 @@
 
           {#if expandedCategory === section.category}
             <div class="scoreboards-grid">
-              {#each section.scoreboards as scoreboard}
+              {#each section.scoreboards as card (card.type)}
+                {@const scoreboard = card.hasInstances ? chosenInstance(data.scoreboards, card, chosenInstances) : card}
                 {#if section.category === 'documents'}
                   <article class="lumo-card scoreboard-card document-card">
-                    <h3 class="card-title">{scoreboard.name}</h3>
-                    <p class="card-description">{@html scoreboard.description}</p>
+                    <h3 class="card-title">{card.name}</h3>
+                    <p class="card-description">{@html card.description}</p>
+                    {@render competitionChoice(card, scoreboard)}
+                    {#if scoreboard}
                     <div class="fop-links">
                       {#if confirmedFops}
                         {#if scoreboard.fopRequired === false}
                           <div class="fop-list">
                             <div class="fop-row">
                               <a
-                                href={getScoreboardUrl(scoreboard.type, null)}
+                                href={getCardUrl(scoreboard, null)}
                                 class="lumo-btn lumo-btn-primary fop-link"
                                 target="_blank"
                                 rel="noopener noreferrer"
                               >
-                                Generate
+                                {card.hasInstances ? 'Open' : 'Generate'}
                               </a>
                               {#if scoreboard.additionalDependencies?.includes('puppeteer-core')}
                                 <div class="pdf-btn-container">
@@ -978,6 +1118,7 @@
                                   Options
                                 </button>
                               {/if}
+                              {@render newInstanceButton(card)}
                             </div>
                           </div>
                         {:else if scoreboard.fopRequired === 'optional'}
@@ -986,7 +1127,7 @@
                             {#each data.fops as fop}
                               <div class="fop-row">
                                 <a
-                                  href={getScoreboardUrl(scoreboard.type, fop)}
+                                  href={getCardUrl(scoreboard, fop)}
                                   class="lumo-btn lumo-btn-primary fop-link"
                                   target="_blank"
                                   rel="noopener noreferrer"
@@ -1011,7 +1152,7 @@
                             {/each}
                             <div class="fop-row">
                               <a
-                                href={getScoreboardUrl(scoreboard.type, null)}
+                                href={getCardUrl(scoreboard, null)}
                                 class="lumo-btn lumo-btn-secondary fop-link"
                                 target="_blank"
                                 rel="noopener noreferrer"
@@ -1026,7 +1167,7 @@
                             {#each data.fops as fop}
                               <div class="fop-row">
                                 <a
-                                  href={getScoreboardUrl(scoreboard.type, fop)}
+                                  href={getCardUrl(scoreboard, fop)}
                                   class="lumo-btn lumo-btn-primary fop-link"
                                   target="_blank"
                                   rel="noopener noreferrer"
@@ -1057,18 +1198,24 @@
                         </div>
                       {/if}
                     </div>
+                    {/if}
+                    {#if card.hasInstances && !(scoreboard && confirmedFops && scoreboard.fopRequired === false)}
+                      <div class="fop-row instance-new">{@render newInstanceButton(card)}</div>
+                    {/if}
                   </article>
                 {:else}
                   <article class="lumo-card scoreboard-card">
-                    <h3 class="card-title">{scoreboard.name}</h3>
-                    <p class="card-description">{@html scoreboard.description}</p>
+                    <h3 class="card-title">{card.name}</h3>
+                    <p class="card-description">{@html card.description}</p>
+                    {@render competitionChoice(card, scoreboard)}
 
+                    {#if scoreboard}
                     <div class="fop-links">
                       {#if scoreboard.standalone || isCompetitionWideScoreboard(scoreboard)}
                         <div class="fop-list">
                           <div class="fop-row">
                             <a
-                              href={getScoreboardUrl(scoreboard.type, '')}
+                              href={getCardUrl(scoreboard, '')}
                               class="lumo-btn lumo-btn-primary fop-link"
                               target="_blank"
                               rel="noopener noreferrer"
@@ -1095,6 +1242,7 @@
                                 Options
                               </button>
                             {/if}
+                            {@render newInstanceButton(card)}
                           </div>
                         </div>
                       {:else if confirmedFops}
@@ -1109,6 +1257,7 @@
                               >
                                 Event Settings
                               </button>
+                              {@render newInstanceButton(card)}
                             </div>
                           </div>
                         {/if}
@@ -1117,7 +1266,7 @@
                           {#each data.fops as fop}
                             <div class="fop-row">
                               <a
-                                href={getScoreboardUrl(scoreboard.type, fop)}
+                                href={getCardUrl(scoreboard, fop)}
                                 class="lumo-btn lumo-btn-primary fop-link"
                                 target="_blank"
                                 rel="noopener noreferrer"
@@ -1147,6 +1296,10 @@
                         </div>
                       {/if}
                     </div>
+                    {/if}
+                    {#if card.hasInstances && !(scoreboard && (scoreboard.standalone || isCompetitionWideScoreboard(scoreboard) || (confirmedFops && hasPlatformSettings(scoreboard))))}
+                      <div class="fop-row instance-new">{@render newInstanceButton(card)}</div>
+                    {/if}
                   </article>
                 {/if}
               {/each}
@@ -1419,13 +1572,40 @@
             {#if canPersistOptions(modalScoreboard)}
               <button
                 type="button"
-                class="lumo-btn lumo-btn-secondary"
+                class="lumo-btn {unsavedChanges ? 'lumo-btn-primary' : 'lumo-btn-secondary'}"
                 on:click={saveOptionDefaults}
-                title={hasPlatformSettings(modalScoreboard)
+                title={modalScoreboard.instanceOf && !modalFop ? `Save these settings for ${modalScoreboard.instanceName}` : hasPlatformSettings(modalScoreboard)
                   ? (modalFop ? `Save these settings for Platform ${modalFop}` : 'Save these settings for all platforms')
                   : getModalText(modalScoreboard, 'saveDefaultsTitle', 'Save the current values as defaults for this plugin (applies to all FOPs).')}
               >
-                {getModalText(modalScoreboard, 'saveDefaults', 'Save as Defaults')}
+                {getModalText(modalScoreboard, 'saveDefaults', modalScoreboard.instanceOf ? 'Save' : 'Save as Defaults')}
+              </button>
+            {/if}
+            <!-- the whole competition is copied: with the event settings when there is a dialog for each platform -->
+            {#if modalScoreboard.instanceOf && !(modalFop && hasPlatformSettings(modalScoreboard))}
+              <button
+                type="button"
+                class="lumo-btn lumo-btn-secondary"
+                on:click={copyInstance}
+                title="Save these settings and the files under a new name. You stay on {modalScoreboard.instanceName}."
+              >
+                Copy As New
+              </button>
+              <button
+                type="button"
+                class="lumo-btn lumo-btn-secondary"
+                on:click={() => callPluginAction(modalScoreboard.type, 'downloadInstance', '', { download: true })}
+                title="Download what is saved for {modalScoreboard.instanceName}, for another tracker (zip file, to unpack in its plugins folder)"
+              >
+                Download
+              </button>
+              <button
+                type="button"
+                class="lumo-btn lumo-btn-error"
+                on:click={deleteInstance}
+                title="Delete {modalScoreboard.instanceName}: its settings and its files"
+              >
+                Delete
               </button>
             {/if}
             {#each (hasPlatformSettings(modalScoreboard) && !modalFop ? [] : getModalActions(modalScoreboard)) as actionDef}
@@ -1452,7 +1632,7 @@
 
           <div class="lumo-dialog-footer-end">
             <button type="button" class="lumo-btn lumo-btn-tertiary" on:click={closeModal}>
-              {getModalText(modalScoreboard, 'cancel', 'Cancel')}
+              {getModalText(modalScoreboard, 'cancel', modalScoreboard.instanceOf ? 'Close' : 'Cancel')}
             </button>
             {#if !(hasPlatformSettings(modalScoreboard) && !modalFop)}
               <button type="button" class="lumo-btn lumo-btn-primary" on:click={() => openScoreboard(modalScoreboard.type, modalFop, true)}>
@@ -1485,6 +1665,19 @@
 </div>
 
 <style>
+  .instance-choice,
+  .instance-none {
+    margin-bottom: var(--lumo-space-s);
+  }
+
+  .instance-none {
+    color: var(--lumo-secondary-text-color);
+  }
+
+  .instance-new {
+    margin-top: var(--lumo-space-xs);
+  }
+
   .navbar-logo {
     height: 1.75rem;
     width: auto;

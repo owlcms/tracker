@@ -10,12 +10,17 @@
   - `tracker/plugins` can be used to add the source files of your own plugins; they are built for you.
   - The control panel (version 4.0 or later) keeps `tracker/plugins` when it updates OWLCMS.
 - 4.0.0: **Saved settings have moved** to `plugins/<plugin name>/`, from `src/plugins/...`. Your own web pages now go in `plugins/pages/`.
-- 4.0.0: **Your own credential templates are now in a plugin of your own**, in the `plugins` folder. The standard credentials are now named **Credentials (default)**, at the address `/credentials-default` instead of `/credentials`. Their templates can be downloaded, but not changed.
-  - In the options of Credentials (default), **Copy as new plugin** asks for the name of the competition and creates the plugin, such as `plugins/summer-cup-credentials/`. It is then on the home page, with its own templates and saved defaults.
-  - **Download as plugin** gives the same as a zip file, to unpack in the `plugins` folder of another Tracker.
-  - The templates are in the `files` folder of the new plugin. They can be changed there, opened in Excel from the options, or downloaded and uploaded. Tracker asks before replacing a template.
-  - If you changed templates in `plugins/credentials/templates/` with 4.0.0-alpha01 or alpha02, copy them to the `files` folder of your plugin. The old `plugins/credentials/` folder is no longer used; save your defaults again.
-- 4.0.0: Credential cards can have a background picture, named `background` (svg, png or jpeg) in the `files` folder of your plugin. The Background tab shows it, with a checkbox to turn it off, a button to download it and, in your own plugin, one to upload another one. The `img()` function of the credential templates was removed.
+- 4.0.0: **Credentials: each competition has its own templates, background and settings.** The Credentials card has a list of competitions. **Open** and **Options** are for the one that is selected.
+  - **New** asks for a name, creates the competition from the standard files, and opens its options.
+  - In the options, **Open** uses what is on the screen, saved or not. **Save** saves it. **Close** forgets what was not saved.
+  - **Copy As New** saves what is on the screen, and the files, under a new name. You stay on the competition you were editing.
+  - **Download** gives a competition as a zip file, to unpack in the `plugins` folder of another Tracker. Passwords are not included.
+  - **Delete**, in the options, deletes the settings and the files of the competition, after a confirmation.
+  - Everything is in `plugins/credentials/instances/<competition>/`, with the templates in `files`. They can be changed there, opened in Excel from the options, or downloaded and uploaded. Tracker asks before replacing one.
+  - The address is `/credentials/<competition>` instead of `/credentials`.
+  - If you used 4.0.0-alpha03 or beta01: for each of your credentials plugins, create the competition with **New**, then copy the files of `plugins/<name>-credentials/files/` over those of the new `files` folder, and delete the old plugin.
+  - If you changed templates in `plugins/credentials/templates/` with 4.0.0-alpha01 or alpha02, copy them to the `files` folder of your competition.
+- 4.0.0: Credential cards can have a background picture, named `background` (svg, png or jpeg) in the `files` folder of the competition. The Background tab shows it, with a checkbox to turn it off, and buttons to download it and to upload another one. The `img()` function of the credential templates was removed.
 - 4.0.0: Fix: In the options of all plugins, a text that was emptied is now used and saved as empty. The saved value was used instead.
 - 4.0.0: The preferred names entered in OWLCMS 70 are shown on the scoreboards, the lower third and the jury replays page. The replays page needs Video 3.3.0 for this.
 - **Migration Notes**, if you ran Tracker 3.x:

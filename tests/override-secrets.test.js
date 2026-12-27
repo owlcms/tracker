@@ -13,10 +13,10 @@ const [streamControlConfig] = Object.values(
 );
 
 const SECRETS = {
-	...(streamControlConfig && { 'stream-default': ['obsPassword', 'replayToken'] }),
+	...(streamControlConfig && { 'OBS': ['obsPassword', 'replayToken'] }),
 	replays: ['replayToken']
 };
-const configs = { 'stream-default': streamControlConfig, replays: replaysConfig };
+const configs = { 'OBS': streamControlConfig, replays: replaysConfig };
 
 describe('encrypted option defaults', () => {
 	let home;
@@ -50,8 +50,8 @@ describe('encrypted option defaults', () => {
 		expect(valueForStorage(text, 'visible')).toBe('visible');
 	});
 
-	it.runIf(streamControlConfig)('encrypts secrets saved in plain text in the stream-default override file', () => {
-		const plugin = 'stream-default';
+	it.runIf(streamControlConfig)('encrypts secrets saved in plain text in the OBS override file', () => {
+		const plugin = 'OBS';
 		const path = join(home, 'config-override.json5');
 		const options = configs[plugin].options.filter((option) => option.type === 'text').slice(0, 2)
 			.map((option) => ({ key: option.key, default: `visible-${option.key}` }))

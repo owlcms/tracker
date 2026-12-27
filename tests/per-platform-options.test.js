@@ -53,7 +53,7 @@ describe('saving options per platform', () => {
 
 describe('options of a platform', () => {
 	const scoreboard = {
-		type: 'stream-default',
+		type: 'OBS/cup',
 		config: {
 			options: [
 				{ key: 'language', type: 'select', default: 'en' },

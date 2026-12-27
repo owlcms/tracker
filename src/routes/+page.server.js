@@ -1,5 +1,4 @@
 import { scoreboardRegistry } from '$lib/server/scoreboard-registry.js';
-import { isHidden } from '$lib/server/plugin-delegation.js';
 import { competitionHub } from '$lib/server/competition-hub.js';
 import { isBuiltInTracker, loadLandingPageCategories } from '$lib/server/landing-page-categories.js';
 import { existsSync, readdirSync } from 'fs';
@@ -18,7 +17,6 @@ export async function load() {
 	const allScoreboards = scoreboardRegistry.getAllScoreboards();
 	const scoreboards = allScoreboards
 		.filter(sb => !sb.isSubPage) // Exclude sub-pages (e.g., export pages)
-		.filter(sb => !isHidden(sb.config)) // Exclude the cores, used only through their extensions
 		.map(sb => {
 			const options = (sb.config.options || []).map((opt) => ({
 				...opt,
@@ -36,6 +34,9 @@ export async function load() {
 				description: sb.config.description,
 				options,
 				category: sb.config.category || 'standard',
+				hasInstances: Boolean(sb.config.instances), // One card, with a choice of competitions
+				instanceOf: sb.config.instanceOf || null, // The type of the card that this competition is on
+				instanceName: sb.config.instanceName || null,
 				order: sb.config.order || 999,
 				fopRequired: sb.config.fopRequired !== false, // Default to true if not specified
 				standalone: sb.config.standalone || false, // Plugin works without OWLCMS data

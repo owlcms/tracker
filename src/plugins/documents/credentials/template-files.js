@@ -1,24 +1,19 @@
 /**
- * The templates of an extension of the core: the Excel files of its files/ folder.
+ * The Excel templates of a competition, in its files/ folder: the user can add, change and remove them. A picture named
+ * background (svg, png or jpeg) in the same folder is drawn behind every card.
  *
- * - The standard extension, credentials-default, is in the build. Its templates can be downloaded, not changed.
- * - An extension of the plugins folder has its own: the user can add, change and remove them.
- *
- * Vite bundles plugin code, so the XLSX files of the standard extension are imported as assets (?url).
- * In development the URL is the source path (/src/plugins/...); in a production
- * build it is a hashed asset under /_app/immutable/assets/ that SvelteKit copies
- * to build/client. The file is read from disk at either location.
- *
- * A picture named background (svg, png or jpeg) in the same folder is drawn behind every card.
+ * Those that a new competition starts with are in template/. Vite bundles plugin code, so the XLSX files are imported as
+ * assets (?url). In development the URL is the source path (/src/plugins/...); in a production build it is a hashed asset
+ * under /_app/immutable/assets/ that SvelteKit copies to build/client. The file is read from disk at either location.
  */
 
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { isFileName, savePluginFile } from '$lib/server/plugin-files.js';
-import standardBackground from '../credentials-default/files/background.svg?raw';
+import standardBackground from './template/background.svg?raw';
 
-const bundledUrls = import.meta.glob('../credentials-default/files/*.xlsx', { query: '?url', import: 'default', eager: true });
+const bundledUrls = import.meta.glob('./template/*.xlsx', { query: '?url', import: 'default', eager: true });
 
 // file name (e.g. "Athletes_A4.xlsx") -> asset URL
 const bundled = new Map(Object.entries(bundledUrls).map(([key, url]) => [path.basename(key), url]));
@@ -33,26 +28,24 @@ export function isTemplateName(name) {
 
 const sorted = (names) => names.filter(isTemplateName).sort((a, b) => a.localeCompare(b));
 
+/** The files that the credentials of a new competition start with, from template/. */
+export function templateEntries() {
+	return [
+		...sorted([...bundled.keys()]).map((name) => ({ name: `files/${name}`, content: fs.readFileSync(bundledFile(bundled.get(name))) })),
+		{ name: 'files/background.svg', content: Buffer.from(standardBackground) }
+	];
+}
+
 /**
  * @typedef {object} TemplateFiles
- * @property {string|null} folder where the user can change the files, null for the standard extension
+ * @property {string} folder where they are
  * @property {() => string[]} list names of the templates, sorted
  * @property {(name: string) => string|null} fileOf path of a template
  * @property {() => { name: string, type: string, content: Buffer }|null} background
  */
 
-/** The files of the standard extension. @returns {TemplateFiles} */
-export function standardFiles() {
-	return {
-		folder: null,
-		list: () => sorted([...bundled.keys()]),
-		fileOf: (name) => (bundled.has(name) ? bundledFile(bundled.get(name)) : null),
-		background: () => ({ name: 'background.svg', type: BACKGROUND_TYPES['.svg'], content: Buffer.from(standardBackground) })
-	};
-}
-
-/** The files of an extension of the plugins folder. @returns {TemplateFiles} */
-export function extensionFiles(folder) {
+/** The files of a competition. @returns {TemplateFiles} */
+export function competitionFiles(folder) {
 	const names = () => (fs.existsSync(folder) ? fs.readdirSync(folder) : []);
 	return {
 		folder,
@@ -72,7 +65,7 @@ export function extensionFiles(folder) {
 }
 
 /**
- * Use an uploaded picture as the background of an extension, whatever its name. It replaces the previous one, which can be
+ * Use an uploaded picture as the background of a competition, whatever its name. It replaces the previous one, which can be
  * of another type, only when the user has confirmed.
  */
 export function saveBackground(folder, { fileName, content, overwrite }) {

@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { inheritCoreConfig, isHidden, pageTypes } from '../src/lib/server/plugin-delegation.js';
+import { inheritCoreConfig, isCore, pageTypes } from '../src/lib/server/plugin-delegation.js';
 import { scoreboardRegistry } from '../src/lib/server/scoreboard-registry.js';
 
 const core = {
 	name: 'Core',
-	hidden: true,
+	instances: 'core',
 	customSSE: true,
 	category: 'video',
 	pages: [{ key: 'view', component: 'page-view.svelte' }],
@@ -15,13 +15,13 @@ const core = {
 	]
 };
 
-describe('extension of a hidden core', () => {
-	it('inherits everything but hidden, and keeps what it declares', () => {
+describe('instance of a core', () => {
+	it('inherits everything but instances, and keeps what it declares', () => {
 		const config = inheritCoreConfig(core, { name: 'My meet', delegateTo: 'x/core' });
 		expect(config).toMatchObject({ name: 'My meet', delegateTo: 'x/core', customSSE: true, category: 'video', pages: core.pages });
 		expect(config.options).toEqual(core.options);
-		expect(isHidden(core)).toBe(true);
-		expect(isHidden(config)).toBe(false);
+		expect(isCore(core)).toBe(true);
+		expect(isCore(config)).toBe(false);
 	});
 
 	it('changes an option of the core, and adds its own', () => {

@@ -6,13 +6,22 @@
  * 
  * GET/POST: /api/plugin-action?plugin=remoteControl&action=status&...options
  * POST may carry the options as a JSON object body instead, which keeps secrets out of URLs.
+ *
+ * Handled here for every plugin: saveOptions, and for those that have instances, createInstance, copyInstance,
+ * downloadInstance and deleteInstance (POST only). The new name is in instanceName.
  */
 
 import { json } from '@sveltejs/kit';
 import { scoreboardRegistry } from '$lib/server/scoreboard-registry.js';
 import { buildOptions } from '$lib/server/build-options.js';
 
+const INSTANCE_ACTIONS = ['createInstance', 'copyInstance', 'downloadInstance', 'deleteInstance'];
+
 export async function GET({ url }) {
+  // opening a link must not delete anything
+  if (url.searchParams.get('action') === 'deleteInstance') {
+    return json({ success: false, error: 'post_required', message: 'deleteInstance requires POST' }, { status: 405 });
+  }
   return handleRequest(url);
 }
 
@@ -68,7 +77,8 @@ async function handleRequest(url, optionParams = url.searchParams) {
   }
 
   // Check if plugin has an action handler
-  if (typeof scoreboard.handleAction !== 'function' && action !== 'saveOptions') {
+  const isGeneric = action === 'saveOptions' || INSTANCE_ACTIONS.includes(action);
+  if (typeof scoreboard.handleAction !== 'function' && !isGeneric) {
     return json({
       success: false,
       error: 'no_action_handler',
@@ -101,7 +111,7 @@ async function handleRequest(url, optionParams = url.searchParams) {
       if (result.success) {
         result = {
           ...result,
-          message: `Saved defaults for ${result.savedKeys.length} option(s).`,
+          message: scoreboard.config.instanceOf ? `${scoreboard.config.instanceName} was saved.` : `Saved defaults for ${result.savedKeys.length} option(s).`,
           refreshRegistry: true,
           refreshData: true
         };
@@ -111,6 +121,14 @@ async function handleRequest(url, optionParams = url.searchParams) {
           message: result.message || `Could not save defaults: ${result.error}`
         };
       }
+    } else if (action === 'createInstance') {
+      result = await scoreboardRegistry.createInstance(pluginName, options.instanceName);
+    } else if (action === 'copyInstance') {
+      result = await scoreboardRegistry.copyInstance(pluginName, options.instanceName, options, options.fop || '');
+    } else if (action === 'downloadInstance') {
+      result = scoreboardRegistry.downloadInstance(pluginName);
+    } else if (action === 'deleteInstance') {
+      result = await scoreboardRegistry.deleteInstance(pluginName);
     } else {
       result = await scoreboard.handleAction({ action, options });
     }

@@ -15,6 +15,8 @@
  * discovered at runtime via filesystem scan (Node.js only).
  *
  * Drop-ins: what the user puts in the plugins folder, prepared by plugin-loader.js. They are read again when they change.
+ *
+ * Instances: the settings and files of each competition, for the plugins that have some. See plugin-instances.js.
  */
 
 import { bumpCacheEpoch } from './cache-epoch.js';
@@ -22,10 +24,11 @@ import { competitionHub } from './competition-hub.js';
 import { pluginsFolder, userPluginFolder, userPluginPath } from './folders.js';
 import { importFile } from './native-import.js';
 import { dropinErrors, dropinPlugins, refreshDropins } from './plugin-loader.js';
-import { inheritCoreConfig, isHidden, pageTypes } from './plugin-delegation.js';
+import { inheritCoreConfig, isCore, pageTypes } from './plugin-delegation.js';
+import { createInstance, deleteInstance, fileEntries, instancePath, instanceZip, listInstances } from './plugin-instances.js';
 import { protectStoredSecrets, revealSecretDefault, savedOptionEntries, writeOverrideFile } from './override-secrets.js';
 import { existsSync, readFileSync, readdirSync, statSync } from 'fs';
-import { dirname, resolve, join } from 'path';
+import { basename, dirname, resolve, join } from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
 import JSON5 from 'json5';
 
@@ -103,6 +106,9 @@ function baseConfigOf(config) {
 	const baseConfigModule = standardConfigAt(config.delegateTo) || dropinAt(config.delegateTo)?.configModule;
 	return baseConfigModule?.default || baseConfigModule || null;
 }
+
+/** the helpers of a plugin of the build or of the plugins folder */
+const helpersAt = (pluginPath) => dropinAt(pluginPath)?.helpersModule || helperModules[`../../plugins/${pluginPath}/helpers.data.js`];
 
 /** the folder of a plugin, for the plugins that serve files of their own */
 function pluginDirectory(pluginPath, runtimePaths = null) {
@@ -263,6 +269,8 @@ class ScoreboardRegistry {
 		this.dropinRefresh = Promise.resolve();  // The refreshes are done one after the other
 		this.refusedDropins = [];
 		this.extendedPlugins = new Set();  // Standard plugins changed by a config.js of the user
+		this.instanceSignatures = new Map();  // Type of an instance -> signature of its settings when it was registered
+		this.refusedInstances = [];
 	}
 
 	/**
@@ -331,7 +339,11 @@ class ScoreboardRegistry {
 	refreshDropins() {
 		this.dropinRefresh = this.dropinRefresh
 			.then(async () => {
-				if (await refreshDropins()) await this.registerDropins();
+				if (await refreshDropins()) {
+					await this.registerDropins();
+					this.instanceSignatures.clear();  // their plugin may be different
+				}
+				await this.registerInstances();
 			})
 			.catch((err) => console.error('[ScoreboardRegistry] Could not read the plugins folder:', err));
 		return this.dropinRefresh;
@@ -373,9 +385,95 @@ class ScoreboardRegistry {
 		}
 	}
 
+	/** Register the instances that are new or changed, and forget those that are gone. */
+	async registerInstances() {
+		this.refusedInstances = [];
+		const present = new Set();
+		for (const core of this.getAllScoreboards().filter(({ config }) => config?.instances)) {
+			const plugin = core.config.instances;
+			for (const { folderName, folder, name, signature, error } of listInstances(plugin)) {
+				const type = `${plugin}/${folderName}`;
+				if (error) {
+					this.refusedInstances.push({ plugin: instancePath(plugin, folderName), message: error });
+					continue;
+				}
+				present.add(type);
+				if (this.instanceSignatures.get(type) === signature) continue;
+				await this.registerScoreboard(instancePath(plugin, folderName), type, {
+					dropin: true,
+					sourceDir: folder,
+					helpersModule: null,
+					configModule: { default: {
+						name: `${name} - ${core.config.name}`, instanceOf: core.type, instanceName: name, delegateTo: core.pluginPath
+					} }
+				});
+				this.instanceSignatures.set(type, signature);
+			}
+		}
+		for (const [type, { config, parentType }] of Array.from(this.scoreboards)) {
+			if (config?.instanceOf && !present.has(parentType || type)) this.scoreboards.delete(type);
+		}
+		for (const type of this.instanceSignatures.keys()) {
+			if (!present.has(type)) this.instanceSignatures.delete(type);
+		}
+	}
+
+	/** Create an instance of the plugin `type`, from its template. */
+	async createInstance(type, name) {
+		const core = this.scoreboards.get(type);
+		const plugin = core?.config?.instances;
+		const templateEntries = plugin && helpersAt(core.pluginPath)?.templateEntries;
+		if (!templateEntries) return { success: false, message: `${type} has no instances` };
+		const result = createInstance(plugin, { name, entries: await templateEntries() });
+		if (result.success) await this.refreshDropins();
+		return result;
+	}
+
+	/**
+	 * Copy an instance under a new name: its files, and its settings with the values given on top. What is saved for the
+	 * instance itself does not change.
+	 */
+	async copyInstance(type, name, values = {}, fop = '') {
+		const source = this.instanceAt(type);
+		if (!source) return { success: false, message: `${type} is not an instance` };
+		const stored = this.storedOptions(source.pluginPath);
+		const { payload } = savedOptionEntries(source.config.options, stored.entries, values, fop);
+		const result = createInstance(this.scoreboards.get(source.config.instanceOf).config.instances, {
+			name, entries: fileEntries(source.runtimePaths.sourceDir), options: payload.options
+		});
+		if (result.success) await this.refreshDropins();
+		return result;
+	}
+
+	/** Delete an instance: its settings and its files. */
+	async deleteInstance(type) {
+		const source = this.instanceAt(type);
+		if (!source) return { success: false, message: `${type} is not an instance` };
+		const result = deleteInstance({ folder: source.runtimePaths.sourceDir, name: source.config.instanceName });
+		if (result.success) await this.refreshDropins();
+		return result;
+	}
+
+	/** An instance as a zip file, for another tracker: what is saved, without the passwords. */
+	downloadInstance(type) {
+		const source = this.instanceAt(type);
+		if (!source) return { success: false, message: `${type} is not an instance` };
+		const folder = source.runtimePaths.sourceDir;
+		const folderName = basename(folder);
+		const plugin = this.scoreboards.get(source.config.instanceOf).config.instances;
+		const secretKeys = source.config.options.filter((option) => option.type === 'password').map((option) => option.key);
+		const zip = instanceZip(plugin, { folderName, folder, name: source.config.instanceName }, secretKeys);
+		return { success: true, binary: true, buffer: zip.toString('base64'), contentType: 'application/zip', filename: `${plugin}-${folderName}.zip` };
+	}
+
+	instanceAt(type) {
+		const scoreboard = this.scoreboards.get(type);
+		return scoreboard?.config?.instanceOf && !scoreboard.isSubPage ? scoreboard : null;
+	}
+
 	/** What is wrong in the plugins folder, for the home page */
 	getDropinProblems() {
-		return [...dropinErrors(), ...this.refusedDropins.map((refused) => ({ ...refused, previousInUse: false }))];
+		return [...dropinErrors(), ...[...this.refusedDropins, ...this.refusedInstances].map((refused) => ({ ...refused, previousInUse: false }))];
 	}
 
 	/** Where the browser finds the pages of a scoreboard: those of a drop-in, or null for the pages in the build */
@@ -504,8 +602,8 @@ class ScoreboardRegistry {
 			}
 
 			const baseConfig = baseConfigOf(config);
-			const extendsCore = isHidden(baseConfig);
-			config = clonePluginConfig(extendsCore ? inheritCoreConfig(baseConfig, config) : config);
+			const extendsCore = isCore(baseConfig);
+			config = clonePluginConfig(extendsCore ? inheritCoreConfig(this.withUserChanges(config.delegateTo, baseConfig), config) : config);
 			const runtimeConfigOverride = loadRuntimeConfigOverride(pluginPath);
 			if (runtimeConfigOverride) {
 				protectStoredSecrets(runtimeConfigOverride, config);
@@ -592,7 +690,7 @@ class ScoreboardRegistry {
 			console.log(`[ScoreboardRegistry] Registered: ${type} (path: ${pluginPath}${runtimePaths ? ', runtime' : ''}${actionHandler ? ', has actions' : ''})`);
 
 			// Register additional pages if config declares them; those of a core are registered by its extensions
-			if (!isHidden(config) && config.pages && Array.isArray(config.pages)) {
+			if (!isCore(config) && config.pages && Array.isArray(config.pages)) {
 				for (const page of config.pages) {
 					if (!page.key || !page.component) {
 						console.warn(`[ScoreboardRegistry] ${type}: invalid page entry (missing key or component)`);
@@ -632,6 +730,13 @@ class ScoreboardRegistry {
 		}
 	}
 
+	/** the configuration of a standard plugin, with the changes made by the config.js that the user has under its name */
+	withUserChanges(pluginPath, config) {
+		if (!this.extendedPlugins.has(pluginPath)) return config;
+		const own = dropinAt(userPluginPath(pluginPath)).configModule;
+		return extendStandardConfig(config, own.default || own);
+	}
+
 	/**
 	 * Get scoreboard by type
 	 */
@@ -662,14 +767,9 @@ class ScoreboardRegistry {
 
 		const writePath = overridePathOf(scoreboard.pluginPath);
 
-		// what is saved already, as stored (secrets still encrypted): the values of the other platforms are kept
-		const stored = new Map();
+		let stored;
 		try {
-			if (existsSync(writePath)) {
-				for (const entry of JSON5.parse(readFileSync(writePath, 'utf8'))?.options || []) {
-					if (entry?.key) stored.set(entry.key, entry);
-				}
-			}
+			stored = this.storedOptions(scoreboard.pluginPath);
 		} catch (err) {
 			return { success: false, error: 'read_failed', message: `Could not read ${writePath}: ${err.message}` };
 		}
@@ -677,7 +777,7 @@ class ScoreboardRegistry {
 		let savedKeys;
 		let payload;
 		try {
-			({ savedKeys, payload } = savedOptionEntries(declaredOptions, stored, suppliedOptions, fop));
+			({ savedKeys, payload } = savedOptionEntries(declaredOptions, stored.entries, suppliedOptions, fop));
 		} catch (err) {
 			return { success: false, error: 'encryption_failed', message: `Could not encrypt a saved secret: ${err.message}` };
 		}
@@ -687,12 +787,22 @@ class ScoreboardRegistry {
 		}
 
 		try {
-			writeOverrideFile(writePath, payload);
+			writeOverrideFile(writePath, { ...stored.settings, ...payload });
 		} catch (err) {
 			return { success: false, error: 'write_failed', message: err.message };
 		}
 
 		return { success: true, path: writePath, savedKeys };
+	}
+
+	/**
+	 * What is saved for a plugin, as stored (secrets still encrypted): the entries by key, which have the values of all the
+	 * platforms, and what the file has besides the options, such as the name of an instance.
+	 */
+	storedOptions(pluginPath) {
+		const path = overridePathOf(pluginPath);
+		const { options = [], ...settings } = (existsSync(path) && JSON5.parse(readFileSync(path, 'utf8'))) || {};
+		return { settings, entries: new Map(options.filter((entry) => entry?.key).map((entry) => [entry.key, entry])) };
 	}
 
 	/**

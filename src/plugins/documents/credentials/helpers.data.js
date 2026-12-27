@@ -6,26 +6,21 @@
  * layout is built once; cells containing ${...} expressions are evaluated for
  * each person.
  *
- * Everything here is for the extensions of this core: createHelpers gives each its own templates (see template-files.js).
+ * Each competition has its own templates: createHelpers gives its helpers (see template-files.js).
  */
 
 import { spawn } from 'child_process';
-import { existsSync, readFileSync, statSync } from 'fs';
+import { readFileSync, statSync } from 'fs';
 import path from 'path';
 import { competitionHub } from '$lib/server/competition-hub.js';
-import { pluginsFolder, userPluginFolder } from '$lib/server/folders.js';
-import { createPluginFolder, extensionFolderName, filesFolderOf, pluginZip, savePluginFile } from '$lib/server/plugin-files.js';
+import { filesFolderOf, savePluginFile } from '$lib/server/plugin-files.js';
 import { buildLayout } from './xlsx-layout.js';
-import { extensionFiles, saveBackground, standardFiles } from './template-files.js';
-import { copyEntries } from './extension-copy.js';
+import { competitionFiles, saveBackground } from './template-files.js';
 import { evaluateTemplate, hasExpression, splitTemplate } from './expressions.js';
 import { buildCredentialContext, ImageValue } from './credential-data.js';
 import { toDate, toLocaleTag } from './filters.js';
 
-/** the extension of the build, with the standard templates */
-const STANDARD_EXTENSION = 'credentials-default';
-/** the end of the names of the others: a name is used by only one plugin, and a meet can have several */
-const NAME_SUFFIX = 'credentials';
+export { templateEntries } from './template-files.js';
 
 const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
@@ -186,7 +181,7 @@ function fillBadge(blocks, variables, locale) {
 }
 
 /**
- * @param {import('./template-files.js').TemplateFiles} files - the templates of the extension
+ * @param {import('./template-files.js').TemplateFiles} files - the templates of the competition
  * @param {object} options - per section: print, template, filters (see SECTIONS);
  *   pageLayout, includeBackground, cutMarks, language, showGrid
  */
@@ -260,7 +255,7 @@ function backgroundAddress(files) {
 function backgroundUploads(files) {
 	const background = files.background();
 	return {
-		background: { url: backgroundAddress(files), status: background?.name || 'None', canDownload: Boolean(background), canUpload: Boolean(files.folder) }
+		background: { url: backgroundAddress(files), status: background?.name || 'None', canDownload: Boolean(background), canUpload: true }
 	};
 }
 
@@ -294,22 +289,12 @@ function selectedTemplateOption(options) {
  *   sessions, teams and federations, for the checkbox list filters
  * - downloadTemplate: the selected template file
  * - listUploads, downloadUpload: the background picture, for the Background tab
- * - copyAsPlugin: a copy of the extension in the plugins folder, for the competition named meetName
- * - downloadAsPlugin: the same as a zip file, for another tracker
- * and for the extensions of the plugins folder, whose files can be changed:
  * - openTemplate: open the selected template in Excel (tracker running on this computer)
  * - uploadTemplate: save an uploaded template (fileName, fileContent in base64)
  * - uploadFile: use an uploaded picture as the background
  */
-async function runAction({ name, directory, files }, action, options) {
+async function runAction(files, action, options) {
 	const selected = () => templateName(files, options[selectedTemplateOption(options)]);
-	const competitionName = () => competitionHub.getDatabaseState()?.competition?.name;
-	// the copy of the standard extension has a config.js of its own
-	const configFile = files.folder ? path.join(directory, 'config.js') : null;
-
-	if (['openTemplate', 'uploadTemplate', 'uploadFile'].includes(action) && !files.folder) {
-		return { success: false, message: 'The standard templates cannot be changed. Use Copy as new plugin to have your own.' };
-	}
 
 	switch (action) {
 		case 'listChoices':
@@ -336,21 +321,6 @@ async function runAction({ name, directory, files }, action, options) {
 				fileName: String(options.fileName || ''), content: Buffer.from(String(options.fileContent || ''), 'base64'), overwrite: options.overwrite
 			});
 			return result.success ? { ...result, uploads: backgroundUploads(files) } : result;
-		}
-
-		case 'copyAsPlugin': {
-			const meetName = String(options.meetName ?? '').trim() || competitionName();
-			const folderName = extensionFolderName(meetName, NAME_SUFFIX);
-			const folder = path.join(pluginsFolder(), folderName);
-			if (existsSync(folder)) return { success: false, message: `There is already a plugin named ${folderName}. Please give another name.` };
-			createPluginFolder(folder, copyEntries({ meetName, configFile, rename: true, files }));
-			return { success: true, message: `The new credentials are on the home page. Their files are in ${folder}`, refreshData: true };
-		}
-
-		case 'downloadAsPlugin': {
-			const folderName = files.folder ? name : extensionFolderName(competitionName(), NAME_SUFFIX);
-			const zip = pluginZip(folderName, copyEntries({ meetName: competitionName(), configFile, files }));
-			return { success: true, binary: true, buffer: zip.toString('base64'), contentType: 'application/zip', filename: `${folderName}.zip` };
 		}
 
 		case 'openTemplate': {
@@ -387,14 +357,14 @@ async function runAction({ name, directory, files }, action, options) {
 }
 
 /**
- * The helpers of one extension.
+ * The helpers of the credentials of one competition.
  * @param {Function|null} _calculateScore not used: for the team scoreboard
- * @param {{ name: string, directory?: string, userDirectory?: string }} extension the extension, as given by the registry
+ * @param {{ directory: string }} competition its folder, as given by the registry
  */
-export function createHelpers(_calculateScore, { name, userDirectory = userPluginFolder(name), directory = userDirectory }) {
-	const files = name === STANDARD_EXTENSION ? standardFiles() : extensionFiles(filesFolderOf(userDirectory));
+export function createHelpers(_calculateScore, { directory }) {
+	const files = competitionFiles(filesFolderOf(directory));
 	return {
 		getScoreboardData: (_fopName, options = {}) => getCredentials(files, options),
-		handleAction: ({ action, options = {} }) => runAction({ name, directory, files }, action, options)
+		handleAction: ({ action, options = {} }) => runAction(files, action, options)
 	};
 }

@@ -206,7 +206,7 @@ You can also describe a scoreboard from scratch.
 > 
 > Look at the existing lifting-order plugin for styling patterns.
 >
-> **Note:** delegation examples (using `delegateTo` / `createHelpers`) live in `src/plugins/teams/team-scoreboard/` — currently **only** `teams/team-scoreboard`, and `documents/credentials-core` for credential cards, can be extended. Other scoreboards (including `lifting-order`) are display-focused and do not provide `delegateTo`-style extension points.
+> **Note:** delegation examples (using `delegateTo` / `createHelpers`) live in `src/plugins/teams/team-scoreboard/` — currently **only** `teams/team-scoreboard` can be extended. The credentials have a copy of their settings for each competition instead (see [One copy per competition](#one-copy-per-competition)). Other scoreboards (including `lifting-order`) are display-focused and do not provide `delegateTo`-style extension points.
 >
 **What the agent creates:**
 1. `src/plugins/top-lifters/config.js` - With the `limit` option
@@ -336,6 +336,24 @@ const result = savePluginFile({
 
 The answer can be returned as it is: it has `success`, a `message`, and `error: 'file_exists'` when the user has to confirm.
 Anyone who can open Tracker can read `files/`.
+
+#### One copy per competition
+
+A plugin can have a copy of its settings and files for each competition. Its card then has a list of competitions and a
+**New** button, and its options have **Save**, **Copy As New**, **Download** and **Delete**. Tracker does all this; the plugin gives:
+
+- `instances: '<plugin>'` in `config.js`: the name of its folder in `plugins/`, and the start of the addresses;
+- `templateEntries()` in `helpers.data.js`: the files that a new competition starts with, as `[{ name: 'files/<name>', content }]`;
+- `createHelpers(_, { directory })` in `helpers.data.js`: the helpers of one competition, given its folder.
+
+| | For the competition `summer-cup` of `credentials` |
+|---|---|
+| name and saved settings | `plugins/credentials/instances/summer-cup/config-override.json5` |
+| files | `plugins/credentials/instances/summer-cup/files/` |
+| page | `/credentials/summer-cup` |
+| address of a file | `/local/credentials/summer-cup/files/<name>` |
+
+There is no code in these folders. See `src/plugins/documents/credentials/` for an example.
 
 ### `helpers.data.js` - Server-Side Processing
 

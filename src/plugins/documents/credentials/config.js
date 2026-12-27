@@ -1,6 +1,6 @@
 /**
- * Credentials Core: the code, the options and the page of the credentials, used through its extensions: credentials-default, with
- * the standard templates, and those of the meets, in the plugins folder, with their own.
+ * Credentials: the accreditation badges. Each competition has its own settings, Excel templates and background, in
+ * plugins/credentials/instances/<competition>/. A new one starts with the files of template/.
  */
 
 // One tab per kind of badge; template buttons act on the template of their tab
@@ -94,7 +94,7 @@ function sectionOptions(section) {
 			refreshButton: false,
 			actions: templateActions(section),
 			...tab,
-			description: 'Excel template for these badges. To change the standard templates, use Copy as new plugin.'
+			description: 'Excel template for these badges'
 		},
 		// filters at the bottom of the tab; all the filled ones must match.
 		// Filters with choices are checkbox lists filled from the competition data.
@@ -123,13 +123,13 @@ function sectionOptions(section) {
 
 export default {
 	// Display name
-	name: 'Credentials Core',
+	name: 'Credentials',
 
 	// Description for AI assistants
-	description: 'The accreditation badges, used through its extensions: the default one, and one per meet',
+	description: 'Accreditation badges for athletes, coaches and officials, laid out from Excel templates and filled from the competition data.',
 
-	// no card and no page of its own: the extensions inherit everything below
-	hidden: true,
+	// one per competition: the folder in plugins/, and the start of the addresses. They inherit everything below
+	instances: 'credentials',
 
 	// Category for grouping in the UI
 	category: 'documents',
@@ -210,22 +210,6 @@ export default {
 	uploadsLabel: 'Background',
 	uploads: [
 		{ key: 'background', label: 'Background picture', accept: '.svg,.png,.jpg,.jpeg' }
-	],
-
-	modalActions: [
-		{
-			action: 'copyAsPlugin',
-			label: 'Copy as new plugin',
-			title: 'Make a copy of these credentials for a meet, with templates and a background that can be changed',
-			prompt: { key: 'meetName', question: 'Name of the competition for the new credentials:', default: 'competitionName' },
-			closeModalOnSuccess: true
-		},
-		{
-			action: 'downloadAsPlugin',
-			label: 'Download as plugin',
-			title: 'Download a copy of these credentials, for another tracker (zip file, to unpack in its plugins folder)',
-			download: true
-		}
 	],
 
 	// The options dialog stays open after Open, to print other badges

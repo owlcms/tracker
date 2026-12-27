@@ -29,9 +29,9 @@ describe('the user folder', () => {
 	});
 
 	it('receives the settings that are saved, at the path of the plugin', () => {
-		const result = scoreboardRegistry.saveOptionDefaults('credentials-default', { cutMarks: true });
-		expect(result).toMatchObject({ success: true, path: join(plugins, 'credentials-default/config-override.json5') });
-		expect(readFileSync(result.path, 'utf8')).toContain('cutMarks');
+		const result = scoreboardRegistry.saveOptionDefaults('team-scoreboard', { language: 'fr' });
+		expect(result).toMatchObject({ success: true, path: join(plugins, 'team-scoreboard/config-override.json5') });
+		expect(readFileSync(result.path, 'utf8')).toContain('language');
 	});
 
 	it('has the name of each standard plugin, without the folder that groups them', () => {

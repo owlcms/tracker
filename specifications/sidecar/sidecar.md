@@ -25,6 +25,7 @@ Tracker.
 | drop-in | anything the user puts in the plugins folder |
 | full plugin | a drop-in with its own pages, such as books |
 | extension | a drop-in that uses the pages of another plugin, or adds files to a standard one |
+| instance | the settings and files of one competition, for a plugin that has a copy of them for each |
 
 ## Folders
 
@@ -64,7 +65,7 @@ Files that users have today are moved once. The release notes give this table:
 
 | Today | New place, in `plugins/` |
 |---|---|
-| `local/credentials/*.xlsx` | `files/` in the folder of an extension, such as `mymeet-credentials/` |
+| `local/credentials/*.xlsx` | `credentials/instances/<competition>/files/`, once the competition is created with **New** |
 | `local/obs/*.json` | `OBS/stream-core/templates/` |
 | `extensions/<name>/` | `<name>/`, as released again |
 | `src/plugins/<path>/config-override.json5` | `<name>/config-override.json5`, such as `medal-count/` |
@@ -73,22 +74,23 @@ Files that users have today are moved once. The release notes give this table:
 | HTML pages added in `local/`, with their pictures | `pages/` |
 
 The address of the pages does not change: `/local/<name>.html`. Tracker looks in `cache/`, then in `plugins/pages/`. The
-files that the user uploads to a plugin are in the `files/` folder of the plugin, and are at `/local/<plugin>/files/<name>`.
+files that the user uploads to a plugin are in the `files/` folder of the plugin, and are at `/local/<plugin>/files/<name>`,
+or `/local/<plugin>/<instance>/files/<name>`.
 Nothing else in `plugins/`, and nothing in `cache/plugins/`, can be read at a `/local/` address.
 
 The `img("name")` function of the credential cards is removed, with its folder `local/img`. No standard template uses it.
 
 ## What users put in the plugins folder
 
-What changes a standard plugin is in a folder with the name of that plugin, which is also its address: `credentials-default/`,
+What changes a standard plugin is in a folder with the name of that plugin, which is also its address: `credentials/`,
 `medal-count/`, `team-scoreboard/`. The folders that group the plugins in the sources are not used: users cannot know them.
 
 | To | Add |
 |---|---|
 | add books | `books/` |
-| add OBS | `OBS/stream-core/` and `OBS/stream-default/` |
-| add an OBS design for a meet | `mymeet/config.js` with `delegateTo: 'OBS/stream-core'`, and `mymeet/files/` |
-| have credential card templates for a meet | `mymeet-credentials/`, from **Copy as new plugin** in the options of Credentials (default) |
+| add OBS | `OBS/stream-core/` |
+| have the settings and graphics of OBS for a meet | `OBS/instances/mymeet/`, from **New** on the Stream Control card |
+| have credential card templates for a meet | `credentials/instances/mymeet/`, from **New** on the Credentials card |
 | change the name, options or scoring of a standard plugin | `<name>/config.js`, such as `medal-count/config.js` |
 
 How a folder is understood:
@@ -98,6 +100,7 @@ How a folder is understood:
 | name of a standard plugin, with or without `config.js` | extends that plugin |
 | other path, `config.js` with `delegateTo` | extension, with its own name and address |
 | other path, `config.js` without `delegateTo` | full plugin |
+| `<plugin>/instances/<name>` | instance. A `config.js` there is never read |
 
 - The name of the last folder is the address of the plugin, as today. Two plugins with the same name are an error: the
   second is refused, and the message names both paths. Today, the last one wins without a message.
@@ -111,7 +114,7 @@ not have comes first. A separate Tracker is mainly for scoreboards, often remote
 
 | Section | Plugins | Position in the sidecar | Position in a separate Tracker |
 |---|---|---|---|
-| Documents | credentials-default, medal count, referee assignments, books when added | 1 | 4 |
+| Documents | credentials, medal count, referee assignments, books when added | 1 | 4 |
 | Video | celebrations, OBS when added | 2 | 5 |
 | Jury | replays | 3 | hidden |
 | Team Scoreboards | team rankings, team scoreboard | 4 | 2 |
@@ -136,24 +139,36 @@ use.
 Permanent fixes are made afterwards in the original plugin, and released. A new delivery replaces the folder: edits made on
 site are not merged. Settings saved in the folder are lost too, unless their `config-override.json5` files are copied first.
 
-## Templates
+## Templates and instances
 
-The credential cards are the first case. There are three parts:
+Some plugins are set up for each competition, with files that the user changes. They have one card, with a list of
+competitions. Each competition is an instance: a copy of the files and of the settings. The credentials and OBS
+work this way.
 
-| Part | Where | Templates |
+| Part | Credentials | OBS |
 |---|---|---|
-| `credentials-core` | in the build, hidden | none: it has the code, the options and the page |
-| `credentials-default` | in the build | the standard ones, which can be downloaded and not changed |
-| `mymeet-credentials` | `plugins/mymeet-credentials/` | its own, in `files/`, which can be changed, opened in Excel and uploaded |
+| the code, the options and the pages | in the build, `documents/credentials` | `plugins/OBS/stream-core/` |
+| the template: what a new instance starts with | `template/` next to the code | `template/` next to the code |
+| an instance: `config-override.json5` and `files/` | `plugins/credentials/instances/<competition>/` | `plugins/OBS/instances/<competition>/` |
 
-- The last two are extensions of the core, and do not depend on each other. An extension uses only its own files.
-- **Copy as new plugin** asks for the name of the competition and creates the extension in `plugins/`, with a `config.js` and
-  the templates and background in use. It never replaces a plugin. The saved settings are not copied, because they can
-  contain filters for another meet.
-- **Download as plugin** gives the same as a zip, for another Tracker.
-- The name ends with `-credentials`, because a plugin name is used only once and a meet can also have an OBS design.
-- Tracker puts no template in `plugins/` by itself. Corrections to the standard templates come with updates, and those of an
-  extension are never changed.
+The user does not see the template on the home page.
+
+- A plugin declares `instances: 'credentials'` in its `config.js`: its folder in `plugins/`, and the start of the addresses,
+  `/credentials/<competition>`. The plugin itself has no page. Two plugins can have instances with the same name.
+- An instance has no code, only settings and files. The loader ignores `instances/`. The folders are read again when the home
+  page or a page is opened, so an instance can be unpacked or deleted while Tracker runs.
+- The name typed by the user is `name` in `config-override.json5`. Without it, the name of the folder is used.
+- **New** creates an instance from the template, selects it and opens its options. It never replaces one.
+- **Options** always starts from what is saved. **Open**, in the options, uses what is on the screen. **Save** saves it.
+  **Close** only closes. Files are uploaded immediately. **Open**, on the card, uses what is saved.
+- **Copy As New** saves what is on the screen under a new name, with the files. The dialog stays on the original, whose saved
+  settings do not change.
+- **Download** gives an instance as a zip, for the `plugins/` folder of another Tracker, without the passwords.
+- **Delete**, in the options, deletes the folder of the instance after a confirmation. There is no undo.
+- Corrections to the template come with updates, and are for new instances only.
+- An update of OBS replaces `OBS/stream-core/`, never the whole `OBS/` folder: the competitions are in `OBS/instances/`.
+
+Extensions stay as they are for the plugins that others change with code, such as `teams/team-scoreboard`.
 
 ## Saved settings
 
@@ -341,8 +356,8 @@ OBS, replays and other plugins that reach equipment at the venue need a separate
 | Plugin | Change |
 |---|---|
 | all | find their files relative to their own folder. `src/plugins/...` paths do not exist in an installation |
-| OBS | two such paths: the default graphics in `stream-core/helpers.data.js`, and the templates in `stream-core/lib/scene-provisioner.js` |
-| OBS | the graphics are in `files/` in the folder of each extension |
+| OBS | two such paths: the template graphics in `stream-core/helpers.data.js`, and the templates in `stream-core/lib/scene-provisioner.js` |
+| OBS | the graphics are in `files/` in the folder of each competition |
 | checkpoints | uses the common place for saved settings. Today it writes in `src/plugins/` |
 | OBS | user templates come from the plugins folder and win over the standard ones. Today the standard one wins |
 
