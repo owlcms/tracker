@@ -1,4 +1,5 @@
 <script>
+  import { isSent } from '$lib/plugin-instances.js';
   import '$lib/styles/lumo-ui.css';
   import { colorScheme, initColorScheme, toggleColorScheme } from '$lib/theme.js';
   import { browser } from '$app/environment';
@@ -592,8 +593,8 @@
       if (optionConfig?.type === 'password') return;
       const defaultValue = optionConfig?.default;
       
-      // Only include in URL if value is different from default and not empty
-      if (value !== defaultValue && value !== undefined && value !== null && (value !== '' || optionConfig?.type === 'select')) {
+      // Only include in URL if value is different from default; a field that was emptied is different too
+      if (value !== defaultValue && isSent(optionConfig, value)) {
         params.append(key, value);
       }
     });
@@ -671,10 +672,10 @@
     params.append('plugin', pluginType);
     params.append('action', action);
     
-    // Empty passwords and select values override saved defaults.
+    // Empty values override saved defaults.
     Object.entries(options).forEach(([key, value]) => {
       const optionConfig = data.scoreboards.find((scoreboard) => scoreboard.type === pluginType)?.options?.find((option) => option.key === key);
-      if (value !== undefined && value !== null && (value !== '' || optionConfig?.type === 'password' || optionConfig?.type === 'select')) {
+      if (isSent(optionConfig, value)) {
         bodyValues[key] = value;
       }
     });
