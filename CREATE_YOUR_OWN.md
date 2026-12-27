@@ -292,6 +292,14 @@ file-picker filter), and `maxFileBytes` (the maximum file size in bytes).
 The server-side action receives `fileName` and base64 `fileContent` and must
 independently validate the file, size, destination, and permissions.
 
+An option with `type: 'ordered-list'` uses the same `refreshAction` and
+`actions` as a select, but lets users add, remove, and reorder any number of
+entries, including duplicates. Its value is a JSON-encoded array of nonempty
+strings, such as `["intro.mp4","sponsor.mp4"]`; use `'[]'` for the default.
+An upload action can append a file by returning the updated encoded list in
+`optionValues`. Values and choices remain strings, so filenames containing
+commas are supported.
+
 An upload action may set `confirmOverwrite: true`. On an initial request it
 receives `overwrite: false`; if it returns `{ success: false, error:
 'file_exists' }`, Tracker asks for confirmation and retries the same file with
