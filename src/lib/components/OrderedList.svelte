@@ -37,11 +37,13 @@
 	<ol class="ordered-list" aria-label={label}>
 		{#each items as item, index}
 			<li>
-				<span>{itemLabel(item)}</span>
-				<div class="ordered-list-buttons">
-					<button type="button" class="lumo-btn lumo-btn-secondary" aria-label="Move {item} up" disabled={disabled || index === 0} on:click={() => update(moveOrderedItem(items, index, -1))}>↑</button>
-					<button type="button" class="lumo-btn lumo-btn-secondary" aria-label="Move {item} down" disabled={disabled || index === items.length - 1} on:click={() => update(moveOrderedItem(items, index, 1))}>↓</button>
-					<button type="button" class="lumo-btn lumo-btn-secondary" aria-label="Remove {item}" disabled={disabled} on:click={() => update(items.filter((_, i) => i !== index))}>✕</button>
+				<div class="ordered-list-row">
+					<span>{itemLabel(item)}</span>
+					<div class="ordered-list-buttons">
+						<button type="button" class="lumo-btn lumo-btn-secondary" aria-label="Move {item} up" disabled={disabled || index === 0} on:click={() => update(moveOrderedItem(items, index, -1))}>↑</button>
+						<button type="button" class="lumo-btn lumo-btn-secondary" aria-label="Move {item} down" disabled={disabled || index === items.length - 1} on:click={() => update(moveOrderedItem(items, index, 1))}>↓</button>
+						<button type="button" class="lumo-btn lumo-btn-secondary" aria-label="Remove {item}" disabled={disabled} on:click={() => update(items.filter((_, i) => i !== index))}>✕</button>
+					</div>
 				</div>
 			</li>
 		{/each}
@@ -60,8 +62,9 @@
 <style>
 	.ordered-list { padding-left: 1.75rem; }
 	.ordered-list li { padding: .25rem 0; }
-	.ordered-list li span { overflow-wrap: anywhere; }
-	.ordered-list-buttons { display: inline-flex; gap: .25rem; margin-left: .5rem; }
+	.ordered-list-row { display: flex; align-items: center; gap: .5rem; }
+	.ordered-list-row span { min-width: 0; overflow-wrap: anywhere; }
+	.ordered-list-buttons { display: inline-flex; flex-shrink: 0; gap: .25rem; margin-left: auto; }
 	.ordered-list-add { display: flex; gap: .5rem; align-items: center; }
 	.ordered-list-add select { min-width: 0; flex: 1; }
 </style>
