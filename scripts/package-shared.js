@@ -372,75 +372,6 @@ function listDirectoryNames(rootDir) {
     .sort((a, b) => a.localeCompare(b));
 }
 
-function readGitSubmodules(gitmodulesPath = '.gitmodules') {
-  if (!fs.existsSync(gitmodulesPath)) return [];
-
-  const gitmodules = fs.readFileSync(gitmodulesPath, 'utf8');
-  const matches = [...gitmodules.matchAll(/\[submodule "([^"]+)"\][\s\S]*?path = ([^\r\n]+)/g)];
-
-  return matches.map(([, name, submodulePathRaw]) => {
-    const submodulePath = submodulePathRaw.trim();
-    let type = 'other';
-    let topLevel = null;
-
-    if (submodulePath.startsWith('src/plugins/')) {
-      type = 'plugin';
-      topLevel = submodulePath.split(/[\\/]/)[2] || null;
-    } else if (submodulePath.startsWith('extensions/')) {
-      type = 'extension';
-      topLevel = submodulePath.split(/[\\/]/)[1] || null;
-    }
-
-    return {
-      kind: 'submodule',
-      name,
-      path: submodulePath,
-      type,
-      topLevel,
-      baseName: path.basename(submodulePath)
-    };
-  });
-}
-
-// Separately cloned repositories under src/plugins or extensions that are not registered in .gitmodules.
-function discoverNestedCheckouts() {
-  const submodulePaths = new Set(readGitSubmodules().map((submodule) => submodule.path));
-  const roots = [
-    { rootDir: path.join('src', 'plugins'), type: 'plugin' },
-    { rootDir: 'extensions', type: 'extension' }
-  ];
-
-  return roots.flatMap(({ rootDir, type }) => listDirectoryNames(rootDir)
-    .map((dir) => ({ dir, checkoutPath: path.join(rootDir, dir).split(path.sep).join('/') }))
-    .filter(({ checkoutPath }) => !submodulePaths.has(checkoutPath)
-      // a folder in a clone, a file in a worktree
-      && fs.existsSync(path.join(checkoutPath, '.git')))
-    .map(({ dir, checkoutPath }) => ({
-      kind: 'checkout',
-      name: checkoutPath,
-      path: checkoutPath,
-      type,
-      topLevel: dir,
-      baseName: dir
-    })));
-}
-
-function discoverSeparateRepos() {
-  return [...readGitSubmodules(), ...discoverNestedCheckouts()];
-}
-
-function normalizeRequestedSubmodules(selectedSubmodules = []) {
-  return selectedSubmodules
-    .map((item) => item.replace(/^[.][\\/]/, '').replace(/^src\/plugins[\\/]/, '').replace(/^extensions[\\/]/, '').trim())
-    .filter(Boolean);
-}
-
-function normalizeRequestedPlugins(selectedPlugins = []) {
-  return selectedPlugins
-    .map((item) => item.replace(/^[.][\\/]/, '').replace(/^src\/plugins[\\/]/, '').replace(/^extensions[\\/]/, '').trim())
-    .filter(Boolean);
-}
-
 function stripDiacritics(value) {
   return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 }
@@ -452,466 +383,144 @@ function getAliasKeys(value) {
   return Array.from(new Set([normalized, asciiNormalized, compact].filter(Boolean)));
 }
 
-function addAlias(aliasMap, alias, target) {
-  if (!alias) return;
-
-  for (const key of getAliasKeys(alias)) {
-    const existing = aliasMap.get(key) || [];
-    if (!existing.some((entry) => entry.id === target.id)) {
-      existing.push(target);
-      aliasMap.set(key, existing);
-    }
-  }
-}
-
-function getAliasMatches(aliasMap, value) {
-  const matches = [];
-
-  for (const key of getAliasKeys(value)) {
-    for (const entry of aliasMap.get(key) || []) {
-      if (!matches.some((match) => match.id === entry.id)) {
-        matches.push(entry);
-      }
-    }
-  }
-
-  return matches;
+function matchesLabel(label, wanted) {
+  const keys = getAliasKeys(wanted);
+  return getAliasKeys(label || '').some((key) => keys.includes(key));
 }
 
 function extractConfigValue(configContent, key) {
-  const match = configContent.match(new RegExp(`${key}\\s*:\\s*['\"]([^'\"]+)['\"]`));
+  const match = configContent.match(new RegExp(`${key}\\s*:\\s*['"]([^'"]+)['"]`));
   return match ? match[1].trim() : null;
 }
 
-function extractPluginMetadata(configPath) {
-  if (!fs.existsSync(configPath)) return null;
+const isGitCheckout = (dir) => fs.existsSync(path.join(dir, '.git')); // a folder in a clone, a file in a worktree
 
-  const configContent = fs.readFileSync(configPath, 'utf8');
-  return {
-    configName: extractConfigValue(configContent, 'name'),
-    configCategory: extractConfigValue(configContent, 'category')
-  };
+// what a plugin folder has besides its code
+const NOT_PLUGINS = new Set(['node_modules', 'tests', 'uploads', 'files', 'private', 'instances']);
+
+// where the plugins that can be added to a package are
+const ADDED_DIRS = ['plugins', 'extensions'];
+
+/** The plugins in a folder, at any depth: those that have a config.js. pluginPath starts with prefix. */
+function findPlugins(dir, prefix) {
+  const plugins = [];
+  const configPath = path.join(dir, 'config.js');
+  if (fs.existsSync(configPath)) {
+    const content = fs.readFileSync(configPath, 'utf8');
+    plugins.push({
+      pluginPath: prefix,
+      name: extractConfigValue(content, 'name') || path.posix.basename(prefix),
+      category: extractConfigValue(content, 'category'),
+      delegateTo: extractConfigValue(content, 'delegateTo')
+    });
+  }
+  for (const name of listDirectoryNames(dir)) {
+    if (name.startsWith('.') || NOT_PLUGINS.has(name)) continue;
+    plugins.push(...findPlugins(path.join(dir, name), `${prefix}/${name}`));
+  }
+  return plugins;
 }
 
-function discoverSourcePlugins(rootDir = 'src/plugins') {
-  const plugins = [];
+/** The plugins that are built in the tracker. Repositories cloned inside src/plugins are not part of it. */
+function discoverStandardPlugins(rootDir) {
+  return listDirectoryNames(rootDir)
+    .filter((name) => !isGitCheckout(path.join(rootDir, name)))
+    .flatMap((name) => findPlugins(path.join(rootDir, name), name));
+}
 
-  const visit = (currentDir, prefix = '') => {
-    if (!fs.existsSync(currentDir)) return;
-
-    for (const entry of fs.readdirSync(currentDir, { withFileTypes: true })) {
-      if (!entry.isDirectory()) continue;
-      if (entry.name.startsWith('.') || entry.name === 'node_modules') continue;
-
-      const fullPath = path.join(currentDir, entry.name);
-      const pluginPath = prefix ? `${prefix}/${entry.name}` : entry.name;
-      const configPath = path.join(fullPath, 'config.js');
-
-      if (fs.existsSync(configPath)) {
-        const metadata = extractPluginMetadata(configPath) || {};
-        plugins.push({
-          id: `plugin:${pluginPath}`,
-          kind: 'plugin',
-          pluginPath,
-          folderName: path.basename(pluginPath),
-          topLevel: pluginPath.split('/')[0],
-          configName: metadata.configName || null,
-          configCategory: metadata.configCategory || null
-        });
-      }
-
-      visit(fullPath, pluginPath);
+/**
+ * The folders that can be added to a package: those of plugins/ that have a plugin, not only saved settings, and the
+ * repositories cloned in extensions/. The first one with a name is used.
+ */
+function discoverAddedFolders(rootDirs = ADDED_DIRS) {
+  const folders = new Map();
+  for (const rootDir of rootDirs) {
+    for (const name of listDirectoryNames(rootDir)) {
+      if (name.startsWith('.') || folders.has(name)) continue;
+      const dir = path.join(rootDir, name);
+      const plugins = findPlugins(dir, name);
+      if (plugins.length > 0) folders.set(name, { name, dir, plugins });
     }
-  };
-
-  visit(rootDir);
-
-  return plugins.sort((a, b) => a.pluginPath.localeCompare(b.pluginPath));
+  }
+  return Array.from(folders.values());
 }
 
-function discoverExtensionPlugins(rootDir = 'extensions') {
-  const plugins = [];
+/** The names that --checkout accepts. */
+export const addableFolderNames = () => discoverAddedFolders().map(({ name }) => name).sort((a, b) => a.localeCompare(b));
 
-  if (!fs.existsSync(rootDir)) return plugins;
-
-  for (const repoName of listDirectoryNames(rootDir)) {
-    const repoPath = path.join(rootDir, repoName);
-
-    const visit = (currentDir, prefix = '') => {
-      if (!fs.existsSync(currentDir)) return;
-
-      for (const entry of fs.readdirSync(currentDir, { withFileTypes: true })) {
-        if (!entry.isDirectory()) continue;
-        if (entry.name.startsWith('.') || entry.name === 'node_modules') continue;
-
-        const fullPath = path.join(currentDir, entry.name);
-        const extensionPath = prefix ? `${prefix}/${entry.name}` : entry.name;
-        const configPath = path.join(fullPath, 'config.js');
-
-        if (fs.existsSync(configPath)) {
-          const configContent = fs.readFileSync(configPath, 'utf8');
-          const metadata = extractPluginMetadata(configPath) || {};
-          plugins.push({
-            id: `extension:${repoName}/${extensionPath}`,
-            kind: 'extension-plugin',
-            repoName,
-            extensionPath,
-            folderName: path.basename(extensionPath),
-            configName: metadata.configName || null,
-            configCategory: metadata.configCategory || null,
-            delegateTarget: extractDelegateTarget(configContent)
-          });
-        }
-
-        visit(fullPath, extensionPath);
-      }
-    };
-
-    visit(repoPath);
-  }
-
-  return plugins.sort((a, b) => `${a.repoName}/${a.extensionPath}`.localeCompare(`${b.repoName}/${b.extensionPath}`));
-}
-
-function formatAvailablePluginNames(sourcePlugins, extensionPlugins) {
-  const labels = new Set();
-
-  for (const plugin of sourcePlugins) {
-    labels.add(plugin.configName || plugin.folderName);
-  }
-
-  for (const plugin of extensionPlugins) {
-    labels.add(plugin.configName || plugin.folderName);
-  }
-
-  return Array.from(labels).sort((a, b) => a.localeCompare(b)).join(', ');
-}
-
-export function isCustomBuild({
+/**
+ * What goes in a package.
+ * @param {object} selection
+ * @param {boolean} [selection.includeStandard] all the plugins that are built in the tracker
+ * @param {string[]} [selection.selectedFolders] folders of plugins/ or extensions/
+ * @param {string[]} [selection.selectedPlugins] names shown on the cards
+ * @param {string[]} [selection.selectedPluginCategories] categories of standard plugins; the folders are added only by name
+ * @returns {{ includeStandard: boolean, standardPlugins: Set<string>, addedFolders: Array<{ name: string, dir: string }> }}
+ *   standardPlugins: the paths in src/plugins to build in, when they are not all there;
+ *   addedFolders: what is copied as files in the plugins folder of the package
+ */
+export function resolveSelection({
   includeStandard = false,
-  selectedSubmodules = [],
-  selectedCheckouts = [],
+  selectedFolders = [],
   selectedPlugins = [],
-  selectedPluginCategories = []
+  selectedPluginCategories = [],
+  standardDir = 'src/plugins',
+  addedDirs = ADDED_DIRS
 } = {}) {
-  return !includeStandard
-    || selectedSubmodules.length > 0
-    || selectedCheckouts.length > 0
-    || selectedPlugins.length > 0
-    || selectedPluginCategories.length > 0;
-}
-
-function formatAvailablePluginCategories(sourcePlugins, extensionPlugins) {
-  const labels = new Set();
-
-  for (const plugin of sourcePlugins) {
-    if (plugin.configCategory) {
-      labels.add(plugin.configCategory);
-    }
-  }
-
-  for (const plugin of extensionPlugins) {
-    if (plugin.configCategory) {
-      labels.add(plugin.configCategory);
-    }
-  }
-
-  return Array.from(labels).sort((a, b) => a.localeCompare(b)).join(', ');
-}
-
-function describeResolvedPluginTarget(match) {
-  if (match.kind === 'plugin') {
-    return match.configName ? `${match.configName} (${match.pluginPath})` : match.pluginPath;
-  }
-
-  if (match.kind === 'extension-plugin') {
-    const pluginLabel = match.plugin.configName || match.plugin.folderName;
-    return `${pluginLabel} (extensions/${match.plugin.repoName}/${match.plugin.extensionPath})`;
-  }
-
-  return match.id;
-}
-
-function addPluginPathSelection(pluginPath, {
-  sourcePluginPaths,
-  submoduleByTopLevel,
-  selectedStandardPluginPaths,
-  selectedPluginSubmoduleTopLevels,
-  missingPaths
-}) {
-  if (!pluginPath) return;
-
-  const topLevel = pluginPath.split('/')[0];
-  const owningSubmodule = submoduleByTopLevel.get(topLevel);
-
-  if (owningSubmodule?.type === 'plugin') {
-    if (!fs.existsSync(owningSubmodule.path)) {
-      missingPaths.push(owningSubmodule.path);
-      return;
-    }
-
-    selectedPluginSubmoduleTopLevels.add(owningSubmodule.topLevel);
-    return;
-  }
-
-  if (sourcePluginPaths.has(pluginPath)) {
-    selectedStandardPluginPaths.add(pluginPath);
-    return;
-  }
-
-  missingPaths.push(path.join('src', 'plugins', pluginPath));
-}
-
-function resolveRequestedRepos(requestedValues, available, label) {
-  const requested = normalizeRequestedSubmodules(requestedValues);
-  const aliasMap = new Map();
-
-  for (const repo of available) {
-    const aliases = new Set([repo.name, repo.path, repo.baseName]);
-    if (repo.topLevel) {
-      aliases.add(repo.topLevel);
-    }
-    for (const alias of aliases) {
-      aliasMap.set(alias.toLowerCase(), repo);
-    }
-  }
-
-  const resolved = [];
-  const missing = [];
-
-  for (const item of requested) {
-    const match = aliasMap.get(item.toLowerCase());
-    if (match) {
-      resolved.push(match);
-    } else {
-      missing.push(item);
-    }
-  }
-
-  if (missing.length > 0) {
-    const availablePaths = available.map((repo) => repo.path).join(', ') || '(none)';
-    throw new Error(`Requested ${label}(s) not found: ${missing.join(', ')}. Available: ${availablePaths}`);
-  }
-
-  const missingPaths = resolved
-    .filter((repo) => !fs.existsSync(repo.path))
-    .map((repo) => repo.path);
-
-  if (missingPaths.length > 0) {
-    throw new Error(`Selected ${label} path(s) are not available in this workspace: ${missingPaths.join(', ')}`);
-  }
-
-  return resolved;
-}
-
-// --submodule selects repositories registered in .gitmodules; --checkout selects nested clones with their own .git directory.
-function resolveSelectedSubmodules(selectedSubmodules = [], selectedCheckouts = []) {
-  const submodules = readGitSubmodules();
-  const checkouts = discoverNestedCheckouts();
-  const resolved = [
-    ...resolveRequestedRepos(selectedSubmodules, submodules, 'submodule'),
-    ...resolveRequestedRepos(selectedCheckouts, checkouts, 'checkout')
+  const standard = discoverStandardPlugins(standardDir);
+  const folders = discoverAddedFolders(addedDirs);
+  const candidates = [
+    ...standard.map((plugin) => ({ plugin })),
+    ...folders.flatMap((folder) => folder.plugins.map((plugin) => ({ plugin, folder })))
   ];
+  const standardPlugins = new Set();
+  const added = new Set();
+  const errors = [];
 
-  return {
-    all: [...submodules, ...checkouts],
-    selected: Array.from(new Map(resolved.map((repo) => [repo.path, repo])).values()),
-    hasSelection: resolved.length > 0
+  const add = ({ plugin, folder }) => {
+    if (folder) addFolder(folder);
+    else standardPlugins.add(plugin.pluginPath);
   };
-}
-
-export function resolveSelectedPlugins({
-  selectedPlugins = [],
-  selectedPluginCategories = []
-} = {}) {
-  const allSubmodules = discoverSeparateRepos();
-  const requestedNames = normalizeRequestedPlugins(selectedPlugins);
-  const requestedCategories = normalizeRequestedPlugins(selectedPluginCategories);
-  const sourcePlugins = discoverSourcePlugins();
-  const extensionPlugins = discoverExtensionPlugins();
-  const submoduleByTopLevel = new Map(
-    allSubmodules
-      .filter((submodule) => submodule.topLevel)
-      .map((submodule) => [submodule.topLevel, submodule])
-  );
-  const sourcePluginPaths = new Set(sourcePlugins.map((plugin) => plugin.pluginPath));
-  const nameAliasMap = new Map();
-  const categoryAliasMap = new Map();
-
-  for (const plugin of sourcePlugins) {
-    addAlias(nameAliasMap, plugin.configName || plugin.folderName, plugin);
-    addAlias(categoryAliasMap, plugin.configCategory, plugin);
-  }
-
-  for (const plugin of extensionPlugins) {
-    const target = {
-      id: plugin.id,
-      kind: 'extension-plugin',
-      plugin
-    };
-
-    addAlias(nameAliasMap, plugin.configName || plugin.folderName, target);
-    addAlias(categoryAliasMap, plugin.configCategory, target);
-  }
-
-  const selectedStandardPluginPaths = new Set();
-  const selectedPluginSubmoduleTopLevels = new Set();
-  const selectedExtensionSubmoduleTopLevels = new Set();
-  const missingNames = [];
-  const missingCategories = [];
-  const ambiguous = [];
-  const missingPaths = [];
-  const selectionContext = {
-    sourcePluginPaths,
-    submoduleByTopLevel,
-    selectedStandardPluginPaths,
-    selectedPluginSubmoduleTopLevels,
-    missingPaths
-  };
-
-  const applyResolvedMatch = (match) => {
-    if (match.kind === 'plugin') {
-      addPluginPathSelection(match.pluginPath, selectionContext);
-      return;
-    }
-
-    if (match.kind !== 'extension-plugin') {
-      return;
-    }
-
-    const repoPath = path.join('extensions', match.plugin.repoName);
-    if (!fs.existsSync(repoPath)) {
-      missingPaths.push(repoPath);
-      return;
-    }
-
-    selectedExtensionSubmoduleTopLevels.add(match.plugin.repoName);
-    addPluginPathSelection(match.plugin.delegateTarget, selectionContext);
-  };
-
-  const resolveRequestedValues = (requested, aliasMap, missingList, label, allowMultipleMatches = false) => {
-    for (const item of requested) {
-      const matches = getAliasMatches(aliasMap, item);
-
-      if (matches.length === 0) {
-        missingList.push(item);
-        continue;
-      }
-
-      if (!allowMultipleMatches && matches.length > 1) {
-        ambiguous.push(`${label} ${item} -> ${matches.map(describeResolvedPluginTarget).join(', ')}`);
-        continue;
-      }
-
-      for (const match of matches) {
-        applyResolvedMatch(match);
-      }
+  // with what its plugins extend
+  const addFolder = (folder) => {
+    if (added.has(folder)) return;
+    added.add(folder);
+    for (const { delegateTo } of folder.plugins) {
+      if (!delegateTo) continue;
+      const base = candidates.find(({ plugin }) => plugin.pluginPath === delegateTo);
+      if (base) add(base);
+      else errors.push(`${folder.dir} extends ${delegateTo}, which is not in this checkout.`);
     }
   };
 
-  resolveRequestedValues(requestedNames, nameAliasMap, missingNames, 'name');
-  resolveRequestedValues(requestedCategories, categoryAliasMap, missingCategories, 'category', true);
+  const list = (values) => Array.from(new Set(values.filter(Boolean))).sort((a, b) => a.localeCompare(b)).join(', ') || '(none)';
 
-  if (ambiguous.length > 0) {
-    throw new Error(`Include selector(s) are ambiguous: ${ambiguous.join('; ')}`);
+  for (const wanted of selectedFolders) {
+    const name = wanted.replace(/\\/g, '/').replace(/^\.\//, '').replace(/^(src\/plugins|plugins|extensions)\//, '').replace(/\/$/, '');
+    const folder = folders.find((candidate) => matchesLabel(candidate.name, name));
+    if (folder) addFolder(folder);
+    else errors.push(`Requested folder not found in ${addedDirs.join(' or ')}: ${wanted}. Available: ${list(folders.map((candidate) => candidate.name))}`);
   }
-
-  if (missingNames.length > 0 || missingCategories.length > 0) {
-    const errors = [];
-
-    if (missingNames.length > 0) {
-      const availableNames = formatAvailablePluginNames(sourcePlugins, extensionPlugins) || '(none)';
-      errors.push(`Requested plugin name(s) not found: ${missingNames.join(', ')}. Available plugin names: ${availableNames}`);
-    }
-
-    if (missingCategories.length > 0) {
-      const availableCategories = formatAvailablePluginCategories(sourcePlugins, extensionPlugins) || '(none)';
-      errors.push(`Requested plugin category(s) not found: ${missingCategories.join(', ')}. Available plugin categories: ${availableCategories}`);
-    }
-
-    throw new Error(errors.join(' '));
+  for (const wanted of selectedPlugins) {
+    const named = candidates.filter(({ plugin }) => matchesLabel(plugin.name, wanted));
+    // a plugin of the plugins folder is used instead of a standard one
+    const matches = named.some(({ folder }) => folder) ? named.filter(({ folder }) => folder) : named;
+    if (matches.length === 1) add(matches[0]);
+    else if (matches.length > 1) errors.push(`Several plugins are named ${wanted}: ${matches.map(({ plugin }) => plugin.pluginPath).join(', ')}`);
+    else errors.push(`Requested plugin name not found: ${wanted}. Available plugin names: ${list(candidates.map(({ plugin }) => plugin.name))}`);
   }
-
-  if (missingPaths.length > 0) {
-    throw new Error(`Selected include target(s) are not available in this workspace: ${Array.from(new Set(missingPaths)).join(', ')}`);
+  for (const wanted of selectedPluginCategories) {
+    const matches = standard.filter((plugin) => matchesLabel(plugin.category, wanted));
+    matches.forEach((plugin) => standardPlugins.add(plugin.pluginPath));
+    if (matches.length === 0) errors.push(`No standard plugin has the category ${wanted}. Available categories: ${list(standard.map((plugin) => plugin.category))}`);
   }
+  if (errors.length > 0) throw new Error(errors.join('\n'));
 
-  return {
-    hasSelection: requestedNames.length > 0 || requestedCategories.length > 0,
-    selectedStandardPluginPaths,
-    selectedPluginSubmoduleTopLevels,
-    selectedExtensionSubmoduleTopLevels
-  };
+  return { includeStandard, standardPlugins, addedFolders: Array.from(added, ({ name, dir }) => ({ name, dir })) };
 }
 
-function computeAllowedTopLevelDirs({
-  rootDir,
-  type,
-  selectedSubmodules = [],
-  selectedCheckouts = [],
-  explicitSelectedTopLevels = []
-}) {
-  const currentDirs = listDirectoryNames(rootDir);
-  const submodules = resolveSelectedSubmodules(selectedSubmodules, selectedCheckouts);
-  const selectedTopLevels = new Set(
-    (submodules.hasSelection ? submodules.selected : [])
-      .filter((submodule) => submodule.type === type && submodule.topLevel)
-      .map((submodule) => submodule.topLevel)
-  );
-
-  for (const dir of explicitSelectedTopLevels) {
-    selectedTopLevels.add(dir);
-  }
-
-  return currentDirs.filter((dir) => selectedTopLevels.has(dir));
-}
-
-function extractDelegateTarget(configContent) {
-  const match = configContent.match(/delegateTo\s*:\s*['\"]([^'\"]+)['\"]/);
-  return match ? match[1].trim() : null;
-}
-
-function findDelegatedPluginIds(extensionRepoNames = []) {
-  const delegated = new Set();
-
-  for (const repoName of extensionRepoNames) {
-    const repoPath = path.join('extensions', repoName);
-    if (!fs.existsSync(repoPath)) continue;
-
-    for (const entry of fs.readdirSync(repoPath, { withFileTypes: true })) {
-      if (!entry.isDirectory()) continue;
-
-      const configPath = path.join(repoPath, entry.name, 'config.js');
-      if (!fs.existsSync(configPath)) continue;
-
-      const delegateTarget = extractDelegateTarget(fs.readFileSync(configPath, 'utf8'));
-      if (delegateTarget) {
-        delegated.add(delegateTarget);
-      }
-    }
-  }
-
-  return delegated;
-}
-
-function pathMatchesAllowedRoots(relativePath, allowedRoots = new Set()) {
-  const normalized = relativePath.split(path.sep).join('/');
-
-  for (const root of allowedRoots) {
-    if (normalized === root) {
-      return true;
-    }
-
-    if (normalized.startsWith(`${root}/`)) {
-      return true;
-    }
-
-    if (root.startsWith(`${normalized}/`)) {
-      return true;
-    }
-  }
-
-  return false;
+function pathMatchesAllowedRoots(normalized, allowedRoots) {
+  return Array.from(allowedRoots).some((root) => normalized === root || normalized.startsWith(`${root}/`) || root.startsWith(`${normalized}/`));
 }
 
 function isPluginTestPath(parts) {
@@ -922,46 +531,8 @@ function isPluginTestPath(parts) {
     || /\.(test|spec)\.[cm]?[jt]sx?$/i.test(basename);
 }
 
-export function computeBuildSelection({
-  selectedSubmodules = [],
-  selectedCheckouts = [],
-  explicitPluginSelection = null,
-  includeStandard = false,
-  allowedExtensionDirs = []
-}) {
-  const submodules = resolveSelectedSubmodules(selectedSubmodules, selectedCheckouts);
-  const pluginSelection = explicitPluginSelection || resolveSelectedPlugins();
-  const explicitlySelectedSubmodules = submodules.hasSelection ? submodules.selected : [];
-  const pluginSubmoduleTopLevels = new Set(
-    submodules.all
-      .filter((submodule) => submodule.type === 'plugin' && submodule.topLevel)
-      .map((submodule) => submodule.topLevel)
-  );
-  const selectedPluginSubmoduleTopLevels = new Set([
-    ...explicitlySelectedSubmodules
-      .filter((submodule) => submodule.type === 'plugin' && submodule.topLevel)
-      .map((submodule) => submodule.topLevel),
-    ...pluginSelection.selectedPluginSubmoduleTopLevels
-  ]);
-  const delegatedPluginIds = findDelegatedPluginIds(allowedExtensionDirs);
-  const allowedStandardPluginRoots = new Set([
-    ...pluginSelection.selectedStandardPluginPaths,
-    ...delegatedPluginIds
-  ]);
-
-  return {
-    includeStandard,
-    pluginSubmoduleTopLevels,
-    selectedPluginSubmoduleTopLevels,
-    allowedStandardPluginRoots,
-    allowedExtensionDirs: new Set(allowedExtensionDirs),
-    includeStandardExtensionFiles: true
-  };
-}
-
-export function shouldCopyWorkspaceEntry(relativePath, isDirectory, selection) {
-  const normalized = relativePath.split(path.sep).join('/');
-  const parts = normalized.split('/').filter(Boolean);
+export function shouldCopyWorkspaceEntry(relativePath, selection) {
+  const parts = relativePath.split(path.sep).join('/').split('/').filter(Boolean);
 
   if (parts.length === 0) {
     return true;
@@ -971,40 +542,54 @@ export function shouldCopyWorkspaceEntry(relativePath, isDirectory, selection) {
     return false;
   }
 
-  const topLevel = parts[0];
-  // plugins, cache and local are the user's own, on this computer
-  if (['plugins', 'cache', 'local', 'node_modules', 'build', 'dist', '.svelte-kit', '.vite', '.idea', '.vscode'].includes(topLevel)) {
+  // plugins, cache and local are the user's own, on this computer. What is added from plugins and extensions is not built.
+  if (['plugins', 'extensions', 'cache', 'local', 'node_modules', 'build', 'dist', '.svelte-kit', '.vite', '.idea', '.vscode'].includes(parts[0])) {
     return false;
   }
 
-  if (topLevel === 'extensions') {
-    if (parts.length === 1) return true;
-    if (parts[1] === 'README.md') {
-      return selection.includeStandardExtensionFiles;
-    }
-    return selection.allowedExtensionDirs.has(parts[1]);
-  }
-
-  if (topLevel === 'src' && parts[1] === 'plugins') {
+  if (parts[0] === 'src' && parts[1] === 'plugins') {
     if (parts.length <= 2) return true;
-    if (isPluginTestPath(parts.slice(2))) {
+    if (isPluginTestPath(parts.slice(2)) || isGitCheckout(path.join('src', 'plugins', parts[2]))) {
       return false;
     }
-
-    const category = parts[2];
-    const pluginRelativePath = parts.slice(2).join('/');
-    if (selection.pluginSubmoduleTopLevels.has(category)) {
-      return selection.selectedPluginSubmoduleTopLevels.has(category);
-    }
-
-    if (selection.includeStandard) {
-      return true;
-    }
-
-    return pathMatchesAllowedRoots(pluginRelativePath, selection.allowedStandardPluginRoots);
+    return selection.includeStandard || pathMatchesAllowedRoots(parts.slice(2).join('/'), selection.standardPlugins);
   }
 
   return true;
+}
+
+/**
+ * The files of a plugin folder to put in a package, relative to it. In a repository: the files as they are now, except those
+ * that git ignores, such as the settings saved on this computer. Elsewhere: all but the settings and the competitions, which
+ * belong to the user.
+ */
+export function addedPluginFiles(dir) {
+  const walk = (relative) => fs.readdirSync(path.join(dir, relative)).flatMap((name) => {
+    const file = relative ? `${relative}/${name}` : name;
+    if (!fs.statSync(path.join(dir, file)).isDirectory()) return name === 'config-override.json5' ? [] : [file];
+    return ['node_modules', 'private', 'uploads', 'instances'].includes(name) ? [] : walk(file);
+  });
+  const files = isGitCheckout(dir)
+    ? execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], { cwd: dir, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
+      .split('\0').filter((file) => file && fs.statSync(path.join(dir, file), { throwIfNoEntry: false })?.isFile())
+    : walk('');
+  return Array.from(new Set(files)).filter((file) => {
+    const parts = file.split('/');
+    return !parts.some((part) => part.startsWith('.')) && !isPluginTestPath(parts);
+  }).sort();
+}
+
+/** Put the added plugins in the plugins folder of a package, as files: the tracker prepares them when it starts. */
+export function copyAddedFolders(addedFolders, packageDir) {
+  for (const { name, dir } of addedFolders) {
+    const files = addedPluginFiles(dir);
+    for (const file of files) {
+      const destination = path.join(packageDir, 'plugins', name, file);
+      fs.mkdirSync(path.dirname(destination), { recursive: true });
+      fs.copyFileSync(path.join(dir, file), destination);
+    }
+    console.log(`✓ Added plugins/${name} (${files.length} files, from ${dir})`);
+  }
 }
 
 function copyWorkspaceForBuild(sourceRoot, workspaceRoot, selection) {
@@ -1015,7 +600,7 @@ function copyWorkspaceForBuild(sourceRoot, workspaceRoot, selection) {
       const entrySourcePath = path.join(currentSourceDir, entry.name);
       const entryRelativePath = relativeDir ? path.join(relativeDir, entry.name) : entry.name;
 
-      if (!shouldCopyWorkspaceEntry(entryRelativePath, entry.isDirectory(), selection)) {
+      if (!shouldCopyWorkspaceEntry(entryRelativePath, selection)) {
         continue;
       }
 
@@ -1047,57 +632,11 @@ function linkBuildWorkspaceNodeModules(repoRoot, workspaceRoot) {
   fs.symlinkSync(sourceNodeModules, workspaceNodeModules, process.platform === 'win32' ? 'junction' : 'dir');
 }
 
-/**
- * Scan plugins for additional dependencies declared in config.js
- * Looks in src/plugins/ (source) and selected extensions/ (runtime)
- * @returns {string[]} Array of npm package specifiers to install
- */
-function scanPluginDependencies({ srcPluginsDir = 'src/plugins', extensionsDir = 'extensions', allowedExtensionDirs = [] } = {}) {
+/** The libraries that the config.js files of these folders ask for in additionalDependencies. */
+function scanPluginDependencies(dirs) {
   const deps = new Set();
-  
-  // Scan source plugins (nested: src/plugins/category/plugin-name/)
-  if (fs.existsSync(srcPluginsDir)) {
-    const categories = fs.readdirSync(srcPluginsDir);
-    for (const category of categories) {
-      const categoryPath = path.join(srcPluginsDir, category);
-      if (fs.statSync(categoryPath).isDirectory()) {
-        scanPluginDir(categoryPath, deps);
-      }
-    }
-  }
-  
-  // Scan extensions (nested structure: extensions/RepoName/plugin-name/)
-  if (fs.existsSync(extensionsDir)) {
-    const repos = allowedExtensionDirs ?? [];
-    for (const repo of repos) {
-      const repoPath = path.join(extensionsDir, repo);
-      scanPluginDir(repoPath, deps);
-    }
-  }
-
+  for (const dir of dirs) scanPluginDir(dir, deps);
   return Array.from(deps);
-}
-
-function copySelectedExtensions({ distDir, sourceDir = 'extensions', includeStandardFiles = true, allowedExtensionDirs = [] }) {
-  const destDir = path.join(distDir, 'extensions');
-
-  fs.mkdirSync(destDir, { recursive: true });
-
-  if (includeStandardFiles && fs.existsSync(path.join(sourceDir, 'README.md'))) {
-    fs.copyFileSync(path.join(sourceDir, 'README.md'), path.join(destDir, 'README.md'));
-    console.log('✓ Copied extensions/README.md');
-  }
-
-  if (!fs.existsSync(sourceDir)) {
-    return 0;
-  }
-
-  for (const repo of allowedExtensionDirs) {
-    copyDir(path.join(sourceDir, repo), path.join(destDir, repo));
-    console.log(`✓ Copied extensions/${repo}`);
-  }
-
-  return allowedExtensionDirs.length;
 }
 
 function copyDir(src, dest) {
@@ -1157,40 +696,11 @@ export async function buildAndPackage({
   localTrackerCore = false,
   sources = null,
   updateDistDependency = true,
-  selectedSubmodules = [],
-  selectedCheckouts = [],
-  selectedPlugins = [],
-  selectedPluginCategories = [],
-  includeStandard = false
+  selection
 }) {
   const DIST_DIR = distDir || 'dist/package';
   const BUILD_WORKSPACE_DIR = path.join('dist', 'build-workspace');
   const repoRoot = process.cwd();
-  const customBuild = isCustomBuild({
-    includeStandard,
-    selectedSubmodules,
-    selectedCheckouts,
-    selectedPlugins,
-    selectedPluginCategories
-  });
-  const explicitPluginSelection = resolveSelectedPlugins({
-    selectedPlugins,
-    selectedPluginCategories
-  });
-  const allowedExtensionDirs = computeAllowedTopLevelDirs({
-    rootDir: 'extensions',
-    type: 'extension',
-    selectedSubmodules,
-    selectedCheckouts,
-    explicitSelectedTopLevels: Array.from(explicitPluginSelection.selectedExtensionSubmoduleTopLevels)
-  });
-  const buildSelection = computeBuildSelection({
-    selectedSubmodules,
-    selectedCheckouts,
-    explicitPluginSelection,
-    includeStandard,
-    allowedExtensionDirs
-  });
 
   // Ensure dist directory exists
   fs.mkdirSync('dist', { recursive: true });
@@ -1199,17 +709,8 @@ export async function buildAndPackage({
     fs.rmSync(BUILD_WORKSPACE_DIR, { recursive: true, force: true });
   }
   fs.mkdirSync(BUILD_WORKSPACE_DIR, { recursive: true });
-  copyWorkspaceForBuild(repoRoot, BUILD_WORKSPACE_DIR, buildSelection);
+  copyWorkspaceForBuild(repoRoot, BUILD_WORKSPACE_DIR, selection);
   linkBuildWorkspaceNodeModules(repoRoot, BUILD_WORKSPACE_DIR);
-
-  // Discover which plugins/extensions are present in the build workspace so the
-  // .custom-build marker can record the exact list for the control panel to compare.
-  const workspaceSourcePlugins = discoverSourcePlugins(path.join(BUILD_WORKSPACE_DIR, 'src/plugins'));
-  const workspaceExtensionPlugins = discoverExtensionPlugins(path.join(BUILD_WORKSPACE_DIR, 'extensions'));
-  const includedPluginNames = [
-    ...workspaceSourcePlugins.map(p => p.configName || p.folderName),
-    ...workspaceExtensionPlugins.map(p => p.configName || p.folderName)
-  ].sort((a, b) => a.localeCompare(b));
 
   try {
     // Clean dist directory
@@ -1273,52 +774,19 @@ export async function buildAndPackage({
     copyDir(path.join(BUILD_WORKSPACE_DIR, 'build'), path.join(DIST_DIR, 'build'));
     console.log('✓ Copied build/');
 
-    // Copy runtime assets from the added plugins (at any nesting depth) that have them.
-    // These are loose files needed at runtime (e.g., OBS scene collection templates and files).
-    // Those of the standard plugins are in the build.
-    // Saved settings are not included: they belong to the user. Normal plugin JS is not
-    // copied; it is either bundled by Vite or loaded as a runtime extension.
-    const pluginsDir = path.join(BUILD_WORKSPACE_DIR, 'src/plugins');
-    if (fs.existsSync(pluginsDir)) {
-      const findPluginRuntimeAssets = async (dir) => {
-        for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-          const child = path.join(dir, entry.name);
-          if (entry.isDirectory() && (entry.name === 'templates' || entry.name === 'files')) {
-            const relativeChild = path.relative(BUILD_WORKSPACE_DIR, child);
-            copyDir(child, path.join(DIST_DIR, relativeChild));
-            console.log(`✓ Copied ${relativeChild}`);
-          } else if (entry.isDirectory()) {
-            await findPluginRuntimeAssets(child);
-          }
-        }
-      };
-      for (const added of buildSelection.selectedPluginSubmoduleTopLevels) {
-        const addedDir = path.join(pluginsDir, added);
-        if (fs.existsSync(addedDir)) await findPluginRuntimeAssets(addedDir);
-      }
-    }
-
-    // Copy explicitly selected extensions (runtime plugins)
-    const workspaceExtensionsDir = path.join(BUILD_WORKSPACE_DIR, 'extensions');
-    if (allowedExtensionDirs.length > 0) {
-      copySelectedExtensions({
-        distDir: DIST_DIR,
-        sourceDir: workspaceExtensionsDir,
-        includeStandardFiles: true,
-        allowedExtensionDirs
-      });
-    }
+    copyAddedFolders(selection.addedFolders, DIST_DIR);
 
     // Install production dependencies only
     console.log('\n📥 Installing production dependencies...');
     execSync(`npm install --omit=dev --prefix ${DIST_DIR} --no-package-lock --no-save`, { stdio: 'inherit' });
 
     // Scan source plugins for additional dependencies and install them
-    const workspaceAdditionalDeps = scanPluginDependencies({
-      srcPluginsDir: path.join(BUILD_WORKSPACE_DIR, 'src/plugins'),
-      extensionsDir: workspaceExtensionsDir,
-      allowedExtensionDirs
-    });
+    const builtPluginsDir = path.join(BUILD_WORKSPACE_DIR, 'src/plugins');
+    const workspaceAdditionalDeps = scanPluginDependencies([
+      ...listDirectoryNames(builtPluginsDir).map((name) => path.join(builtPluginsDir, name)),
+      path.join(DIST_DIR, 'plugins'), // a config.js at the top of a folder
+      ...selection.addedFolders.map(({ name }) => path.join(DIST_DIR, 'plugins', name))
+    ]);
     if (workspaceAdditionalDeps.length > 0) {
       console.log(`\n📦 Installing plugin additional dependencies: ${workspaceAdditionalDeps.join(', ')}`);
       execSync(`npm install --omit=dev --prefix ${DIST_DIR} --no-package-lock --no-save ${workspaceAdditionalDeps.join(' ')}`, { stdio: 'inherit' });
@@ -1353,19 +821,6 @@ export async function buildAndPackage({
       type: runtimePackage.type,
       ...(sources ? { madeFrom: sources } : {})
     }, null, 2)}\n`);
-
-    if (customBuild) {
-      const pluginLine = includedPluginNames.length > 0
-        ? `plugins: ${includedPluginNames.join(', ')}`
-        : 'plugins: (none)';
-      fs.writeFileSync(path.join(DIST_DIR, '.custom-build'), [
-        'This tracker package was built with custom selection options.',
-        'Updating it from the OWLCMS control panel may replace custom plugins or extensions.',
-        pluginLine,
-        ''
-      ].join('\n'));
-      console.log(`✓ Created .custom-build marker (${includedPluginNames.length} plugins)`);
-    }
 
     // Create zip
     console.log('\n📦 Creating ZIP archive...');

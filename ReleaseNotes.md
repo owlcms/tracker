@@ -29,6 +29,7 @@
   - **Plugins and extensions delivered separately**, as add-ons to OWLCMS: put the sources for Tracker 4.0 in `plugins/<name>/`. The `src/plugins/` and `extensions/` folders are no longer used for this.
   - Restart the Tracker after installing or updating a plugin that keeps connections open. The others are used when the page is next opened.
 
+- For those who run Tracker from its sources: `npm run zip -- --standard --checkout <folder>` adds a folder of `plugins/` to the package, as files in its `plugins` folder. See `BUILD.md`.
 - For plugin authors: the files in the `files` folder of a plugin of the `plugins` folder are at `/local/<plugin name>/files/<file name>` (see `CREATE_YOUR_OWN.md`).
 
 ## 3.6

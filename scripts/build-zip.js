@@ -1,7 +1,7 @@
 import fs from 'fs';
 import { valid } from 'semver';
 
-import { buildAndPackage, localSources, runVersionChecks } from './package-shared.js';
+import { addableFolderNames, buildAndPackage, localSources, resolveSelection, runVersionChecks } from './package-shared.js';
 
 const packageJson = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 const DEFAULT_TRACKER_VERSION = packageJson.version;
@@ -77,24 +77,23 @@ Package name metadata:
 
 Selectors:
   --standard
-      Include the built-in plugins from the default checkout. Submodules and
-      nested clones are never included by --standard.
+      Build in all the standard plugins. This is the default when nothing is selected.
+
+  --checkout <folder>[,<folder>...]
+  --checkouts, --submodule and --submodules are the same
+      Add folders of plugins/ or extensions/, such as OBS, books or France. They are
+      not built: their files are put in the plugins folder of the package, where they
+      can be changed. In a git repository, the files that git ignores are left out, such as
+      your saved settings.
 
   --include <name>[,<name>...]
-      Add plugins or extensions by display name.
+      Add plugins by display name. A standard plugin is built in, and one from plugins/ or
+      extensions/ has its whole folder added, as with --checkout.
 
-    --include-category <category>[,<category>...]
-    --include-categories <category>[,<category>...]
-      Add plugins or extensions by config.js category.
-
-  --submodule <name>[,<name>...]
-  --submodules <name>[,<name>...]
-      Add whole git submodules registered in .gitmodules.
-
-  --checkout <name>[,<name>...]
-  --checkouts <name>[,<name>...]
-      Add whole nested clones with their own .git folder under src/plugins or
-      extensions, such as books, OBS, or France.
+  --include-category <category>[,<category>...]
+  --include-categories <category>[,<category>...]
+      Build in the standard plugins of these config.js categories. Nothing is added from plugins/
+      or extensions/: use --checkout for that.
 
   --help
       Show this message.
@@ -103,14 +102,12 @@ Examples:
   npm run zip -- --standard
   npm run zip -- --standard --local
       package for tests on this computer, with ../tracker-core; not a release
-  npm run zip -- 2.17.2 --standard --include-category remote-control
-      add remote-control to the standard kit
-  npm run zip -- 2.18.0 --name comp --include-categories documents,jury
-      only include documents and jury categories
+  npm run zip -- 4.0.0 --name comp --include-categories documents,jury
+      only the standard plugins of the documents and jury categories
   npm run zip -- 2.17.2 --include "France - Équipes"
       include according to the display name
   npm run zip -- 2.17.2 --standard --checkout books --checkout OBS
-      add these two nested clones to the standard kit`);
+      add plugins/books and plugins/OBS to the standard kit`);
 }
 
 function pad2(value) {
@@ -188,6 +185,14 @@ function validateSelectorArgs(parsed) {
     '--checkouts'
   ]);
 
+  // an option that needs a value and has none, or an empty one
+  const withoutValue = Array.from(allowedOptions).filter((option) => parsed.flags.has(option)
+    || (parsed.options.has(option) && parseCsvOption(parsed.options.get(option)).length === 0));
+  if (withoutValue.length > 0) {
+    const folders = withoutValue.some((option) => /^--(checkout|submodule)/.test(option)) ? ` Available folders: ${addableFolderNames().join(', ') || '(none)'}.` : '';
+    throw new UsageError(`Nothing is named after ${withoutValue.join(', ')}.${folders}`);
+  }
+
   const unsupportedFlags = Array.from(parsed.flags).filter((flag) => !allowedFlags.has(flag));
   const unsupportedOptions = Array.from(parsed.options.keys()).filter((option) => !allowedOptions.has(option));
 
@@ -211,14 +216,8 @@ async function main() {
   }
 
   const includeStandard = parsed.flags.has('--standard');
-  const selectedSubmodules = parseCsvOption([
-    ...(parsed.options.get('--submodule') || []),
-    ...(parsed.options.get('--submodules') || [])
-  ]);
-  const selectedCheckouts = parseCsvOption([
-    ...(parsed.options.get('--checkout') || []),
-    ...(parsed.options.get('--checkouts') || [])
-  ]);
+  const selectedFolders = parseCsvOption(['--checkout', '--checkouts', '--submodule', '--submodules']
+    .flatMap((option) => parsed.options.get(option) || []));
   const selectedPlugins = parseCsvOption([
     ...(parsed.options.get('--include') || [])
   ]);
@@ -226,8 +225,13 @@ async function main() {
     ...(parsed.options.get('--include-category') || []),
     ...(parsed.options.get('--include-categories') || [])
   ]);
-  const hasExplicitSelections = selectedSubmodules.length > 0 || selectedCheckouts.length > 0 || selectedPlugins.length > 0 || selectedPluginCategories.length > 0;
-  const includeStandardPlugins = includeStandard || !hasExplicitSelections;
+  const hasExplicitSelections = selectedFolders.length > 0 || selectedPlugins.length > 0 || selectedPluginCategories.length > 0;
+  const selection = resolveSelection({
+    includeStandard: includeStandard || !hasExplicitSelections,
+    selectedFolders,
+    selectedPlugins,
+    selectedPluginCategories
+  });
   const positional = parsed.positional;
   const local = parsed.flags.has('--local');
   if (local && positional[1]) {
@@ -247,7 +251,7 @@ async function main() {
     console.log(`✓ Using package filename version ${VERSION}`);
   }
 
-  // A local package is made again only when a source file changed. Added checkouts are ignored by git, so
+  // A local package is made again only when a source file changed. Added folders are ignored by git, so
   // their changes are not seen: a package with a selection is always made again.
   const sourceFile = `dist/owlcms-tracker_${VERSION}.zip.source`;
   const sources = local ? localSources() : null;
@@ -281,11 +285,7 @@ async function main() {
     trackerCoreVersion,
     localTrackerCore: local,
     sources,
-    selectedSubmodules,
-    selectedCheckouts,
-    selectedPlugins,
-    selectedPluginCategories,
-    includeStandard: includeStandardPlugins
+    selection
   });
 
   if (source) {

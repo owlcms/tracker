@@ -1,154 +1,121 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
+import { execFileSync } from 'child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
-import { join } from 'path';
-import { describe, expect, it } from 'vitest';
+import { dirname, join } from 'path';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import {
-  computeBuildSelection,
-  isCustomBuild,
+  addedPluginFiles,
+  copyAddedFolders,
   prepareRuntimePackageJson,
-  resolveSelectedPlugins,
+  resolveSelection,
   shouldCopyWorkspaceEntry
 } from '../../scripts/package-shared.js';
 
 describe('Zip packaging plugin selection', () => {
-  it('resolves plugins by configured category or display name', () => {
-    const byCategory = resolveSelectedPlugins({ selectedPluginCategories: ['documents'] });
-    const byDisplayName = resolveSelectedPlugins({ selectedPlugins: ['Referee Assignments'] });
+  // the folders of a checkout, instead of those of this computer
+  const root = mkdtempSync(join(tmpdir(), 'tracker-zip-'));
+  const put = (file, text = '') => {
+    mkdirSync(dirname(join(root, file)), { recursive: true });
+    writeFileSync(join(root, file), text);
+  };
+  const addedDirs = [join(root, 'plugins'), join(root, 'extensions')];
+  const resolve = (selection) => {
+    const { standardPlugins, addedFolders } = resolveSelection({ addedDirs, ...selection });
+    return { standard: Array.from(standardPlugins), added: addedFolders.map(({ name }) => name) };
+  };
 
-    expect(Array.from(byCategory.selectedStandardPluginPaths)).toContain('documents/referee-assignments');
-    expect(Array.from(byDisplayName.selectedStandardPluginPaths)).toEqual(['documents/referee-assignments']);
+  beforeAll(() => {
+    put('plugins/OBS/core/config.js', "export default { name: 'Stream Control', category: 'video' };");
+    put('plugins/OBS/core/config-override.json5', 'mine');
+    put('plugins/OBS/core/delivered/config-override.json5', 'delivered');
+    put('plugins/OBS/core/lib/a.js');
+    put('plugins/OBS/core/lib/a.test.js');
+    put('plugins/OBS/core/tests/b.js');
+    put('plugins/OBS/core/templates/Obs.json');
+    put('plugins/OBS/instances/Generic/files/logo.svg');
+    put('plugins/OBS/instances/my-meet/files/logo.svg');
+    put('plugins/OBS/.gitignore', 'config-override.json5\n/instances/my-meet/\n');
+    const git = (...args) => execFileSync('git', args, { cwd: join(root, 'plugins/OBS') });
+    git('init', '-q');
+    git('add', '.');
+    git('add', '-f', 'core/delivered/config-override.json5');
+    put('plugins/OBS/core/new.js'); // not added to git yet
+
+    put('plugins/automedals/config.js', "export default { name: 'Auto Medals', category: 'documents', delegateTo: 'OBS/core' };");
+    put('plugins/automedals/config-override.json5', 'mine');
+    put('plugins/automedals/files/logo.svg');
+    put('plugins/automedals/instances/my-meet/files/logo.svg');
+    put('plugins/mine/config.js', "export default { name: 'Medal Count' };");
+    put('plugins/medal-count/config-override.json5', 'only settings');
+    put('extensions/France/\u00e9quipes/config.js', "export default { name: 'France - \u00c9quipes', category: 'team', delegateTo: 'teams/team-scoreboard' };");
+    put('extensions/Lost/x/config.js', "export default { name: 'Lost', delegateTo: 'no/such' };");
+  });
+  afterAll(() => rmSync(root, { recursive: true, force: true }));
+
+  it('builds in the standard plugins that are named, or that have the category', () => {
+    expect(resolve({ selectedPlugins: ['Referee Assignments'] })).toEqual({ standard: ['documents/referee-assignments'], added: [] });
+    const documents = resolve({ selectedPluginCategories: ['documents'] });
+    expect(documents.standard).toContain('documents/referee-assignments');
+    // automedals has this category too, but folders are added only by name
+    expect(documents.added).toEqual([]);
+    expect(resolve({ selectedPluginCategories: ['documents'], selectedFolders: ['mine'] })).toEqual({ standard: documents.standard, added: ['mine'] });
   });
 
-  it('narrows copied standard plugins to the explicit list', () => {
-    const explicitPluginSelection = resolveSelectedPlugins({ selectedPluginCategories: ['documents'] });
-    const selection = computeBuildSelection({
-      selectedSubmodules: [],
-      explicitPluginSelection,
-      includeStandard: false,
-      allowedExtensionDirs: []
-    });
-
-    expect(shouldCopyWorkspaceEntry('src/plugins/documents', true, selection)).toBe(true);
-    expect(shouldCopyWorkspaceEntry('src/plugins/documents/referee-assignments/config.js', false, selection)).toBe(true);
-    expect(shouldCopyWorkspaceEntry('src/plugins/scoreboards/lifting-order/config.js', false, selection)).toBe(false);
-    expect(shouldCopyWorkspaceEntry('src/plugins/teams/team-scoreboard/config.js', false, selection)).toBe(false);
+  it('adds the folders that are named, wherever they are, with what they extend', () => {
+    expect(resolve({ selectedFolders: ['obs', 'plugins/mine/'] })).toEqual({ standard: [], added: ['OBS', 'mine'] });
+    expect(resolve({ selectedFolders: ['automedals'] }).added).toEqual(['automedals', 'OBS']);
+    expect(resolve({ selectedFolders: ['France'] })).toEqual({ standard: ['teams/team-scoreboard'], added: ['France'] });
+    expect(resolve({ selectedPlugins: ['france - equipes'] }).added).toEqual(['France']);
   });
 
-  it('includes default-checkout standard plugins when standard is enabled', () => {
-    const selection = computeBuildSelection({
-      selectedSubmodules: [],
-      explicitPluginSelection: resolveSelectedPlugins(),
-      includeStandard: true,
-      allowedExtensionDirs: []
-    });
-
-    expect(shouldCopyWorkspaceEntry('src/plugins/documents/referee-assignments/config.js', false, selection)).toBe(true);
-    expect(shouldCopyWorkspaceEntry('src/plugins/scoreboards/lifting-order/config.js', false, selection)).toBe(true);
-    expect(shouldCopyWorkspaceEntry('src/plugins/books/iwf-startbook/tests', true, selection)).toBe(false);
-    expect(shouldCopyWorkspaceEntry('src/plugins/books/iwf-startbook/tests/iwf-startbook-options.test.js', false, selection)).toBe(false);
-    expect(shouldCopyWorkspaceEntry('src/plugins/books/iwf-startbook/helpers.data.test.js', false, selection)).toBe(false);
+  it('prefers a plugin of the plugins folder to the standard one with the same name', () => {
+    expect(resolve({ selectedPlugins: ['Medal Count'] })).toEqual({ standard: [], added: ['mine'] });
   });
 
-  it('does not treat submodule names as plugin selectors', () => {
-    expect(() => resolveSelectedPlugins({ selectedPluginCategories: ['streaming'] }))
-      .toThrow(/Requested plugin category\(s\) not found: streaming/);
+  it.each([
+    [{ selectedFolders: ['streaming'] }, /folder not found.*streaming\. Available: automedals, France, Lost, mine, OBS$/],
+    [{ selectedFolders: ['medal-count'] }, /folder not found/],
+    [{ selectedPlugins: ['streaming'] }, /name not found: streaming/],
+    [{ selectedPluginCategories: ['streaming'] }, /has the category streaming/],
+    [{ selectedFolders: ['Lost'] }, /extends no\/such, which is not in this checkout/]
+  ])('refuses %j', (selection, message) => {
+    expect(() => resolve(selection)).toThrow(message);
   });
 
-  const hasBooks = existsSync('src/plugins/books/iwf-startbook/config.js') && existsSync('src/plugins/books/iwf-results/config.js');
-  const hasOBS = existsSync('src/plugins/OBS/stream-core/config.js');
-  const hasFranceTeamsExtension = existsSync('extensions/France/\u00e9quipes/config.js') && existsSync('src/plugins/teams/team-scoreboard/config.js');
+  it('builds only the standard plugins, all or those selected', () => {
+    const all = resolveSelection({ includeStandard: true, selectedFolders: ['OBS'], addedDirs });
+    expect(shouldCopyWorkspaceEntry('src/plugins/documents/referee-assignments/config.js', all)).toBe(true);
+    expect(shouldCopyWorkspaceEntry('src/plugins/scoreboards/lifting-order/config.js', all)).toBe(true);
+    expect(shouldCopyWorkspaceEntry('src/plugins/checkpoints/tests', all)).toBe(false);
+    expect(shouldCopyWorkspaceEntry('src/plugins/checkpoints/helpers.data.test.js', all)).toBe(false);
+    expect(shouldCopyWorkspaceEntry('plugins', all)).toBe(false);
+    expect(shouldCopyWorkspaceEntry('extensions', all)).toBe(false);
 
-  it.skipIf(!(hasBooks && hasOBS))('maps categories to their backing plugin submodules', () => {
-    const explicitPluginSelection = resolveSelectedPlugins({
-      selectedPluginCategories: ['documents', 'video']
-    });
-    const selection = computeBuildSelection({
-      selectedSubmodules: [],
-      explicitPluginSelection,
-      includeStandard: false,
-      allowedExtensionDirs: []
-    });
-
-    expect(Array.from(explicitPluginSelection.selectedPluginSubmoduleTopLevels).sort()).toEqual(['OBS', 'books']);
-    expect(shouldCopyWorkspaceEntry('src/plugins/books/iwf-startbook/config.js', false, selection)).toBe(true);
-    expect(shouldCopyWorkspaceEntry('src/plugins/OBS/stream-core/config.js', false, selection)).toBe(true);
-    expect(shouldCopyWorkspaceEntry('src/plugins/scoreboards/lifting-order/config.js', false, selection)).toBe(false);
+    const documents = resolveSelection({ selectedPluginCategories: ['documents'], addedDirs });
+    expect(shouldCopyWorkspaceEntry('src/plugins/documents', documents)).toBe(true);
+    expect(shouldCopyWorkspaceEntry('src/plugins/documents/referee-assignments/config.js', documents)).toBe(true);
+    expect(shouldCopyWorkspaceEntry('src/plugins/scoreboards/lifting-order/config.js', documents)).toBe(false);
   });
 
-  it.skipIf(!(hasBooks && hasOBS))('leaves nested plugin checkouts out of a standard build', () => {
-    const standard = computeBuildSelection({
-      selectedSubmodules: [],
-      explicitPluginSelection: resolveSelectedPlugins(),
-      includeStandard: true,
-      allowedExtensionDirs: []
-    });
-
-    expect(shouldCopyWorkspaceEntry('src/plugins/books', true, standard)).toBe(false);
-    expect(shouldCopyWorkspaceEntry('src/plugins/books/iwf-results/config.js', false, standard)).toBe(false);
-    expect(shouldCopyWorkspaceEntry('src/plugins/OBS/stream-core/config.js', false, standard)).toBe(false);
-
-    const withBooks = computeBuildSelection({
-      selectedSubmodules: [],
-      selectedCheckouts: ['books'],
-      explicitPluginSelection: resolveSelectedPlugins(),
-      includeStandard: true,
-      allowedExtensionDirs: []
-    });
-
-    expect(shouldCopyWorkspaceEntry('src/plugins/books/iwf-results/config.js', false, withBooks)).toBe(true);
-    expect(shouldCopyWorkspaceEntry('src/plugins/OBS/stream-core/config.js', false, withBooks)).toBe(false);
-    expect(shouldCopyWorkspaceEntry('src/plugins/books/.git', true, withBooks)).toBe(false);
+  it('adds what is in a repository as it is now, without what git ignores and the tests', () => {
+    expect(addedPluginFiles(join(root, 'plugins/OBS'))).toEqual([
+      'core/config.js', 'core/delivered/config-override.json5', 'core/lib/a.js', 'core/new.js', 'core/templates/Obs.json',
+      'instances/Generic/files/logo.svg'
+    ]);
   });
 
-  it.skipIf(!hasBooks || existsSync('.gitmodules'))('selects a nested clone with --checkout, not --submodule', () => {
-    expect(() => computeBuildSelection({ selectedSubmodules: ['books'], includeStandard: true }))
-      .toThrow(/Requested submodule\(s\) not found: books/);
+  it('adds the other folders without the settings and the competitions of the user', () => {
+    expect(addedPluginFiles(join(root, 'plugins/automedals'))).toEqual(['config.js', 'files/logo.svg']);
   });
 
-  it.skipIf(!(hasBooks && hasOBS))('adds selected category extras on top of standard plugins when standard is enabled', () => {
-    const explicitPluginSelection = resolveSelectedPlugins({ selectedPluginCategories: ['video'] });
-    const selection = computeBuildSelection({
-      selectedSubmodules: [],
-      explicitPluginSelection,
-      includeStandard: true,
-      allowedExtensionDirs: []
-    });
-
-    expect(shouldCopyWorkspaceEntry('src/plugins/OBS/stream-core/config.js', false, selection)).toBe(true);
-    expect(shouldCopyWorkspaceEntry('src/plugins/scoreboards/lifting-order/config.js', false, selection)).toBe(true);
-  });
-
-  it.skipIf(!hasFranceTeamsExtension)('includes an extension and its delegated base plugin', () => {
-    const explicitPluginSelection = resolveSelectedPlugins({ selectedPlugins: ['France - \u00c9quipes'] });
-    const selection = computeBuildSelection({
-      selectedSubmodules: [],
-      explicitPluginSelection,
-      includeStandard: false,
-      allowedExtensionDirs: Array.from(explicitPluginSelection.selectedExtensionSubmoduleTopLevels)
-    });
-
-    expect(Array.from(explicitPluginSelection.selectedExtensionSubmoduleTopLevels)).toEqual(['France']);
-    expect(Array.from(explicitPluginSelection.selectedStandardPluginPaths)).toEqual(['teams/team-scoreboard']);
-    expect(shouldCopyWorkspaceEntry('extensions/France/\u00e9quipes/config.js', false, selection)).toBe(true);
-    expect(shouldCopyWorkspaceEntry('src/plugins/teams/team-scoreboard/config.js', false, selection)).toBe(true);
-    expect(shouldCopyWorkspaceEntry('src/plugins/documents/referee-assignments/config.js', false, selection)).toBe(false);
-  });
-
-  it.skipIf(!hasFranceTeamsExtension)('includes extension selections by configured category', () => {
-    const explicitPluginSelection = resolveSelectedPlugins({ selectedPluginCategories: ['team'] });
-
-    expect(Array.from(explicitPluginSelection.selectedExtensionSubmoduleTopLevels)).toContain('France');
-    expect(Array.from(explicitPluginSelection.selectedStandardPluginPaths)).toContain('teams/team-scoreboard');
-  });
-
-  it('marks any build other than plain standard as custom', () => {
-    expect(isCustomBuild({ includeStandard: true })).toBe(false);
-    expect(isCustomBuild({ includeStandard: false })).toBe(true);
-    expect(isCustomBuild({ includeStandard: true, selectedPlugins: ['Referee Assignments'] })).toBe(true);
-    expect(isCustomBuild({ includeStandard: true, selectedPluginCategories: ['documents'] })).toBe(true);
-    expect(isCustomBuild({ includeStandard: true, selectedSubmodules: ['books'] })).toBe(true);
-    expect(isCustomBuild({ includeStandard: true, selectedCheckouts: ['books'] })).toBe(true);
+  it('puts the added files in the plugins folder of the package', () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    copyAddedFolders(resolveSelection({ selectedFolders: ['France', 'OBS'], addedDirs }).addedFolders, join(root, 'package'));
+    vi.restoreAllMocks();
+    expect(existsSync(join(root, 'package/plugins/France/\u00e9quipes/config.js'))).toBe(true);
+    expect(existsSync(join(root, 'package/plugins/OBS/core/config.js'))).toBe(true);
+    expect(existsSync(join(root, 'package/plugins/OBS/.git'))).toBe(false);
   });
 
   it('removes development dependencies from the runtime package manifest', () => {

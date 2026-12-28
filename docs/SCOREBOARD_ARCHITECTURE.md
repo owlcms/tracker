@@ -593,68 +593,38 @@ npm run zip -- 2.18.0 --name documents --include-category documents
 # creates dist/owlcms-tracker_2.18.0+documents.zip
 ```
 
-**Flexible inclusion via explicit initialization:**
+**Adding plugins:** put them in `plugins/`, for example by cloning their repository there, and name the folders. They are not built: their files are put in the `plugins/` folder of the package.
 
 ```bash
-# Standard build (no submodules)
-npm run zip -- 2.9.0
-
-# With IWF books plugin
-npm run init books
-npm run zip -- 2.9.0 --standard --submodule books
-npm run deinit books
-
-# With France extension + books
-npm run init France
-npm run init books
-npm run zip -- 2.9.0 --standard --submodule books --submodule France
-npm run deinit France
-npm run deinit books
+# Standard plugins, OBS and books
+npm run zip -- 4.0.0 --standard --checkout OBS,books
 ```
-
-**Available submodules (from `.gitmodules`):**
-1. `books` → `src/plugins/books` (IWF Start Book, Results Book)
-2. `France` → `extensions/France` (French federation team scoreboard)
-3. `OBS` → `src/plugins/OBS` (OBS automation)
-
-**Submodule management:**
-- `npm run init <name>` - Clone and track submodule at specified branch
-- `npm run deinit <name>` - Remove working files but preserve README/LICENSE
 
 **Flags:**
 - `--standard` - Include only the built-in plugins present in the default checkout
 - `--name <metadata>` - Add package metadata in the ZIP filename version for control-panel installs
 - `--timestamp` - Add timestamp metadata after any package metadata
-- `--include <list>` - Include only plugin or extension display names
-- `--include-categories <list>` - Include plugin or extension categories from each `config.js`
-- `--submodule <list>` - Include whole submodules such as `books`, `OBS`, or `France`
+- `--checkout <list>` - Add whole folders of `plugins/` or `extensions/`, such as `books`, `OBS`, or `France`
+- `--include <list>` - Add plugins by display name
+- `--include-categories <list>` - Build in the standard plugins that have these categories in their `config.js`
 
 **Examples:**
 ```bash
 # Public release equivalent (no submodules, no extensions)
 npm run zip -- 2.9.0 --standard
 
-# Standard plugins plus all configured documents and remote-control plugins
-npm run zip -- 2.9.0 --standard --include-categories documents,remote-control
+# Only the standard plugins of these categories
+npm run zip -- 4.0.0 --include-categories documents,jury
 
-# Books-enabled build
-npm run init books
-npm run zip -- 2.9.0 --name books --submodule books
-npm run deinit books
-
-# Internal testing with France extension
-npm run init France
-npm run zip -- 2.9.0 --include "France - Équipes"
-npm run deinit France
+# With the France extension, and the plugin it extends
+npm run zip -- 4.0.0 --include "France - Équipes"
 ```
 
 **Key Difference:**
-- **Release**: Never includes submodules (controlled by GitHub Actions)
-- **Zip**: Developer manually controls what's included via init/deinit
+- **Release**: only the standard plugins
+- **Zip**: the developer selects what is added
 
-Selectors are additive. `--standard` adds the default-checkout built-ins, `--submodule` adds whole submodules, and `--include` / `--include-categories` add specific plugins or category matches. Category selectors expand to every plugin or extension whose `config.js` declares that category. If a match lives inside a plugin submodule or delegated extension, the required backing content is pulled in automatically. Extensions are never included implicitly just because they exist in the working tree.
-
-Any build that adds selectors beyond plain `--standard` writes a package-root `.custom-build` marker so the OWLCMS control panel can warn before replacing a customized tracker install.
+See *Custom Zip Plugin Selection* in `BUILD.md` for the details.
 
 ---
 
@@ -906,7 +876,7 @@ This appendix contains the full, actionable packaging instructions that were pre
 
 ## Quick summary
 - Release (`npm run release`) — public distribution. **Never** includes submodules or runtime `extensions/`; built with `--standard` in CI.
-- Zip (`npm run zip`) — custom package for testing or internal builds. Developer controls inclusion of submodules/extensions via `npm run init` / `npm run deinit`.
+- Zip (`npm run zip`) — custom package. The developer selects the folders of `plugins/` or `extensions/` to add.
 
 ## Release (public) — mechanics
 - Command: `npm run release -- <version>`
@@ -919,40 +889,28 @@ This appendix contains the full, actionable packaging instructions that were pre
 **Why:** submodules may contain federation-specific or licensed content that cannot be bundled into the public release.
 
 ## Zip (developer/custom) — mechanics
-- Command: `npm run zip -- <version> [--name <metadata>] [--timestamp] [--standard] [--include ...] [--include-category(ies) ...] [--submodule(s) ...]`
+- Command: `npm run zip -- <version> [--name <metadata>] [--timestamp] [--standard] [--include ...] [--include-category(ies) ...] [--checkout(s) ...]`
 - The first `--` is required by npm. It separates `npm run zip` from the arguments passed to `scripts/build-zip.js`.
 - The first positional argument is the tracker version and is used in the ZIP filename: `npm run zip -- 2.18.0 --include-category documents` creates `dist/owlcms-tracker_2.18.0.zip`.
 - `--timestamp` appends timestamp metadata: `npm run zip -- 2.18.0 --timestamp --include-category documents` creates `dist/owlcms-tracker_2.18.0+2026-05-12.14h37.zip`.
 - `--name <metadata>` adds install-preserved package metadata: `npm run zip -- 2.18.0 --name documents --include-category documents` creates `dist/owlcms-tracker_2.18.0+documents.zip`, which the control panel installs as `2.18.0+documents`.
 - The optional second positional argument pins the tracker-core version: `npm run zip -- 2.18.0 1.5.5 --include-category documents`.
 - The selectors are additive. Use `--standard` when you want the built-in plugins from the default checkout, then add extras explicitly.
-- To include submodule content you must initialize it explicitly:
-  - `npm run init books` — pulls `src/plugins/books` submodule
-  - `npm run init France` — pulls `extensions/France` submodule
-  - After the build, restore repo state with `npm run deinit <name>`
+- `--checkout OBS,books` adds these folders of `plugins/`. Nothing in `plugins/` or `extensions/` is added unless it is selected.
 
-**Notes:**
-- `--standard` does not include extensions or initialized submodules by itself.
-- Extensions are copied only when explicitly selected by `--include`, `--include-categories`, or `--submodule`.
-
-## Submodules & files of interest
-- `.gitmodules` contains: `src/plugins/books`, `extensions/France`, `src/plugins/OBS`.
-- `scripts/init-submodule.js` and `scripts/deinit-submodule.js` — helper scripts to manage submodules locally.
+## Files of interest
+- `scripts/build-zip.js` and `scripts/package-shared.js` — make the package.
 
 ## Examples
 - Public release (no submodules):
   - `npm run release -- 2.9.0`
-- ZIP including books plugin (developer flow):
-  - `npm run init books`
-  - `npm run zip -- 2.9.0`
-  - `npm run deinit books`
-- ZIP including France extension (developer flow):
-  - `npm run init France`
-  - `npm run zip -- 2.9.0`
-  - `npm run deinit France`
+- ZIP including the books plugin:
+  - `npm run zip -- 4.0.0 --standard --checkout books`
+- ZIP including the France extension:
+  - `npm run zip -- 4.0.0 --standard --checkout France`
 
 ## TL;DR
 - Use **Release** for public distributions (CI will never include submodules/extensions).
-- Use **Zip + init/deinit** when you need federation-specific plugins or to produce a custom testing package.
+- Use **Zip** with `--checkout` when you need federation-specific plugins.
 
 

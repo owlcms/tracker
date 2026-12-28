@@ -126,7 +126,16 @@ The release workflow (`.github/workflows/release.yaml`) performs:
 
 ## Custom Zip Plugin Selection
 
-The zip packager uses additive selectors. `--standard` adds the built-in plugins from the default checkout, and the other selectors add extra plugins, extensions, whole submodules, or whole nested clones on top.
+The zip packager uses additive selectors. `--standard` builds in the standard plugins, and the other selectors add plugins on top.
+
+To make a package with plugins of your own, or of a separate repository, put them in `plugins/` and name the folders:
+
+```bash
+npm run zip -- 4.0.0 --standard --name obs --checkout OBS,books
+# creates dist/owlcms-tracker_4.0.0+obs.zip, with plugins/OBS and plugins/books
+```
+
+The added plugins are not built. Their files are in the `plugins/` folder of the package, as if the user had copied them there: they can be changed, and the control panel asks which version to keep when the user has modified one.
 
 Use the npm argument separator `--` before the tracker version and selector options. Without this separator, npm consumes the arguments and the zip script will not receive the version or selectors.
 
@@ -176,27 +185,24 @@ npm run zip -- 2.17.2 --standard
 ```
 
 ```bash
-# Standard plugins plus all configured documents and remote-control plugins
-npm run zip -- 2.17.2 --standard --include-categories documents,remote-control
+# Only the standard plugins of these categories
+npm run zip -- 4.0.0 --include-categories documents,jury
 ```
 
-`--include` can be repeated, and `--include-category`/`--include-categories` plus `--submodule`/`--submodules` and `--checkout`/`--checkouts` accept singular or plural forms.
+All the selectors can be repeated, and accept a list separated by commas. `--include-category`/`--include-categories` and `--checkout`/`--checkouts` accept singular or plural forms.
 
 ```bash
-npm run zip -- 2.17.2 --standard --include-category remote-control --include-categories team --checkout France
+# The same, and a folder of plugins/
+npm run zip -- 4.0.0 --include-categories documents,jury --checkout OBS
 ```
 
 Selector notes:
-- `--include` matches plugin display names only, for example `Referee Assignments` or `France - Équipes`.
-- `--include-categories` matches the `category` declared in each plugin or extension `config.js`, for example `documents`, `remote-control`, or `team`.
-- `--submodule` selects a whole git submodule registered in `.gitmodules`.
-- `--checkout` selects a whole nested clone: a folder under `src/plugins/` or `extensions/` with its own `.git` folder that is not registered as a submodule, such as `books`, `OBS`, or `France`.
-- `.git` folders are never packaged.
-- `--standard` includes only the built-in plugins present in the default checkout. It never includes runtime extensions, submodules, or nested clones.
-- Any build that adds selectors beyond plain `--standard` writes a package-root `.custom-build` marker so the OWLCMS control panel can warn before replacing a customized tracker install.
-- Selecting a category pulls in every plugin or extension whose `config.js` uses that category. If those matches live in plugin submodules, nested clones, or delegated extensions, the required backing content is included automatically.
-- Selecting an extension automatically includes the plugin it delegates to via `delegateTo`, even if that base plugin was not named explicitly.
-- Extensions are never included implicitly; they must be named by `--include`, `--include-categories`, `--submodule`, or `--checkout`.
+- `--checkout` adds a whole folder of `plugins/`, such as `OBS` or `books`, or of `extensions/`, such as `France`. `--submodule` is the same. In the package, the folder is always in `plugins/`. The folders have to be named: without a name, it is an error that lists them.
+- `--include` matches plugin display names, for example `Referee Assignments` or `France - Équipes`. A standard plugin is built in, and one from `plugins/` or `extensions/` has its whole folder added.
+- `--include-categories` matches the `category` declared in the `config.js` of the standard plugins, for example `documents`, `jury`, or `team`. It adds nothing from `plugins/` or `extensions/`, even if a plugin there has the same category.
+- A folder that is a git repository is added as it is now, uncommitted changes included, without the files that git ignores, such as the settings saved on this computer. From another folder, `config-override.json5`, `instances/`, `private/` and `uploads/` are left out. Tests and hidden files are never added.
+- A plugin that extends another one with `delegateTo` brings it.
+- `--standard` never includes anything from `plugins/` or `extensions/`.
 - `npm run zip -- <version>` currently behaves like `npm run zip -- <version> --standard`.
 
 ## Coordinated Releases (tracker-core + owlcms-tracker)
