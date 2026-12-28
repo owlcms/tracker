@@ -27,27 +27,24 @@ describe('Zip packaging plugin selection', () => {
 
   beforeAll(() => {
     put('plugins/OBS/core/config.js', "export default { name: 'Stream Control', category: 'video' };");
-    put('plugins/OBS/core/config-override.json5', 'mine');
-    put('plugins/OBS/core/delivered/config-override.json5', 'delivered');
+    put('plugins/OBS/core/notes.log');
+    put('plugins/OBS/core/template/logo.svg');
     put('plugins/OBS/core/lib/a.js');
     put('plugins/OBS/core/lib/a.test.js');
     put('plugins/OBS/core/tests/b.js');
     put('plugins/OBS/core/templates/Obs.json');
-    put('plugins/OBS/instances/Generic/files/logo.svg');
-    put('plugins/OBS/instances/my-meet/files/logo.svg');
-    put('plugins/OBS/.gitignore', 'config-override.json5\n/instances/my-meet/\n');
+    put('plugins/OBS/.gitignore', '*.log\n');
     const git = (...args) => execFileSync('git', args, { cwd: join(root, 'plugins/OBS') });
     git('init', '-q');
     git('add', '.');
-    git('add', '-f', 'core/delivered/config-override.json5');
     put('plugins/OBS/core/new.js'); // not added to git yet
 
     put('plugins/automedals/config.js', "export default { name: 'Auto Medals', category: 'documents', delegateTo: 'OBS/core' };");
-    put('plugins/automedals/config-override.json5', 'mine');
-    put('plugins/automedals/files/logo.svg');
-    put('plugins/automedals/instances/my-meet/files/logo.svg');
+    put('plugins/automedals/template/logo.svg');
+    put('plugins/automedals/node_modules/a/index.js');
+    put('instances/automedals/default/config-override.json5', 'mine');
     put('plugins/mine/config.js', "export default { name: 'Medal Count' };");
-    put('plugins/medal-count/config-override.json5', 'only settings');
+    put('plugins/pages/clock.html', 'not a plugin');
     put('extensions/France/\u00e9quipes/config.js', "export default { name: 'France - \u00c9quipes', category: 'team', delegateTo: 'teams/team-scoreboard' };");
     put('extensions/Lost/x/config.js', "export default { name: 'Lost', delegateTo: 'no/such' };");
   });
@@ -75,7 +72,7 @@ describe('Zip packaging plugin selection', () => {
 
   it.each([
     [{ selectedFolders: ['streaming'] }, /folder not found.*streaming\. Available: automedals, France, Lost, mine, OBS$/],
-    [{ selectedFolders: ['medal-count'] }, /folder not found/],
+    [{ selectedFolders: ['pages'] }, /folder not found/],
     [{ selectedPlugins: ['streaming'] }, /name not found: streaming/],
     [{ selectedPluginCategories: ['streaming'] }, /has the category streaming/],
     [{ selectedFolders: ['Lost'] }, /extends no\/such, which is not in this checkout/]
@@ -89,7 +86,7 @@ describe('Zip packaging plugin selection', () => {
     expect(shouldCopyWorkspaceEntry('src/plugins/scoreboards/lifting-order/config.js', all)).toBe(true);
     expect(shouldCopyWorkspaceEntry('src/plugins/checkpoints/tests', all)).toBe(false);
     expect(shouldCopyWorkspaceEntry('src/plugins/checkpoints/helpers.data.test.js', all)).toBe(false);
-    expect(shouldCopyWorkspaceEntry('plugins', all)).toBe(false);
+    for (const folder of ['plugins', 'instances']) expect(shouldCopyWorkspaceEntry(folder, all)).toBe(false);
     expect(shouldCopyWorkspaceEntry('extensions', all)).toBe(false);
 
     const documents = resolveSelection({ selectedPluginCategories: ['documents'], addedDirs });
@@ -100,13 +97,12 @@ describe('Zip packaging plugin selection', () => {
 
   it('adds what is in a repository as it is now, without what git ignores and the tests', () => {
     expect(addedPluginFiles(join(root, 'plugins/OBS'))).toEqual([
-      'core/config.js', 'core/delivered/config-override.json5', 'core/lib/a.js', 'core/new.js', 'core/templates/Obs.json',
-      'instances/Generic/files/logo.svg'
+      'core/config.js', 'core/lib/a.js', 'core/new.js', 'core/template/logo.svg', 'core/templates/Obs.json'
     ]);
   });
 
-  it('adds the other folders without the settings and the competitions of the user', () => {
-    expect(addedPluginFiles(join(root, 'plugins/automedals'))).toEqual(['config.js', 'files/logo.svg']);
+  it('adds the other folders as they are, without their libraries', () => {
+    expect(addedPluginFiles(join(root, 'plugins/automedals'))).toEqual(['config.js', 'template/logo.svg']);
   });
 
   it('puts the added files in the plugins folder of the package', () => {
@@ -116,6 +112,7 @@ describe('Zip packaging plugin selection', () => {
     expect(existsSync(join(root, 'package/plugins/France/\u00e9quipes/config.js'))).toBe(true);
     expect(existsSync(join(root, 'package/plugins/OBS/core/config.js'))).toBe(true);
     expect(existsSync(join(root, 'package/plugins/OBS/.git'))).toBe(false);
+    expect(existsSync(join(root, 'package/instances'))).toBe(false);
   });
 
   it('removes development dependencies from the runtime package manifest', () => {

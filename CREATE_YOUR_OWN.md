@@ -206,7 +206,7 @@ You can also describe a scoreboard from scratch.
 > 
 > Look at the existing lifting-order plugin for styling patterns.
 >
-> **Note:** delegation examples (using `delegateTo` / `createHelpers`) live in `src/plugins/teams/team-scoreboard/` — currently **only** `teams/team-scoreboard` can be extended. The credentials have a copy of their settings for each competition instead (see [One copy per competition](#one-copy-per-competition)). Other scoreboards (including `lifting-order`) are display-focused and do not provide `delegateTo`-style extension points.
+> **Note:** delegation examples (using `delegateTo` / `createHelpers`) live in `src/plugins/teams/team-scoreboard/` — currently **only** `teams/team-scoreboard` can be extended. The credentials have a copy of their settings for each competition instead (see [Where the files of a plugin are](#where-the-files-of-a-plugin-are)). Other scoreboards (including `lifting-order`) are display-focused and do not provide `delegateTo`-style extension points.
 >
 **What the agent creates:**
 1. `src/plugins/top-lifters/config.js` - With the `limit` option
@@ -287,7 +287,9 @@ Select options can use `refreshAction` to obtain choices from a plugin action.
 The action returns `optionChoices: { optionKey: [{ value, label }] }`.
 The `actions` of a select are buttons next to it. An entry can ask for a text
 with `prompt: { key, question, default }`: the answer is given to the action as the option `key`, and the
-default `'competitionName'` stands for the name of the competition. An `actions` entry can set `upload: true`, `accept` (a browser
+default `'competitionName'` stands for the name of the competition. To let the user upload a file, see
+[Letting the user upload files](#letting-the-user-upload-files); the rest of this section is for the plugins that handle the file
+themselves. An `actions` entry can set `upload: true`, `accept` (a browser
 file-picker filter), and `maxFileBytes` (the maximum file size in bytes).
 The server-side action receives `fileName` and base64 `fileContent` and must
 independently validate the file, size, destination, and permissions.
@@ -309,51 +311,165 @@ exists and must refuse unconfirmed overwrites. A successful action may return
 `optionChoices` to refresh select choices. These updates do not save defaults;
 the user must choose **Save as Defaults** separately.
 
-#### Where uploaded files go
+#### Where the files of a plugin are
 
-A plugin in the `plugins/` folder keeps what the user uploads in its `files/` folder, without subfolders:
+A plugin is only read by Tracker. What the user saves and uploads goes elsewhere, in `instances/`. For example, with two plugins:
 
-| Folder | Address | For |
-|---|---|---|
-| `plugins/<path>/<plugin>/files/<name>` | `/local/<plugin>/files/<name>` | what the user can upload and download: templates, pictures, web pages |
-| `plugins/<path>/<plugin>/private/` | none | what the plugin keeps to itself |
-
-The address has only the name of the plugin, not the folders above it. A change in either folder does not make
-Tracker prepare the plugin again. The plugin saves the file from its `handleAction`, after checking what is in it:
-
-```javascript
-import { filesFolderOf, savePluginFile } from '$lib/server/plugin-files.js';
-
-// userDirectory is given to createHelpers
-const result = savePluginFile({
-  folder: filesFolderOf(userDirectory),
-  fileName: options.fileName,
-  content: Buffer.from(options.fileContent, 'base64'),
-  overwrite: options.overwrite,
-  types: ['.svg', '.png']
-});
+```
+plugins/                             written by the author, never changed by Tracker
+  automedals/
+    config.js
+  vMix/
+    config.js
+    helpers.data.js
+    page.svelte
+    template/                        optional: the files that a new instance starts with
+      background.png
+instances/                           written by Tracker, never by the author
+  automedals/
+    default/
+      config-override.json5          the saved settings
+  vMix/
+    vwf1-meet/
+      config-override.json5
+      files/                         the uploaded files
+        background.png
+    vwf2-meet/
+      config-override.json5
+      files/
+        background.png
 ```
 
-The answer can be returned as it is: it has `success`, a `message`, and `error: 'file_exists'` when the user has to confirm.
-Anyone who can open Tracker can read `files/`.
+A new version of a plugin replaces its folder in `plugins/`. The control panel always copies `instances/` when it updates Tracker or OWLCMS.
 
-#### One copy per competition
+- `automedals` has a single instance. The user sees its options and **Save as Defaults**, and the page is at `/automedals`.
+- `vMix` has `instances: true` in its `config.js`. Its card has a **New** button that asks for a name, any name that the user
+  wants, such as `VWF1 Meet`. Each instance has its own settings and files, and its own page: `/vMix/vwf1-meet`. The options
+  have **Save**, **Copy As New**, **Download** and **Delete**. There is nothing else to write for this.
 
-A plugin can have a copy of its settings and files for each competition. Its card then has a list of competitions and a
-**New** button, and its options have **Save**, **Copy As New**, **Download** and **Delete**. Tracker does all this; the plugin gives:
+The plugins that are built in Tracker, such as `credentials` or `medal-count`, work the same way.
 
-- `instances: '<plugin>'` in `config.js`: the name of its folder in `plugins/`, and the start of the addresses;
-- `templateEntries()` in `helpers.data.js`: the files that a new competition starts with, as `[{ name: 'files/<name>', content }]`;
-- `createHelpers(_, { directory })` in `helpers.data.js`: the helpers of one competition, given its folder.
+#### Letting the user upload files
 
-| | For the competition `summer-cup` of `credentials` |
+Give `upload` to an option of type `select` or `ordered-list`. This is all there is to write, in `plugins/vMix/config.js`:
+
+```javascript
+export default {
+  name: 'vMix Titles',
+  instances: true,
+  options: [
+    { key: 'logo', label: 'Logo', type: 'select', default: '', options: [''], upload: { accept: '.svg,.png', maxFileBytes: 5_000_000 } },
+    { key: 'background', label: 'Background', type: 'select', default: '', options: [''], upload: { accept: '.png,.jpg', saveAs: 'background' } }
+  ]
+};
+```
+
+| `upload` | |
 |---|---|
-| name and saved settings | `plugins/credentials/instances/summer-cup/config-override.json5` |
-| files | `plugins/credentials/instances/summer-cup/files/` |
-| page | `/credentials/summer-cup` |
-| address of a file | `/local/credentials/summer-cup/files/<name>` |
+| `accept` | the types that can be uploaded: a list of file name endings |
+| `maxFileBytes` | the largest size; 50 MB when it is not given |
+| `saveAs` | the name to give to the file, without its type. The file replaces the previous one, whatever its type: there is only one background. Without `saveAs`, the file keeps its name. |
 
-There is no code in these folders. See `src/plugins/documents/credentials/` for an example.
+The options dialog has an **Upload** button, and the uploaded files are the choices, after those in `options` (`''` is shown as None). Tracker
+checks the type and the size, asks before it replaces a file, saves the file, and selects it.
+
+The value of the option is the name of the file. In `page.svelte`, `fileUrl` gives its address:
+
+```svelte
+<script>
+  import { fileUrl } from '$lib/plugin-upload.js';
+  export let options;
+  export let scoreboardType;
+</script>
+
+{#if options.logo}<img src={fileUrl(scoreboardType, options.logo)} alt="" />{/if}
+```
+
+For the page `/vMix/vwf1-meet`, that is `/local/vMix/vwf1-meet/files/<name>`. Anyone who can open Tracker can read the uploaded files.
+
+The page can have an upload button of its own. `uploadFile` does the same as the button of the dialog, with the rules of the
+option named by `key`:
+
+```svelte
+<script>
+  import { uploadFile } from '$lib/plugin-upload.js';
+  export let config;
+  export let scoreboardType;
+  let url = '';
+  let message = '';
+
+  async function upload() {
+    const result = await uploadFile({ scoreboardType, config, key: 'logo' });
+    if (!result) return; // the user cancelled
+    message = result.message;
+    if (result.success) url = result.url;
+  }
+</script>
+
+<button on:click={upload}>Upload a logo</button> {message}
+```
+
+It returns `{ success, message, fileName, url }`. It does not change the saved value of the option.
+
+To refuse a file for what is in it, export `checkUpload` from `helpers.data.js`. It returns the message for the user, or nothing when the file is
+good. Tracker calls it before it saves the file:
+
+```javascript
+export function checkUpload({ key, fileName, content, instance }) {
+  if (key === 'logo' && fileName.endsWith('.svg') && !content.includes('viewBox')) return `${fileName} has no viewBox.`;
+}
+```
+
+#### `instance`: where everything is
+
+Two pages can be open at the same time for two instances, such as `/credentials/vwf1-meet` and `/credentials/vwf2-meet`. Tracker finds the
+instance from the address of each request, and gives it to the functions of `helpers.data.js`:
+
+```javascript
+export function getScoreboardData(fopName, options, { instance }) { … }
+export function handleAction({ action, options, instance }) { … }
+export function getAsset({ name, options, instance }) { … }
+export function checkUpload({ key, fileName, content, instance }) { … }
+```
+
+| `instance` | For the page `/credentials/vwf1-meet` |
+|---|---|
+| `name` | `VWF1 Meet`, as the user typed it; empty for a plugin that has a single instance |
+| `address` | `credentials/vwf1-meet`; for a single instance, the name of the plugin, such as `automedals` |
+| `folder` | the full path of `instances/credentials/vwf1-meet` |
+| `settingsFile` | the full path of its `config-override.json5`, which exists once something was saved |
+| `filesFolder` | the full path of its `files` |
+| `filesUrl` | `/local/credentials/vwf1-meet/files`: the address of the same folder, for the browser |
+| `pluginFolder` | the full path of the plugin in `plugins/`, only to read from it; empty for a plugin that is built in Tracker |
+| `originalConfig` | `config.js`, as it was written |
+| `config` | the same with the saved settings |
+
+Most plugins need only `options`, which already has the saved settings and what is in the address of the page.
+
+- Pass `instance` to your own functions that need it. Do not keep it, or anything read from its folders, in a variable at the top of a file:
+  that variable is the same for all the instances.
+- To prepare something once for each instance, export `createHelpers` instead of the functions. Tracker calls it once for each instance, and
+  again when its settings are saved:
+
+  ```javascript
+  export function createHelpers(_, { instance }) {
+    const titles = readTitles(instance.filesFolder);
+    return { getScoreboardData: (fopName, options) => ({ titles }) };
+  }
+  ```
+
+- `instance` stays on the server: it has passwords, and folders of this computer. Do not return it to the page. The page receives `scoreboardType`, which is
+  the address, `config` and `options`.
+
+To save a file that the plugin makes itself, with the same checks as an upload:
+
+```javascript
+import { savePluginFile } from '$lib/server/plugin-files.js';
+
+const result = savePluginFile({ instance, fileName: 'titles.json', content: Buffer.from(text), accept: '.json', overwrite: true });
+```
+
+It returns `{ success, message, fileName }`. Without `overwrite: true`, a file that exists is not replaced, and `error` is `file_exists`.
 
 ### `helpers.data.js` - Server-Side Processing
 

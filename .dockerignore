@@ -11,6 +11,7 @@ samples
 local
 cache
 plugins
+instances
 compliance
 *.md
 !README.md

@@ -1,6 +1,6 @@
 /**
  * Credentials: the accreditation badges. Each competition has its own settings, Excel templates and background, in
- * plugins/credentials/instances/<competition>/. A new one starts with the files of template/.
+ * instances/credentials/<competition>/. A new one starts with the files of template/.
  */
 
 // One tab per kind of badge; template buttons act on the template of their tab
@@ -44,7 +44,7 @@ const SECTIONS = [
 	}
 ];
 
-/** Buttons on the Template row, acting on the template selected in that row. */
+/** Buttons on the Template row, acting on the template selected in that row. Tracker adds the Upload button. */
 function templateActions(section) {
 	const params = { templateOption: section.template };
 	return [
@@ -60,15 +60,6 @@ function templateActions(section) {
 			label: 'Open',
 			title: 'Open the selected template in Excel (only when the tracker runs on this computer)',
 			params
-		},
-		{
-			action: 'uploadTemplate',
-			label: 'Upload',
-			title: 'Upload an Excel template, to add it or to replace the one with the same name',
-			params,
-			upload: true,
-			confirmOverwrite: true,
-			accept: '.xlsx'
 		}
 	];
 }
@@ -88,10 +79,10 @@ function sectionOptions(section) {
 			key: section.template,
 			label: 'Template',
 			type: 'select',
-			options: ['Athletes_A4.xlsx', 'Coaches_A4.xlsx', 'TOs_A4.xlsx'],
+			options: [],
 			default: section.defaultTemplate,
-			refreshAction: 'listChoices',
-			refreshButton: false,
+			// checkUpload, in helpers.data.js, refuses the files that cannot be used as a template
+			upload: { accept: '.xlsx' },
 			actions: templateActions(section),
 			...tab,
 			description: 'Excel template for these badges'
@@ -128,8 +119,8 @@ export default {
 	// Description for AI assistants
 	description: 'Accreditation badges for athletes, coaches and officials, laid out from Excel templates and filled from the competition data.',
 
-	// one per competition: the folder in plugins/, and the start of the addresses. They inherit everything below
-	instances: 'credentials',
+	// one per competition, made with New. They inherit everything below
+	instances: true,
 
 	// Category for grouping in the UI
 	category: 'documents',
@@ -206,7 +197,7 @@ export default {
 		}
 	],
 
-	// the tab of the files that are replaced one at a time: the templates have buttons next to their choice
+	// the tab of the files that are replaced one at a time, handled in helpers.data.js: the templates have buttons next to their choice
 	uploadsLabel: 'Background',
 	uploads: [
 		{ key: 'background', label: 'Background picture', accept: '.svg,.png,.jpg,.jpeg' }

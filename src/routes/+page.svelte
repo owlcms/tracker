@@ -6,7 +6,7 @@
   import { onMount, tick } from 'svelte';
   import { openReplaysPage } from '../plugins/jury/replays/token-session.js';
   import { isOptionVisible } from '$lib/option-visibility.js';
-  import { returnedOptionValues, runUploadAction } from '$lib/plugin-upload.js';
+  import { confirmReplace, returnedOptionValues, runUploadAction } from '$lib/plugin-upload.js';
   import UploadList from '$lib/components/UploadList.svelte';
   import OrderedList from '$lib/components/OrderedList.svelte';
   import { chosenInstance, hasUnsavedChanges, instancesOf, isSent } from '$lib/plugin-instances.js';
@@ -844,27 +844,6 @@
     }
   }
 
-  /** Let the user choose a file; resolves to null if the choice is cancelled. */
-  function pickFile(accept) {
-    return new Promise((resolve) => {
-      const input = document.createElement('input');
-      input.type = 'file';
-      if (accept) input.accept = accept;
-      input.addEventListener('change', () => resolve(input.files?.[0] || null), { once: true });
-      input.addEventListener('cancel', () => resolve(null), { once: true });
-      input.click();
-    });
-  }
-
-  async function fileToBase64(file) {
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    let binary = '';
-    for (let i = 0; i < bytes.length; i += 0x8000) {
-      binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-    }
-    return btoa(binary);
-  }
-
   async function runModalAction(actionDef) {
     if (!modalScoreboard || !actionDef?.action) return;
     if (actionDef.question && !window.confirm(actionDef.question)) return;
@@ -885,9 +864,8 @@
     try {
       if (actionDef.upload === true) {
         result = await runUploadAction({
-          action: actionDef, options: currentOptions, pickFile, readFile: fileToBase64,
-          confirm: (name, question) => generation === modalGeneration
-            && window.confirm(question || `A file named "${name}" already exists. Overwrite it?`),
+          action: actionDef, options: currentOptions,
+          confirm: (name, question) => generation === modalGeneration && confirmReplace(name, question),
           call: (values, handledErrors) => generation === modalGeneration
             ? callPluginAction(scoreboard.type, actionDef.action, fop, { optionValues: values, handledErrors })
             : null

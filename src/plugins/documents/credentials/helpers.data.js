@@ -6,21 +6,20 @@
  * layout is built once; cells containing ${...} expressions are evaluated for
  * each person.
  *
- * Each competition has its own templates: createHelpers gives its helpers (see template-files.js).
+ * Each competition has its own templates, in the files of its instance. The instance is passed to all the functions that need
+ * it (see template-files.js).
  */
 
 import { spawn } from 'child_process';
 import { readFileSync, statSync } from 'fs';
 import path from 'path';
 import { competitionHub } from '$lib/server/competition-hub.js';
-import { filesFolderOf, savePluginFile } from '$lib/server/plugin-files.js';
+import { savePluginFile } from '$lib/server/plugin-files.js';
+import { BACKGROUND_TYPES, backgroundOf, listTemplates, templateFile } from './template-files.js';
 import { buildLayout } from './xlsx-layout.js';
-import { competitionFiles, saveBackground } from './template-files.js';
 import { evaluateTemplate, hasExpression, splitTemplate } from './expressions.js';
 import { buildCredentialContext, ImageValue } from './credential-data.js';
 import { toDate, toLocaleTag } from './filters.js';
-
-export { templateEntries } from './template-files.js';
 
 const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
@@ -68,8 +67,8 @@ const TEMPLATE_OPTIONS = SECTIONS.map((section) => section.template);
 // template file -> { mtimeMs, layout }
 const layoutCache = new Map();
 
-function getLayout(files, name) {
-	const file = files.fileOf(name);
+function getLayout(instance, name) {
+	const file = templateFile(instance, name);
 	if (!file) throw new Error('template not found');
 	const { mtimeMs } = statSync(file);
 	const cached = layoutCache.get(file);
@@ -80,18 +79,12 @@ function getLayout(files, name) {
 }
 
 /** Template file name from an option value, else the fallback, else the first template. */
-function templateName(files, option, fallback) {
+function templateName(instance, option, fallback) {
 	const base = path.basename(String(option || ''));
 	const name = /\.xlsx$/i.test(base) ? base : `${base}.xlsx`;
-	const available = files.list();
+	const available = listTemplates(instance);
 	if (available.includes(name)) return name;
 	return available.includes(fallback) ? fallback : available[0];
-}
-
-/** Choices of the three Template options. */
-function templateChoices(files) {
-	const choices = files.list().map((name) => ({ value: name, label: name }));
-	return Object.fromEntries(TEMPLATE_OPTIONS.map((key) => [key, choices]));
 }
 
 /**
@@ -181,11 +174,11 @@ function fillBadge(blocks, variables, locale) {
 }
 
 /**
- * @param {import('./template-files.js').TemplateFiles} files - the templates of the competition
+ * @param {import('$lib/server/plugin-instances.js').Instance} instance - the competition, which has the templates
  * @param {object} options - per section: print, template, filters (see SECTIONS);
  *   pageLayout, includeBackground, cutMarks, language, showGrid
  */
-function getCredentials(files, options) {
+function getCredentials(instance, options) {
 	const language = options.language || options.lang || 'en';
 	const common = {
 		showGrid: isTrue(options.showGrid),
@@ -198,8 +191,8 @@ function getCredentials(files, options) {
 		return { status: 'no_data', message: 'No competition data available', ...common, layouts: [], badges: [] };
 	}
 
-	if (files.list().length === 0) {
-		return { status: 'error', message: `There is no Excel template in ${files.folder}`, ...common, layouts: [], badges: [] };
+	if (listTemplates(instance).length === 0) {
+		return { status: 'error', message: `There is no Excel template in ${instance.filesFolder}`, ...common, layouts: [], badges: [] };
 	}
 
 	const translations = competitionHub.getTranslations({ locale: language });
@@ -211,10 +204,10 @@ function getCredentials(files, options) {
 	const sections = [];
 	const errors = new Set();
 	for (const section of SECTIONS.filter((s) => isTrue(options[s.print]))) {
-		const template = templateName(files, options[section.template], section.defaultTemplate);
+		const template = templateName(instance, options[section.template], section.defaultTemplate);
 		let layout;
 		try {
-			layout = getLayout(files, template);
+			layout = getLayout(instance, template);
 		} catch (err) {
 			console.error(`[Credentials] Cannot build layout for ${template}:`, err);
 			errors.add(`${template}: ${err.message}`);
@@ -237,7 +230,7 @@ function getCredentials(files, options) {
 		status: 'ready',
 		message: badges.length ? '' : 'No badges to print: select a section, or change the filters',
 		...common,
-		background: isFalse(options.includeBackground) ? null : backgroundAddress(files),
+		background: isFalse(options.includeBackground) ? null : backgroundAddress(instance),
 		layouts,
 		sections,
 		badges,
@@ -246,16 +239,16 @@ function getCredentials(files, options) {
 }
 
 /** The background of the cards as a data URL, or null when there is none. */
-function backgroundAddress(files) {
-	const background = files.background();
+function backgroundAddress(instance) {
+	const background = backgroundOf(instance);
 	return background && `data:${background.type};base64,${background.content.toString('base64')}`;
 }
 
 /** What the Background tab shows: the picture, and what can be done with it. */
-function backgroundUploads(files) {
-	const background = files.background();
+function backgroundUploads(instance) {
+	const background = backgroundOf(instance);
 	return {
-		background: { url: backgroundAddress(files), status: background?.name || 'None', canDownload: Boolean(background), canUpload: true }
+		background: { url: backgroundAddress(instance), status: background?.name || 'None', canDownload: Boolean(background), canUpload: true }
 	};
 }
 
@@ -285,70 +278,57 @@ function selectedTemplateOption(options) {
 /**
  * Actions, from the buttons of the options dialog. The buttons of a tab
  * send templateOption, the key of the Template option of their tab.
- * - listChoices: names of the templates, for the Template options, and the
- *   sessions, teams and federations, for the checkbox list filters
+ * The names of the templates, and their uploads, are handled by Tracker.
+ * - listChoices: sessions, teams and federations, for the checkbox list filters
  * - downloadTemplate: the selected template file
  * - listUploads, downloadUpload: the background picture, for the Background tab
  * - openTemplate: open the selected template in Excel (tracker running on this computer)
- * - uploadTemplate: save an uploaded template (fileName, fileContent in base64)
  * - uploadFile: use an uploaded picture as the background
  */
-async function runAction(files, action, options) {
-	const selected = () => templateName(files, options[selectedTemplateOption(options)]);
+export async function handleAction({ action, options = {}, instance }) {
+	const selected = () => templateName(instance, options[selectedTemplateOption(options)]);
 
 	switch (action) {
 		case 'listChoices':
-			return { success: true, optionChoices: { ...templateChoices(files), ...filterChoices(options) } };
+			return { success: true, optionChoices: filterChoices(options) };
 
 		case 'downloadTemplate': {
 			const template = selected();
-			const file = files.fileOf(template);
+			const file = templateFile(instance, template);
 			if (!file) return { success: false, message: 'There is no template to download.' };
 			return { success: true, binary: true, buffer: readFileSync(file).toString('base64'), contentType: XLSX_TYPE, filename: template };
 		}
 
 		case 'listUploads':
-			return { success: true, uploads: backgroundUploads(files) };
+			return { success: true, uploads: backgroundUploads(instance) };
 
 		case 'downloadUpload': {
-			const background = files.background();
+			const background = backgroundOf(instance);
 			if (!background) return { success: false, message: 'There is no background to download.' };
 			return { success: true, binary: true, buffer: background.content.toString('base64'), contentType: background.type, filename: background.name };
 		}
 
 		case 'uploadFile': {
-			const result = saveBackground(files.folder, {
-				fileName: String(options.fileName || ''), content: Buffer.from(String(options.fileContent || ''), 'base64'), overwrite: options.overwrite
+			const { fileName, fileContent, overwrite } = options;
+			const result = savePluginFile({
+				instance, fileName, content: Buffer.from(String(fileContent || ''), 'base64'), overwrite,
+				accept: Object.keys(BACKGROUND_TYPES).join(','), saveAs: 'background'
 			});
-			return result.success ? { ...result, uploads: backgroundUploads(files) } : result;
+			return result.success ? { ...result, message: `${fileName} is now the background`, uploads: backgroundUploads(instance) } : result;
 		}
 
 		case 'openTemplate': {
 			if (process.env.DOCKER || process.env.FLY_APP_NAME) {
 				return { success: false, message: 'Templates can only be opened when the tracker runs on this computer. Use Download instead.' };
 			}
-			const file = files.fileOf(selected());
+			const file = templateFile(instance, selected());
 			if (!file) return { success: false, message: 'There is no template to open.' };
 			try {
 				await openWithDefaultApplication(file);
 			} catch (err) {
 				return { success: false, message: `Could not open ${file}: ${err.message}` };
 			}
-			return { success: true, message: `Opened ${file}`, optionChoices: templateChoices(files) };
-		}
-
-		case 'uploadTemplate': {
-			const fileName = String(options.fileName || '');
-			const content = Buffer.from(String(options.fileContent || ''), 'base64');
-			if (/\.xlsx$/i.test(fileName)) {
-				try {
-					buildLayout(content);
-				} catch (err) {
-					return { success: false, message: `${fileName} is not a usable template: ${err.message}` };
-				}
-			}
-			const result = savePluginFile({ folder: files.folder, fileName, content, overwrite: options.overwrite, types: ['.xlsx'] });
-			return result.success ? { success: true, message: result.message, optionChoices: templateChoices(files) } : result;
+			return { success: true, message: `Opened ${file}` };
 		}
 
 		default:
@@ -356,15 +336,16 @@ async function runAction(files, action, options) {
 	}
 }
 
-/**
- * The helpers of the credentials of one competition.
- * @param {Function|null} _calculateScore not used: for the team scoreboard
- * @param {{ directory: string }} competition its folder, as given by the registry
- */
-export function createHelpers(_calculateScore, { directory }) {
-	const files = competitionFiles(filesFolderOf(directory));
-	return {
-		getScoreboardData: (_fopName, options = {}) => getCredentials(files, options),
-		handleAction: ({ action, options = {} }) => runAction(files, action, options)
-	};
+/** Why an uploaded template cannot be used, if so. Called by Tracker before it saves the file. */
+export function checkUpload({ fileName, content }) {
+	try {
+		buildLayout(content);
+		return null;
+	} catch (error) {
+		return `${fileName} is not a usable template: ${error.message}`;
+	}
+}
+
+export function getScoreboardData(_fopName, options = {}, { instance }) {
+	return getCredentials(instance, options);
 }

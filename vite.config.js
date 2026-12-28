@@ -192,6 +192,8 @@ export default defineConfig({
 		noExternal: []
 	},
 	build: {
+		// the files that the instances of a plugin start with are copied as they are, however small
+		assetsInlineLimit: (file) => (/[\\/]template[\\/]/.test(file) ? false : undefined),
 		rollupOptions: {
 			// Don't bundle plugin additionalDependencies - loaded dynamically at runtime
 			external: allExternalDeps

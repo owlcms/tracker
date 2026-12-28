@@ -1,4 +1,4 @@
-import { globSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { globSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -8,8 +8,10 @@ const before = process.cwd();
 const userFolder = realpathSync(mkdtempSync(join(tmpdir(), 'tracker-user-')));
 process.chdir(userFolder);
 const plugins = join(userFolder, 'plugins');
-mkdirSync(join(plugins, 'medal-count'), { recursive: true });
-writeFileSync(join(plugins, 'medal-count/config-override.json5'), '{ options: [{ key: "language", default: "es" }] }');
+const instances = join(userFolder, 'instances');
+mkdirSync(plugins);
+mkdirSync(join(instances, 'medal-count/default'), { recursive: true });
+writeFileSync(join(instances, 'medal-count/default/config-override.json5'), '{ options: [{ key: "language", default: "es" }] }');
 writeFileSync(join(plugins, 'categories.json'), '{ "categories": ["documents", { "category": "video", "hidden": true }] }');
 
 const { scoreboardRegistry } = await import('../src/lib/server/scoreboard-registry.js');
@@ -28,9 +30,9 @@ describe('the user folder', () => {
 		expect(options.find((option) => option.key === 'language').default).toBe('es');
 	});
 
-	it('receives the settings that are saved, at the path of the plugin', () => {
+	it('receives the settings that are saved, under the name of the plugin', () => {
 		const result = scoreboardRegistry.saveOptionDefaults('team-scoreboard', { language: 'fr' });
-		expect(result).toMatchObject({ success: true, path: join(plugins, 'team-scoreboard/config-override.json5') });
+		expect(result).toMatchObject({ success: true, path: join(instances, 'team-scoreboard/default/config-override.json5') });
 		expect(readFileSync(result.path, 'utf8')).toContain('language');
 	});
 
@@ -43,7 +45,8 @@ describe('the user folder', () => {
 	});
 
 	it('receives nothing but what the user saves', () => {
-		expect(globSync('**/*.xlsx', { cwd: plugins })).toEqual([]);
+		expect(readdirSync(instances).sort()).toEqual(['medal-count', 'team-scoreboard']);
+		expect(readdirSync(plugins)).toEqual(['categories.json']);
 	});
 
 	it('gives the sections of the home page', () => {

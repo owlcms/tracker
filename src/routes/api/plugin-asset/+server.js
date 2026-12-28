@@ -3,7 +3,7 @@
  *
  * GET /api/plugin-asset?plugin=stream-control&name=background&v=<version of the content>
  *
- * A plugin exports `getAsset({ name, options })`, which returns `{ content, contentType }`, or `{ file, contentType }` for a
+ * A plugin exports `getAsset({ name, options, instance })`, which returns `{ content, contentType }`, or `{ file, contentType }` for a
  * file to stream, such as a video, or null for an unknown name.
  * Only what the plugin answers for is served: the name is never used here as a path.
  */

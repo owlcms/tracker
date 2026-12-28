@@ -396,7 +396,7 @@ function extractConfigValue(configContent, key) {
 const isGitCheckout = (dir) => fs.existsSync(path.join(dir, '.git')); // a folder in a clone, a file in a worktree
 
 // what a plugin folder has besides its code
-const NOT_PLUGINS = new Set(['node_modules', 'tests', 'uploads', 'files', 'private', 'instances']);
+const NOT_PLUGINS = new Set(['node_modules', 'tests']);
 
 // where the plugins that can be added to a package are
 const ADDED_DIRS = ['plugins', 'extensions'];
@@ -429,7 +429,7 @@ function discoverStandardPlugins(rootDir) {
 }
 
 /**
- * The folders that can be added to a package: those of plugins/ that have a plugin, not only saved settings, and the
+ * The folders that can be added to a package: those of plugins/ that have a plugin, and the
  * repositories cloned in extensions/. The first one with a name is used.
  */
 function discoverAddedFolders(rootDirs = ADDED_DIRS) {
@@ -542,8 +542,8 @@ export function shouldCopyWorkspaceEntry(relativePath, selection) {
     return false;
   }
 
-  // plugins, cache and local are the user's own, on this computer. What is added from plugins and extensions is not built.
-  if (['plugins', 'extensions', 'cache', 'local', 'node_modules', 'build', 'dist', '.svelte-kit', '.vite', '.idea', '.vscode'].includes(parts[0])) {
+  // plugins, instances, cache and local are the user's own, on this computer. What is added from plugins and extensions is not built.
+  if (['plugins', 'instances', 'extensions', 'cache', 'local', 'node_modules', 'build', 'dist', '.svelte-kit', '.vite', '.idea', '.vscode'].includes(parts[0])) {
     return false;
   }
 
@@ -560,14 +560,13 @@ export function shouldCopyWorkspaceEntry(relativePath, selection) {
 
 /**
  * The files of a plugin folder to put in a package, relative to it. In a repository: the files as they are now, except those
- * that git ignores, such as the settings saved on this computer. Elsewhere: all but the settings and the competitions, which
- * belong to the user.
+ * that git ignores. What the user saves and uploads is in instances/, which is not in a package.
  */
 export function addedPluginFiles(dir) {
   const walk = (relative) => fs.readdirSync(path.join(dir, relative)).flatMap((name) => {
     const file = relative ? `${relative}/${name}` : name;
-    if (!fs.statSync(path.join(dir, file)).isDirectory()) return name === 'config-override.json5' ? [] : [file];
-    return ['node_modules', 'private', 'uploads', 'instances'].includes(name) ? [] : walk(file);
+    if (!fs.statSync(path.join(dir, file)).isDirectory()) return [file];
+    return name === 'node_modules' ? [] : walk(file);
   });
   const files = isGitCheckout(dir)
     ? execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], { cwd: dir, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })

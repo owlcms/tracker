@@ -1,5 +1,6 @@
 import { scoreboardRegistry } from '$lib/server/scoreboard-registry.js';
 import { competitionHub } from '$lib/server/competition-hub.js';
+import { withUploadButton } from '$lib/plugin-upload.js';
 import { isBuiltInTracker, loadLandingPageCategories } from '$lib/server/landing-page-categories.js';
 import { existsSync, readdirSync } from 'fs';
 import { resolve } from 'path';
@@ -18,7 +19,7 @@ export async function load() {
 	const scoreboards = allScoreboards
 		.filter(sb => !sb.isSubPage) // Exclude sub-pages (e.g., export pages)
 		.map(sb => {
-			const options = (sb.config.options || []).map((opt) => ({
+			const options = (sb.config.options || []).map((opt) => withUploadButton({
 				...opt,
 				options: Array.isArray(opt.options) ? [...opt.options] : opt.options
 			}));

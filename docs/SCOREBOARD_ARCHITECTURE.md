@@ -337,6 +337,8 @@ export default {
 
 Base plugins (like `team-scoreboard`) export a factory function `createHelpers(customScoreFn)` instead of a static object. This allows extensions to inject their own logic.
 
+Tracker calls it as `createHelpers(customScoreFn, { instance, exports })`. `instance` tells where the saved settings and the uploaded files of the extension are (see [CREATE_YOUR_OWN.md](../CREATE_YOUR_OWN.md)), and `exports` is everything that its `config.js` exports.
+
 ```javascript
 // Base Plugin (helpers.data.js)
 export function createHelpers(customCalculateScore = null) {

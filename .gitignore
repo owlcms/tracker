@@ -12,8 +12,9 @@ dist-rpi/
 !.env.example
 vite.config.js.timestamp-*
 samples/
-# The user's plugins, and what is received from owlcms
+# The user's plugins, what is saved and uploaded for the plugins, and what is received from owlcms
 /plugins/
+/instances/
 /cache/
 /local/
 build/

@@ -18,7 +18,7 @@ writeFileSync(join(tracker, 'package.json'), '{ "type": "module" }');
 
 const STANDARD = ['Athletes_A4.xlsx', 'Coaches_A4.xlsx', 'TOs_A4.xlsx'];
 const standardFile = (name) => readFileSync(join(before, 'src/plugins/documents/credentials/template', name));
-const instances = join(tracker, 'plugins/credentials/instances');
+const instances = join(tracker, 'instances/credentials');
 const folder = join(instances, 'summer-cup');
 const files = join(folder, 'files');
 const settings = join(folder, 'config-override.json5');
@@ -56,7 +56,7 @@ async function post(plugin, action, values = {}) {
 const send = async (...request) => (await post(...request)).json();
 
 beforeEach(async () => {
-	rmSync(join(tracker, 'plugins'), { recursive: true, force: true });
+	for (const name of ['plugins', 'instances']) rmSync(join(tracker, name), { recursive: true, force: true });
 	await registry.refreshDropins();
 	expect(await send('credentials', 'createInstance', { instanceName: 'Summer Cup' })).toMatchObject({ success: true, instance: CUP });
 });
@@ -66,7 +66,7 @@ describe('a new competition', () => {
 		const core = registry.getScoreboard('credentials').config;
 		const { config } = registry.getScoreboard(CUP);
 		expect(registry.getDropinProblems()).toEqual([]);
-		expect(core).toMatchObject({ name: 'Credentials', instances: 'credentials' });
+		expect(core).toMatchObject({ name: 'Credentials', instances: true });
 		expect(config).toMatchObject({ name: 'Summer Cup - Credentials', instanceName: 'Summer Cup', instanceOf: 'credentials', category: 'documents', requires: core.requires });
 		expect(config.instances).toBeUndefined();
 		expect(config.options).toEqual(core.options);
@@ -154,17 +154,17 @@ describe('Delete', () => {
 });
 
 describe('Download', () => {
-	it('gives a zip to unpack in the plugins folder of another tracker', async () => {
+	it('gives a zip to unpack in the instances folder of another tracker', async () => {
 		await send(CUP, 'saveOptions', { cutMarks: true });
 		writeFileSync(join(files, 'More.xlsx'), 'more');
 		const response = await post(CUP, 'downloadInstance');
 		expect(response.headers.get('content-disposition')).toContain('credentials-summer-cup.zip');
 		const zip = new AdmZip(Buffer.from(await response.arrayBuffer()));
 
-		rmSync(join(tracker, 'plugins'), { recursive: true });
+		rmSync(join(tracker, 'instances'), { recursive: true });
 		await registry.refreshDropins();
 		expect(registry.getScoreboard(CUP)).toBeUndefined();
-		zip.extractAllTo(join(tracker, 'plugins'), true);
+		zip.extractAllTo(join(tracker, 'instances'), true);
 		await registry.refreshDropins();
 		expect(registry.getScoreboard(CUP).config.instanceName).toBe('Summer Cup');
 		expect(saved(CUP, 'cutMarks')).toBe(true);
@@ -174,8 +174,8 @@ describe('Download', () => {
 	it('leaves the passwords out', async () => {
 		const { instanceZip } = await import('../src/lib/server/plugin-instances.js');
 		writeFileSync(settings, '{ name: "Summer Cup", options: [{ key: "secret", default: "x1", platforms: { A: "x2" } }, { key: "cutMarks", default: true }] }');
-		const zip = new AdmZip(instanceZip('credentials', { folderName: 'summer-cup', folder, name: 'Summer Cup' }, ['secret']));
-		expect(JSON5.parse(zip.readAsText('credentials/instances/summer-cup/config-override.json5'))).toEqual({ name: 'Summer Cup', options: [{ key: 'cutMarks', default: true }] });
+		const zip = new AdmZip(instanceZip({ address: CUP, folder, name: 'Summer Cup' }, ['secret']));
+		expect(JSON5.parse(zip.readAsText('credentials/summer-cup/config-override.json5'))).toEqual({ name: 'Summer Cup', options: [{ key: 'cutMarks', default: true }] });
 	});
 });
 
@@ -201,8 +201,8 @@ describe('the folder of the competitions', () => {
 		writeFileSync(settings, '{ name: ');
 		await registry.refreshDropins();
 		expect(registry.getDropinProblems()).toEqual([
-			expect.objectContaining({ plugin: 'credentials/instances/summer-cup', message: expect.stringContaining('config-override.json5') }),
-			expect.objectContaining({ plugin: 'credentials/instances/v1.2', message: expect.stringContaining('dot') })
+			expect.objectContaining({ plugin: 'instances/credentials/summer-cup', message: expect.stringContaining('config-override.json5') }),
+			expect.objectContaining({ plugin: 'instances/credentials/v1.2', message: expect.stringContaining('dot') })
 		]);
 		expect([CUP, 'credentials/v1.2', 'credentials/winter-cup'].map((type) => Boolean(registry.getScoreboard(type)))).toEqual([false, false, true]);
 	});
@@ -216,6 +216,7 @@ describe('the folder of the competitions', () => {
 
 describe('a config.js of the user for the plugin', () => {
 	it('is used by all the competitions', async () => {
+		mkdirSync(join(tracker, 'plugins/credentials'), { recursive: true });
 		writeFileSync(join(tracker, 'plugins/credentials/config.js'), 'export default { name: "Badges", options: [{ key: "cutMarks", default: true }] };');
 		await registry.refreshDropins();
 		expect(registry.getDropinProblems()).toEqual([]);
@@ -242,7 +243,7 @@ describe('the files of a competition', () => {
 	});
 
 	it('can be downloaded', async () => {
-		const { optionChoices } = await run(CUP, 'listChoices');
+		const { optionChoices } = await send(CUP, 'listOptionFiles');
 		expect(optionChoices.athletesTemplate.map(({ value }) => value)).toEqual(STANDARD);
 		const download = await run(CUP, 'downloadTemplate', { templateOption: 'coachesTemplate', coachesTemplate: 'Coaches_A4.xlsx' });
 		expect(download.filename).toBe('Coaches_A4.xlsx');
@@ -250,11 +251,11 @@ describe('the files of a competition', () => {
 	});
 
 	it('accept a template, and replace one only when confirmed', async () => {
-		const upload = (options) => run(CUP, 'uploadTemplate', options);
+		const upload = (options) => send(CUP, 'saveOptionFile', { uploadOption: 'athletesTemplate', ...options });
 		const content = standardFile('TOs_A4.xlsx');
 		const fileContent = content.toString('base64');
 		const added = await upload({ fileName: 'My cards.xlsx', fileContent, overwrite: false });
-		expect(added.success).toBe(true);
+		expect(added).toMatchObject({ success: true, fileName: 'My cards.xlsx', optionValues: { athletesTemplate: 'My cards.xlsx' } });
 		expect(added.optionChoices.athletesTemplate.map(({ value }) => value)).toContain('My cards.xlsx');
 
 		const replacing = { fileName: 'Athletes_A4.xlsx', fileContent };
@@ -284,6 +285,13 @@ describe('the files of a competition', () => {
 		rmSync(join(files, 'background.png'));
 		expect(await run(CUP, 'downloadUpload')).toMatchObject({ success: false, message: expect.any(String) });
 		expect((await upload({ overwrite: false })).success).toBe(true);
+
+		// put there by hand, with a type in capitals: another file on Linux, the same one on macOS and Windows
+		rmSync(join(files, 'background.png'));
+		writeFileSync(join(files, 'background.PNG'), 'previous');
+		expect((await upload({ overwrite: true })).success).toBe(true);
+		expect(backgrounds().map((name) => name.toLowerCase())).toEqual(['background.png']);
+		expect(readFileSync(join(files, backgrounds()[0]), 'utf8')).toBe('png');
 	});
 
 	it.each([
@@ -291,7 +299,7 @@ describe('the files of a competition', () => {
 		['in another folder', '../a.xlsx', null], ['hidden', '.a.xlsx', null], ['a lock file', '~$a.xlsx', null], ['without a name', undefined, null]
 	])('refuse a file that is %s', async (_, fileName, content) => {
 		const fileContent = (content || standardFile('TOs_A4.xlsx')).toString('base64');
-		expect(await run(CUP, 'uploadTemplate', { fileName, fileContent, overwrite: true })).toMatchObject({ success: false, message: expect.any(String) });
+		expect(await send(CUP, 'saveOptionFile', { uploadOption: 'athletesTemplate', fileName, fileContent, overwrite: true })).toMatchObject({ success: false, message: expect.any(String) });
 		expect(readdirSync(files).sort()).toEqual([...STANDARD, 'background.svg']);
 		expect(readdirSync(folder).sort()).toEqual(['config-override.json5', 'files']);
 	});

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { returnedOptionValues, runUploadAction } from '../src/lib/plugin-upload.js';
+import { fileUrl, returnedOptionValues, runUploadAction, uploadFile, withUploadButton } from '../src/lib/plugin-upload.js';
 
 function setup(overrides = {}) {
 	const file = { name: 'event.png', size: 100 };
@@ -52,6 +52,43 @@ describe('plugin upload actions', () => {
 		const noFile = setup({ pickFile: vi.fn().mockResolvedValue(null) });
 		expect(await runUploadAction(noFile)).toBeNull();
 		expect(noFile.call).not.toHaveBeenCalled();
+	});
+
+	it('gives the options dialog a button, and the choices, for an option with an upload', () => {
+		const own = { action: 'other', label: 'Other' };
+		const option = withUploadButton({ key: 'logo', type: 'select', actions: [own], upload: { accept: '.png', maxFileBytes: 5 } });
+		expect(option).toMatchObject({ refreshAction: 'listOptionFiles', actions: [own, {
+			action: 'saveOptionFile', upload: true, confirmOverwrite: true, accept: '.png', maxFileBytes: 5, params: { uploadOption: 'logo' }
+		}] });
+		const plain = { key: 'plain', type: 'select' };
+		expect(withUploadButton(plain)).toBe(plain);
+	});
+
+	it('is a single call for the page of a plugin', async () => {
+		const input = Object.assign(new EventTarget(), { click() { this.dispatchEvent(new Event('change')); } });
+		const answers = [{ success: false, error: 'file_exists' }, { success: true, message: 'Uploaded', fileName: 'Our logo.png' }];
+		const fetch = vi.fn(async () => ({ json: async () => answers.shift() }));
+		vi.stubGlobal('document', { createElement: () => input });
+		vi.stubGlobal('window', { confirm: vi.fn(() => true) });
+		vi.stubGlobal('fetch', fetch);
+		try {
+			const config = { options: [{ key: 'logo', upload: { accept: '.png', maxFileBytes: 5 } }] };
+			const upload = () => uploadFile({ scoreboardType: 'credentials/summer-cup', config, key: 'logo' });
+			input.files = [new File(['png'], 'Our logo.png')];
+			expect(await upload()).toEqual({ success: true, message: 'Uploaded', fileName: 'Our logo.png', url: '/local/credentials/summer-cup/files/Our%20logo.png' });
+			expect(input.accept).toBe('.png');
+			expect(fetch.mock.calls.map(([, { body }]) => JSON.parse(body))).toEqual([false, true].map((overwrite) => (
+				{ uploadOption: 'logo', fileName: 'Our logo.png', fileContent: btoa('png'), overwrite })));
+			input.files = [new File(['too large'], 'a.png')];
+			expect(await upload()).toEqual({ success: false, message: expect.stringContaining('maximum 5 bytes') });
+			input.files = [];
+			expect(await upload()).toBeNull();
+			expect(fetch).toHaveBeenCalledTimes(2);
+			await expect(uploadFile({ scoreboardType: 'x', config, key: 'none' })).rejects.toThrow('has no upload');
+		} finally {
+			vi.unstubAllGlobals();
+		}
+		expect(fileUrl('board', '')).toBe('');
 	});
 
 	it('applies only declared values with the right types, including empty selections', () => {
