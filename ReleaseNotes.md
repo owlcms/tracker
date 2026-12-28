@@ -8,32 +8,34 @@
   - A Tracker build is present in the `tracker` folder.
   - `tracker/cache` holds what the Tracker receives from OWLCMS. It replaces the Tracker's old `local` folder.
   - `tracker/plugins` can be used to add the source files of your own plugins; they are built for you.
+  - `tracker/settings` has the settings that you save and the files that you upload, for all the plugins.
   - A plugin with the same name as a standard one, such as `tracker/plugins/medal-count`, is used instead of the standard one. If it has only a `config.js`, it changes the options of the standard one.
-  - The control panel (version 4.0 or later) keeps `tracker/plugins` when it updates OWLCMS. If the new version has a different copy of one of your plugins, it asks which one to keep; your settings are copied in both cases.
-- 4.0.0: **Saved settings have moved** to `plugins/<plugin name>/`, from `src/plugins/...`. Your own web pages now go in `plugins/pages/`.
+  - The control panel (version 4.0 or later) keeps both when it updates OWLCMS. If the new version has a different copy of one of your plugins, it asks which one to keep; your settings and files are always copied.
+- 4.0.0: **Saved settings have moved** to `settings/<plugin name>/default/`, from `src/plugins/...`. Your own web pages now go in `plugins/pages/`.
+  - **If you used an earlier 4.0.0 alpha or beta, you need to redo your settings.** There is a new settings mechanism: everything that you save or upload is now in the `settings` folder. Save the options of your plugins again, and create your credentials competitions again with **New**.
 - 4.0.0: **Credentials: each competition has its own templates, background and settings.** The Credentials card has a list of competitions. **Open** and **Options** are for the one that is selected.
   - **New** asks for a name, creates the competition from the standard files, and opens its options.
-  - In the options, **Open** uses what is on the screen, saved or not. **Save** saves it. **Close** forgets what was not saved.
+  - In the options, **Open** uses what is on the screen, saved or not. **Save** saves it. **Close** forgets the options that were not saved. An uploaded file is used right away, without **Save**.
   - **Copy As New** saves what is on the screen, and the files, under a new name. You stay on the competition you were editing.
-  - **Download** gives a competition as a zip file, to unpack in the `plugins` folder of another Tracker. Passwords are not included.
+  - **Download** gives a competition as a zip file, to unpack in the `settings` folder of another Tracker. Passwords are not included.
   - **Delete**, in the options, deletes the settings and the files of the competition, after a confirmation.
-  - Everything is in `plugins/credentials/instances/<competition>/`, with the templates in `files`. They can be changed there, opened in Excel from the options, or downloaded and uploaded. Tracker asks before replacing one.
+  - Everything is in `settings/credentials/<competition>/`, with the templates in `files`. They can be changed there, opened in Excel from the options, or downloaded and uploaded. Tracker asks before replacing one.
   - The address is `/credentials/<competition>` instead of `/credentials`.
-  - If you used 4.0.0-beta01: for each of your credentials plugins, create the competition with **New**, then copy the files of `plugins/<name>-credentials/files/` over those of the new `files` folder, and delete the old plugin.
-  - If you changed templates in `plugins/credentials/templates/` with 4.0.0-alpha01 or alpha02, copy them to the `files` folder of your competition.
 - 4.0.0: Credential cards can have a background picture, named `background` (svg, png or jpeg) in the `files` folder of the competition. The Background tab shows it, with a checkbox to turn it off, and buttons to download it and to upload another one. The `img()` function of the credential templates was removed.
 - 4.0.0: Fix: In the options of all plugins, a text that was emptied is now used and saved as empty. The saved value was used instead.
 - 4.0.0: The preferred names entered in OWLCMS 70 are shown on the scoreboards, the lower third and the jury replays page. The replays page needs Video 3.3.0 for this.
 - **Migration Notes**, if you ran Tracker 3.x:
-  - **Saved settings:** save your defaults again, or move your `.json5` settings files yourself, from `src/plugins/...` to `plugins/<plugin name>/`.
+  - **Saved settings:** save your defaults again, or move your `.json5` settings files yourself, from `src/plugins/...` to `settings/<plugin name>/default/`.
   - **Plugins and extensions delivered separately**, as add-ons to OWLCMS: put the sources for Tracker 4.0 in `plugins/<name>/`. The `src/plugins/` and `extensions/` folders are no longer used for this.
   - Restart the Tracker after installing or updating a plugin that keeps connections open. The others are used when the page is next opened.
 
 - For those who run Tracker from its sources: `npm run zip -- --standard --checkout <folder>` adds a folder of `plugins/` to the package, as files in its `plugins` folder. See `BUILD.md`.
 - For plugin authors (see `CREATE_YOUR_OWN.md`):
-  - The files in the `files` folder of a plugin of the `plugins` folder are at `/local/<plugin name>/files/<file name>`.
+  - Tracker does not write in the folder of a plugin. The saved settings and the uploaded files are in `settings/<plugin name>/`.
+  - A plugin with `instances: true` can have several copies of its settings and files, such as one per competition. The user makes them with **New**.
+  - An option can let the user choose or upload a file (`upload: { accept, maxFileBytes, saveAs }`). Tracker checks and saves the file; no other code is needed.
+  - The functions of a plugin receive `instance`, which has the name, the folders, the addresses and the settings of the copy that they work for.
   - An option can be a list whose entries can be added, removed and reordered (`type: 'ordered-list'`).
-  - A plugin can have a copy of its settings and files for each competition (`instances`).
 
 ## 3.6
 - 3.6.0: The attempt board says whether the Adjudication Panel or the jury reversed or confirmed the decision, as OWLCMS does.
