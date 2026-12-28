@@ -37,9 +37,12 @@ function browserLanguages(acceptLanguage) {
 		.map(({ language }) => language);
 }
 
-/** The language of the home page: the address, the last choice in the drop-down, the browser, English. */
-export function homePageLanguage({ requested, saved, acceptLanguage }, available = pageLanguages()) {
-	for (const language of [requested, saved, ...browserLanguages(acceptLanguage)]) {
+/**
+ * The language of the home page: the address, the last choice in the drop-down, the one chosen in the control panel (which
+ * gives it to the programs that it starts, as OWLCMS_LOCALE), the browser, English.
+ */
+export function homePageLanguage({ requested, saved, acceptLanguage, installed = process.env.OWLCMS_LOCALE }, available = pageLanguages()) {
+	for (const language of [requested, saved, installed, ...browserLanguages(acceptLanguage)]) {
 		const match = matchLanguage(language, available);
 		if (match) return match;
 	}

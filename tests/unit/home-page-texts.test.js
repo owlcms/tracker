@@ -29,6 +29,8 @@ describe('the texts of the home page', () => {
 		expect(homePageLanguage({ acceptLanguage: 'xx,en;q=0.3,nb-NO;q=0.8' }, available)).toBe('no');
 		expect(homePageLanguage({ acceptLanguage: 'zh-TW' }, available)).toBe('zh_HANT');
 		expect(homePageLanguage({}, available)).toBe('en');
+		expect(homePageLanguage({ installed: 'fr_CA', acceptLanguage: 'en' }, available)).toBe('fr_CA');
+		expect(homePageLanguage({ saved: 'no', installed: 'fr_CA', acceptLanguage: 'en' }, available)).toBe('no');
 		expect(matchLanguage('fr_BE', available)).toBe('fr');
 	});
 
