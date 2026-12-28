@@ -2,6 +2,9 @@ import { scoreboardRegistry } from '$lib/server/scoreboard-registry.js';
 import { competitionHub } from '$lib/server/competition-hub.js';
 import { withUploadButton } from '$lib/plugin-upload.js';
 import { isBuiltInTracker, loadLandingPageCategories } from '$lib/server/landing-page-categories.js';
+import { translatedDialog } from '$lib/server/plugin-texts.js';
+import { languageIn } from '$lib/url-language.js';
+import { LANGUAGE_COOKIE, cardTexts, homePageLanguage, homePageState, homeTexts, translatedSections } from '$lib/server/home-page-texts.js';
 import { existsSync, readdirSync } from 'fs';
 import { resolve } from 'path';
 import versionInfo from '$lib/server/version.json';
@@ -9,30 +12,40 @@ import versionInfo from '$lib/server/version.json';
 /**
  * Landing page - discovers available scoreboards and FOPs
  */
-export async function load() {
+export async function load({ url, cookies, request }) {
+	const language = homePageLanguage({
+		requested: languageIn(url.searchParams),
+		saved: cookies.get(LANGUAGE_COOKIE),
+		acceptLanguage: request.headers.get('accept-language')
+	});
+
 	// Initialize registry if needed
 	await scoreboardRegistry.initialize();
 	await scoreboardRegistry.refreshDropins();
 
 	// Get available scoreboards
 	const allScoreboards = scoreboardRegistry.getAllScoreboards();
+	const textsOf = (sb) => cardTexts(sb.type, sb.config, scoreboardRegistry.getStandardConfig(sb.pluginPath), language, sb.translations);
 	const scoreboards = allScoreboards
 		.filter(sb => !sb.isSubPage) // Exclude sub-pages (e.g., export pages)
 		.map(sb => {
-			const options = (sb.config.options || []).map((opt) => withUploadButton({
-				...opt,
-				options: Array.isArray(opt.options) ? [...opt.options] : opt.options
-			}));
-
-			const config = {
+			const config = translatedDialog({
 				...sb.config,
-				options
-			};
+				options: (sb.config.options || []).map((opt) => withUploadButton({
+					...opt,
+					options: Array.isArray(opt.options) ? [...opt.options] : opt.options
+				}))
+			}, language, sb.translations);
+			const { options } = config;
+
+			// a competition has the name given by the user, and the name of the plugin that it is for
+			const card = sb.config.instanceOf && scoreboardRegistry.getScoreboard(sb.config.instanceOf);
+			const texts = textsOf(card || sb);
 
 			return {
 				type: sb.type,
-				name: sb.config.name,
-				description: sb.config.description,
+				name: card ? `${sb.config.instanceName} - ${texts.name}` : texts.name,
+				description: texts.description,
 				options,
 				category: sb.config.category || 'standard',
 				hasInstances: Boolean(sb.config.instances), // One card, with a choice of competitions
@@ -90,10 +103,12 @@ export async function load() {
 		languageNames[locale] = translated || intlName || locale;
 	}
 
-	const confirmedFopsAvailable = typeof competitionHub.hasConfirmedFops === 'function'
-		? competitionHub.hasConfirmedFops()
-		: false;
-	const landingPageCategories = loadLandingPageCategories(scoreboards);
+	const byLanguageName = (a, b) => {
+		if (a === 'ia') return 1;
+		if (b === 'ia') return -1;
+		return (languageNames[a] || a).localeCompare(languageNames[b] || b);
+	};
+	const landingPageCategories = translatedSections(loadLandingPageCategories(scoreboards), language);
 
 	// Resolve all 'dynamic:*' option values server-side so the client receives
 	// concrete arrays and doesn't need access to backend data or filesystem.
@@ -108,9 +123,7 @@ export async function load() {
 				opt.options = [...availableLocales].sort((a, b) => {
 					if (a === defaultLang) return -1;
 					if (b === defaultLang) return 1;
-					if (a === 'ia') return 1;
-					if (b === 'ia') return -1;
-					return (languageNames[a] || a).localeCompare(languageNames[b] || b);
+					return byLanguageName(a, b);
 				});
 			} else if (opt.options === 'dynamic:templates') {
 				// Scan the plugin's own templates/ directory
@@ -143,7 +156,11 @@ export async function load() {
 		competitionName,
 			competitionSettings,
 		hasData: availableFOPs.length > 0,
-		hasConfirmedFops: confirmedFopsAvailable,
+		...homePageState(),
+		language,
+		texts: homeTexts(language),
+		// for the drop-down of the page: empty until OWLCMS has sent the translations
+		pageLanguages: hubLocales.length > 0 ? availableLocales.filter((locale) => locale !== 'ia').sort(byLanguageName) : [],
 		availableLocales,
 		languageNames,
 		builtIn: isBuiltInTracker(),

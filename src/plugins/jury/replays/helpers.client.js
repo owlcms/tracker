@@ -1,3 +1,5 @@
+import { TEXTS } from './texts.js';
+
 export function ensureAbsoluteUrl(rawUrl) {
 	const trimmed = String(rawUrl || '').trim();
 	if (!trimmed) {
@@ -216,7 +218,7 @@ export function buildStatusSocketUrl(baseUrl) {
 export function buildReplayStateUrl(baseUrl) {
 	const normalized = ensureAbsoluteUrl(baseUrl);
 	if (!normalized) {
-		return { error: 'Provide the replays server URL in the tracker home page before opening this plugin.' };
+		return { error: TEXTS['Tracker.Replays.NotConfigured'] };
 	}
 
 	try {
@@ -231,14 +233,14 @@ export function buildReplayStateUrl(baseUrl) {
 		url.hash = '';
 		return { url: url.toString() };
 	} catch {
-		return { error: 'The replays server URL is not valid. Use a full URL such as http://192.168.1.50:8091.' };
+		return { error: TEXTS['Tracker.Replays.BadAddress'] };
 	}
 }
 
 export function buildReplaySessionsUrl(baseUrl) {
 	const normalized = ensureAbsoluteUrl(baseUrl);
 	if (!normalized) {
-		return { error: 'Provide the replays server URL in the tracker home page before opening this plugin.' };
+		return { error: TEXTS['Tracker.Replays.NotConfigured'] };
 	}
 
 	try {
@@ -249,7 +251,7 @@ export function buildReplaySessionsUrl(baseUrl) {
 		url.hash = '';
 		return { url: url.toString() };
 	} catch {
-		return { error: 'The replays server URL is not valid. Use a full URL such as http://192.168.1.50:8091.' };
+		return { error: TEXTS['Tracker.Replays.BadAddress'] };
 	}
 }
 
@@ -257,10 +259,10 @@ export function buildReplaySessionLiftsUrl(baseUrl, sessionId, sortMode = 'time'
 	const normalized = ensureAbsoluteUrl(baseUrl);
 	const normalizedSessionId = normalizeReplaySessionId(sessionId);
 	if (!normalized) {
-		return { error: 'Provide the replays server URL in the tracker home page before opening this plugin.' };
+		return { error: TEXTS['Tracker.Replays.NotConfigured'] };
 	}
 	if (!normalizedSessionId) {
-		return { error: 'Choose a session before loading replay history.' };
+		return { error: TEXTS['Tracker.Replays.NoSessions'] };
 	}
 
 	try {
@@ -272,14 +274,14 @@ export function buildReplaySessionLiftsUrl(baseUrl, sessionId, sortMode = 'time'
 		url.searchParams.set('sort', sortMode === 'athlete' ? 'athlete' : 'time');
 		return { url: url.toString() };
 	} catch {
-		return { error: 'The replays server URL is not valid. Use a full URL such as http://192.168.1.50:8091.' };
+		return { error: TEXTS['Tracker.Replays.BadAddress'] };
 	}
 }
 
 export function buildReplayUrl(baseUrl, cameraNumber, cacheBust = Date.now()) {
 	const normalized = ensureAbsoluteUrl(baseUrl);
 	if (!normalized) {
-		return { error: 'Provide the replays server URL in the tracker home page before opening this plugin.' };
+		return { error: TEXTS['Tracker.Replays.NotConfigured'] };
 	}
 
 	try {
@@ -295,14 +297,14 @@ export function buildReplayUrl(baseUrl, cameraNumber, cacheBust = Date.now()) {
 		url.searchParams.set('_t', String(cacheBust));
 		return { url: url.toString() };
 	} catch {
-		return { error: 'The replays server URL is not valid. Use a full URL such as http://192.168.1.50:8091.' };
+		return { error: TEXTS['Tracker.Replays.BadAddress'] };
 	}
 }
 
 export function buildExactReplayUrl(baseUrl, videoPath, cacheBust = Date.now()) {
 	const normalized = ensureAbsoluteUrl(baseUrl);
 	if (!normalized || !videoPath) {
-		return { error: 'Replay metadata is missing a playable video path.' };
+		return { error: TEXTS['Tracker.Replays.BadSelection'] };
 	}
 
 	try {
@@ -312,7 +314,7 @@ export function buildExactReplayUrl(baseUrl, videoPath, cacheBust = Date.now()) 
 		const tokens = base.searchParams.getAll('token');
 		if (tokens.length) {
 			if (url.origin !== base.origin) {
-				return { error: 'Replay metadata points to a different server.' };
+				return { error: TEXTS['Tracker.Replays.BadSelection'] };
 			}
 			url.search = '';
 			for (const token of tokens) url.searchParams.append('token', token);
@@ -320,7 +322,7 @@ export function buildExactReplayUrl(baseUrl, videoPath, cacheBust = Date.now()) 
 		url.searchParams.set('_t', String(cacheBust));
 		return { url: url.toString() };
 	} catch {
-		return { error: 'Unable to build the exact replay URL from the replays server state.' };
+		return { error: TEXTS['Tracker.Replays.BadSelection'] };
 	}
 }
 
@@ -341,7 +343,7 @@ export async function fetchReplayState(baseUrl) {
 		const response = await fetch(replayStateTarget.url, { cache: 'no-store' });
 		if (!response.ok) {
 			if (response.status === 401) {
-				return { error: 'Replays token missing, wrong or expired' };
+				return { error: TEXTS['Tracker.Replays.BadToken'] };
 			}
 			return null;
 		}
@@ -362,7 +364,7 @@ export async function fetchReplaySessions(baseUrl) {
 		const response = await fetch(replaySessionsTarget.url, { cache: 'no-store' });
 		if (!response.ok) {
 			if (response.status === 401) {
-				return { sessions: [], activeSessionId: '', error: 'Replays token missing, wrong or expired' };
+				return { sessions: [], activeSessionId: '', error: TEXTS['Tracker.Replays.BadToken'] };
 			}
 			return { sessions: [], activeSessionId: '' };
 		}
@@ -398,15 +400,15 @@ export async function fetchReplaySessionLifts(baseUrl, sessionId, sortMode = 'ti
 	try {
 		const response = await fetch(replayLiftsTarget.url, { cache: 'no-store' });
 		if (!response.ok) {
-			throw new Error(response.status === 401 ? 'Replays token missing, wrong or expired'
-				: response.status === 404 ? 'No replay history is available for that session yet.'
-					: 'Unable to load replay history from the replays server.');
+			throw new Error(response.status === 401 ? TEXTS['Tracker.Replays.BadToken']
+				: response.status === 404 ? TEXTS['Tracker.Replays.NoHistory']
+					: TEXTS['Tracker.Replays.HistoryFailed']);
 		}
 
 		const payload = await response.json();
 		return { lifts: Array.isArray(payload?.lifts) ? payload.lifts : [], error: '' };
 	} catch (error) {
-		return { lifts: [], error: error?.message || 'Unable to load replay history from the replays server.' };
+		return { lifts: [], error: error?.message || TEXTS['Tracker.Replays.HistoryFailed'] };
 	}
 }
 

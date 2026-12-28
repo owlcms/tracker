@@ -8,6 +8,7 @@
  */
 
 import AdmZip from 'adm-zip';
+import { messageText } from '$lib/message-texts.js';
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, parse, resolve, sep } from 'node:path';
 
@@ -285,11 +286,11 @@ export function recoverPendingCheckpoints(folder) {
 function refusalMessage(status) {
 	switch (status) {
 		case 401:
-			return 'OWLCMS refused the secret (missing or wrong token or PIN)';
+			return messageText('SecretRefused');
 		case 403:
-			return 'OWLCMS refused access (role or address not allowed)';
+			return messageText('AccessRefused');
 		case 429:
-			return 'OWLCMS is refusing attempts after repeated failures';
+			return messageText('TooManyAttempts');
 		default:
 			return `OWLCMS refused the request (HTTP ${status})`;
 	}

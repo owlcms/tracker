@@ -8,6 +8,7 @@
  */
 
 import { competitionHub } from '$lib/server/competition-hub.js';
+import { waitingMessage } from '$lib/server/home-page-texts.js';
 import { logger } from '@owlcms/tracker-core';
 import { getFlagUrl, getPictureUrl } from '$lib/server/flag-resolver.js';
 import { extractTimerAndDecisionState, extractDecisionDisplayDefaults } from '$lib/server/timer-decision-helpers.js';
@@ -314,7 +315,7 @@ export function getScoreboardData(fopName = 'A', options = {}) {
 		|| options.gallery === 'true';
 	const showTimer = isEnabledOption(options.showTimer);
 	const showDecisions = isEnabledOption(options.showDecisions);
-	const lang = options.lang || 'en';
+	const lang = options.lang || options.language || 'en';
 	const showJuryVotes = resolveShowJuryVotes(options.showJuryVotes, extractDecisionDisplayDefaults(fopUpdate));
 	const juryCardSeconds = resolveCardSeconds(options.juryCardSeconds);
 	
@@ -370,7 +371,7 @@ export function getScoreboardData(fopName = 'A', options = {}) {
 			options: { showPlates, threeDPlates, platesGallery, showTimer, showDecisions, showJuryVotes, juryCardSeconds, showFlag: false, showPicture: false },
 			juryLabels: buildJuryLabels(translations),
 			status: 'waiting',
-			message: translations?.WaitingNextGroup || 'Waiting for next group',
+			message: waitingMessage(lang),
 			learningMode
 		};
 	}
@@ -487,7 +488,7 @@ export function getScoreboardData(fopName = 'A', options = {}) {
 	// Determine overall status
 	const hasData = !!(fopUpdate || databaseState);
 	const status = hasData ? 'ready' : 'waiting';
-	const message = !hasData ? (translations?.WaitingNextGroup || 'Waiting for next group') : null;
+	const message = hasData ? null : waitingMessage(lang);
 
 	return {
 		scoreboardName: 'Attempt Board',

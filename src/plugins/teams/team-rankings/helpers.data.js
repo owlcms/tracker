@@ -1,4 +1,5 @@
 import { competitionHub } from '$lib/server/competition-hub.js';
+import { waitingMessage } from '$lib/server/home-page-texts.js';
 import { registerCache } from '$lib/server/cache-utils.js';
 import { getFlagUrl } from '$lib/server/flag-resolver.js';
 import {
@@ -12,6 +13,8 @@ import {
 	Variant
 } from '@owlcms/tracker-core/scoring';
 import { parseIsoDate } from '@owlcms/tracker-core/utils';
+import { pageTexts } from '$lib/server/plugin-texts.js';
+import { TEXTS } from './texts.js';
 
 const rankingsCache = new Map();
 registerCache(rankingsCache);
@@ -380,17 +383,19 @@ function computeScoreMetric(athlete, scoreSystem, competitionDate, scoringConfig
 }
 
 function buildHeaders(locale) {
+	const texts = pageTexts(TEXTS, locale);
 	return {
 		rank: competitionHub.translate('Rank', locale),
 		team: competitionHub.translate('Team', locale),
 		count: competitionHub.getTranslations({ locale })?.Athletes || 'Athletes',
-		liveScore: 'Live Score',
-		confirmedScore: 'Confirmed Score',
-		confirmedPoints: 'Points',
-		snatchPoints: 'Snatch Points',
-		cjPoints: 'C&J Points',
-		totalPoints: 'Total Points',
-		waitingForData: competitionHub.getTranslations({ locale })?.['Tracker.WaitingForData'] || 'Waiting for competition data...'
+		liveScore: texts['Tracker.TeamRankings.LiveScore'],
+		confirmedScore: texts['Tracker.TeamRankings.ConfirmedScore'],
+		confirmedPoints: texts['Tracker.TeamRankings.Points'],
+		snatchPoints: texts['Tracker.TeamRankings.SnatchPoints'],
+		cjPoints: texts['Tracker.TeamRankings.CleanJerkPoints'],
+		totalPoints: texts['Tracker.TeamRankings.TotalPoints'],
+		page: texts['Tracker.TeamRankings.Page'],
+		waitingForData: waitingMessage(locale)
 	};
 }
 

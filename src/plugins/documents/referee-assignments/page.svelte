@@ -410,9 +410,9 @@
 			{/each}
 		{/each}
 	{:else if data.status === 'no_data'}
-		<p class="message">No competition data available</p>
+		<p class="message">{data.message}</p>
 	{:else if data.status === 'no_groups'}
-		<p class="message">No sessions/groups found in competition</p>
+		<p class="message">{data.labels?.no_sessions || ''}</p>
 	{:else}
 		<p class="message">Loading...</p>
 	{/if}

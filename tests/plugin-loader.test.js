@@ -170,7 +170,7 @@ describe('the instance given to the functions of a plugin', () => {
 		await registry.refreshDropins();
 		const { load } = await import('../src/routes/[...scoreboard=scoreboard]/+page.server.js');
 		const { load: home } = await import('../src/routes/+page.server.js');
-		const pages = [await load({ params: { scoreboard: 'book' }, url: new URL('http://localhost/book?fop=A') }), await home()];
+		const pages = [await load({ params: { scoreboard: 'book' }, url: new URL('http://localhost/book?fop=A') }), await home({ url: new URL('http://localhost/'), cookies: { get: () => undefined }, request: new Request('http://localhost/') })];
 		for (const page of pages) expect(JSON.stringify(page)).not.toContain(JSON.stringify(tracker).slice(1, -1));
 	});
 });

@@ -648,7 +648,7 @@ The **only** place where data processing occurs.
     - `competitionHub.getFopUpdate(fop)` for basic session state.
     - `competitionHub.getDatabaseState()` for full competition data (athletes, teams, records).
     - `competitionHub.getSessionAthletes(fop)` for flattened session athlete list.
-  - **Translation:** All translation keys must be resolved here using `competitionHub.getTranslations()`. The Svelte component receives already-translated strings.
+  - **Translation:** The words of OWLCMS are obtained here with `competitionHub.getTranslations()`. For the texts that the plugin adds, see "Translating a plugin" in `CREATE_YOUR_OWN.md`.
   - **Caching:** Must implement a local cache (Map) keyed by FOP version and options to avoid recomputing on every request. **Register the cache** using `registerCache()` from `$lib/server/cache-utils.js` so it gets cleared on manual refresh.
   - **Transformation:** Sorts, filters, and formats data for display.
 
@@ -668,7 +668,7 @@ A "dumb" view component that renders the data provided by the helper.
   - Receive `data` prop.
   - Render HTML/CSS based on the pre-computed data.
   - Handle client-side timer countdowns (visual only).
-  - **No Translations:** Should not perform translation lookups; display provided strings directly.
+  - **No Translations:** Displays the strings that it receives. The fixed texts of a page, such as its buttons, can use `pageTranslator` with the translated texts sent by the server.
 
 ---
 
@@ -722,7 +722,7 @@ GET /api/scoreboard?type=lifting-order&fop=Platform_A&showRecords=true
 **Purpose:** Server-Sent Events (SSE) endpoint for real-time push notifications
 
 **Parameters:**
-- `lang` (string, optional) - Language preference (e.g., `en`, `fr`, `es`). Default: `en`
+- `lang` (string, optional) - Language preference (e.g., `en`, `fr`, `es`). Default: `en`. `language` is also accepted, here and on all the pages, but links are written with `lang`
 
 **Example:**
 ```bash

@@ -1,9 +1,15 @@
 <script>
+	import { pageTranslator } from '$lib/page-texts.js';
+	import { TEXTS } from './texts.js';
 	import { onMount, tick } from 'svelte';
 	import { normalizeScoreboardUrl } from '$lib/celebrations-scoreboard-url.js';
 	import { resolveCelebrationVideoUrl, resolveVisibleDecisionVideo } from '$lib/celebrations-video-urls.js';
 
 	export let data = {};
+	// they come with the page, and not with the updates
+	let texts = data.texts;
+	$: texts = data.texts ?? texts;
+	$: t = pageTranslator('Tracker.Celebrations.', TEXTS, texts);
 
 	let videoElement;
 	let activeVideoUrl = '';
@@ -163,7 +169,7 @@
 {#if iframeUrl}
 	<iframe class="scoreboard-frame" src={iframeUrl} title="OWLCMS scoreboard"></iframe>
 {:else}
-	<div class="configuration-error">Enter a valid HTTP or HTTPS OWLCMS scoreboard URL.</div>
+	<div class="configuration-error">{t('NoScoreboard')}</div>
 {/if}
 
 <div class:visible={videoVisible} class="video-overlay" aria-live="polite" aria-hidden={!videoVisible}>

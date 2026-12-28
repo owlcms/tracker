@@ -1,4 +1,5 @@
 import { competitionHub } from '$lib/server/competition-hub.js';
+import { waitingMessage } from '$lib/server/home-page-texts.js';
 import { getFlagUrl } from '$lib/server/flag-resolver.js';
 import { extractTimerAndDecisionState } from '$lib/server/timer-decision-helpers.js';
 import { getJuryReview, showJuryOnScoreboard } from '$lib/server/jury-review.js';
@@ -224,7 +225,7 @@ export function getScoreboardData(fopName = 'A', options = {}) {
 	// If no data yet, return waiting state
 	if (!fopUpdate && !databaseState) {
 		return {
-		competition: { name: 'Waiting for data...', fop: fopName },
+		competition: { name: waitingMessage(lang), fop: fopName },
 		currentAthleteInfo: null,
 		timer: { state: 'stopped', timeRemaining: 0, duration: 0, initialWarningMillis: -1, finalWarningMillis: -1 },
 		breakTimer: { state: 'stopped', timeRemaining: 0, duration: 300000 },

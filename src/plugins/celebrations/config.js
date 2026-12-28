@@ -1,6 +1,6 @@
 export default {
 	name: 'Celebrations',
-	description: 'Embeds an OWLCMS Vaadin scoreboard and overlays a result video when its referee decision becomes visible.',
+	description: 'An OWLCMS scoreboard, with a video shown for good lifts, no lifts and new records.',
 	category: 'video',
 	order: 100,
 	requiresPictures: false,
@@ -10,42 +10,42 @@ export default {
 			label: 'OWLCMS Scoreboard URL',
 			type: 'text',
 			default: '',
-			description: 'Required. OWLCMS scoreboard to embed in the full-frame iframe: a path such as /displays/scoreboard?fop=A&token=... (requested from the OWLCMS feeding this tracker or an explicit OWLCMS_URL environment variable)'
+			description: 'Required. Address of the OWLCMS scoreboard to show, such as /displays/scoreboard?fop=A&token=...'
 		},
 		{
 			key: 'localVideoDirectory',
-			label: 'Local Celebration Video Directory',
+			label: 'Local Celebration Video Folder',
 			type: 'text',
 			default: '',
-			description: 'Optional absolute directory on the Tracker host containing goodLift.mp4, noLift.mp4, and newRecord.mp4. When set, it overrides the separate video URLs.'
+			description: 'Optional. Full path of a folder on the tracker computer with goodLift.mp4, noLift.mp4 and newRecord.mp4. It is used instead of the three addresses.'
 		},
 		{
 			key: 'videoGoodLiftUrl',
 			label: 'Good Lift Video URL',
 			type: 'text',
 			default: '',
-			description: 'HTTP(S) video shown for a visible good-lift decision when no local video directory is configured.'
+			description: 'Video shown for a good lift, when no local folder is given'
 		},
 		{
 			key: 'videoNoLiftUrl',
 			label: 'No Lift Video URL',
 			type: 'text',
 			default: '',
-			description: 'HTTP(S) video shown for a visible no-lift decision when no local video directory is configured.'
+			description: 'Video shown for a no lift, when no local folder is given'
 		},
 		{
 			key: 'videoNewRecordUrl',
 			label: 'New Record Video URL',
 			type: 'text',
 			default: '',
-			description: 'HTTP(S) video shown for a visible new-record decision when no local video directory is configured.'
+			description: 'Video shown for a new record, when no local folder is given'
 		},
 		{
 			key: 'videoMuted',
 			label: 'Mute Celebration Videos',
 			type: 'boolean',
 			default: true,
-			description: 'Muted autoplay is reliable in browser scoreboards. Disable only where browser autoplay policy permits audio.'
+			description: 'Browsers can refuse to start a video that has sound. Uncheck only if the browser allows it.'
 		}
 	]
 };

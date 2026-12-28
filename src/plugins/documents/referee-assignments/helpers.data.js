@@ -6,8 +6,11 @@
  */
 
 import { competitionHub } from '$lib/server/competition-hub.js';
+import { waitingMessage } from '$lib/server/home-page-texts.js';
 import { buildCacheKey, registerCache } from '$lib/server/cache-utils.js';
 import { compareIsoDateTimes, formatIsoDate, formatIsoTime } from '@owlcms/tracker-core/utils';
+import { pageTexts } from '$lib/server/plugin-texts.js';
+import { TEXTS } from './texts.js';
 
 // Cache for referee-assignments
 const refereeAssignmentsCache = new Map();
@@ -51,7 +54,7 @@ export function getScoreboardData(fopName = 'A', options = {}) {
 	if (!databaseState || !databaseState.competition) {
 		return {
 			status: 'no_data',
-			message: 'No competition data available',
+			message: waitingMessage(language),
 			days: [],
 			header: {},
 			productionTimestamp: formatProductionTimestamp()
@@ -293,6 +296,7 @@ function formatDate(dateArray, language = 'en') {
  * Build labels object from translations
  */
 function buildLabels(translations, language) {
+	const texts = pageTexts(TEXTS, language);
 	const sideRefereeBase = translations['SideReferee'] || `!${language}:SideReferee`;
 	
 	return {
@@ -302,7 +306,7 @@ function buildLabels(translations, language) {
 		officials: translations['Officials'] || 'Officials',
 		weighin_time: translations['WeighInTime_StartList'] || `!${language}:WeighInTime_StartList`,
 		competition_time: translations['StartTime'] || `!${language}:StartTime`,
-		announcer: 'Speaker',
+		announcer: translations['Books.Speaker'] || 'Speaker',
 		referees: translations['Referees'] || `!${language}:Referees`,
 		center_referee: translations['CenterReferee'] || `!${language}:CenterReferee`,
 		side_referee_1: (sideRefereeBase + ' 1'),
@@ -311,7 +315,8 @@ function buildLabels(translations, language) {
 		marshals: translations['Marshals'] || `!${language}:Marshals`,
 		marshall: translations['Marshals'] || translations['Marshall'] || `!${language}:Marshall`,
 		timekeeper: translations['Timekeeper'] || `!${language}:Timekeeper`,
-		technical_controller: 'Technical Controllers',
+		technical_controller: texts['Tracker.RefereeAssignments.TechnicalControllers'],
+		no_sessions: texts['Tracker.RefereeAssignments.NoSessions'],
 		secretaries: translations['Secretaries'] || `!${language}:Secretaries`,
 		secretary: translations['Secretary'] || `!${language}:Secretary`,
 		competition_secretaries: translations['CompetitionSecretaries'] || 'Competition Secretaries',

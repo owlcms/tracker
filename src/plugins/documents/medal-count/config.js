@@ -8,8 +8,8 @@ export default {
 	// Display name
 	name: 'Medal Count',
 
-	// Description for AI assistants
-	description: 'How many gold/silver/bronze medals are needed for each session.',
+	// Description on the home page. The name and the description are translated: see src/lib/home-texts.js
+	description: 'Number of gold, silver and bronze medals needed for each session.',
 
 	// Category for grouping in the UI
 	category: 'documents',
@@ -33,7 +33,7 @@ export default {
 			default: 'en',
 			group: 'general',
 			groupLabel: 'General',
-			description: 'Choose document text language'
+			description: 'Language of the texts'
 		}
 	],
 

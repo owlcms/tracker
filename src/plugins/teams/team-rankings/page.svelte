@@ -1,4 +1,5 @@
 <script>
+	import { fillText } from '$lib/home-texts.js';
 	import { onDestroy } from 'svelte';
 
 	export let data = {};
@@ -81,7 +82,7 @@
 				</div>
 				<div class="page-meta">
 					<div class="competition-name">{data.competition?.name}</div>
-					<div class="page-count">Page {currentPage.pageNumber} / {currentPage.pageCount}</div>
+					<div class="page-count">{fillText(currentPage.headers.page, currentPage.pageNumber, currentPage.pageCount)}</div>
 				</div>
 			</header>
 

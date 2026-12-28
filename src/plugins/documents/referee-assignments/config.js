@@ -8,8 +8,8 @@ export default {
 	// Display name
 	name: 'Referee Assignments',
 	
-	// Description for AI assistants
-	description: 'Summary table for referee assignments.',
+	// Description on the home page. The name and the description are translated: see src/lib/home-texts.js
+	description: 'The referees and other officials of each session, in one table.',
 	
 	// Category for grouping in the UI
 	category: 'documents',
@@ -31,7 +31,7 @@ export default {
 			type: 'select',
 			options: 'dynamic:locales',
 			default: 'en',
-			description: 'Choose scoreboard text language'
+			description: 'Language of the texts'
 		}
 	],
 	

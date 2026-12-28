@@ -8,8 +8,8 @@ export default {
 	// Display name
 	name: 'Attempt Bar',
 	
-	// Description for AI assistants
-	description: 'Replica of the OWLCMS current athlete display: one bar with the athlete, attempt, weight, clock or decision lights, and the athlete results underneath. Shows jury reviews and verdicts. Useful for overlay graphics.',
+	// Description on the home page. The name and the description are translated: see src/lib/home-texts.js
+	description: 'The current athlete in one bar, with the attempt, weight, clock or decisions, and the results underneath. Can be used as a video overlay.',
 	
 	// Category for grouping in the UI
 	category: 'attempt-information',
@@ -31,7 +31,7 @@ export default {
 			type: 'select',
 			options: 'dynamic:locales',
 			default: 'en',
-			description: 'Choose scoreboard text language'
+			description: 'Language of the texts'
 		}
 	]
 };

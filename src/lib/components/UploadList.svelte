@@ -12,6 +12,8 @@
   export let actions = [];
   // runs an action definition, as the other buttons of the dialog do
   export let run;
+  // the texts of the home page, by key
+  export let t;
 
   const upload = (item) => run({
     action: 'uploadFile', upload: true, confirmOverwrite: true, accept: item.accept, maxFileBytes: item.maxFileBytes,
@@ -55,9 +57,9 @@
         <span>{item.label || item.key}</span>
         <span class="upload-status">{state.status || ''}</span>
       </div>
-      <button type="button" class="lumo-btn lumo-btn-secondary" title="Download the file" disabled={!state.canDownload} on:click={() => download(item)}>Download</button>
+      <button type="button" class="lumo-btn lumo-btn-secondary" title={t('Tracker.Home.DownloadFile')} disabled={!state.canDownload} on:click={() => download(item)}>{t('Download')}</button>
       {#if state.canUpload}
-        <button type="button" class="lumo-btn lumo-btn-secondary" title="Replace by a file ({item.accept || 'any type'})" on:click={() => upload(item)}>Upload</button>
+        <button type="button" class="lumo-btn lumo-btn-secondary" title={t('Tracker.Home.ReplaceFile', item.accept || t('Tracker.Home.AnyType'))} on:click={() => upload(item)}>{t('Tracker.Home.Upload')}</button>
       {/if}
     </div>
   {/each}

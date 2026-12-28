@@ -1,6 +1,8 @@
 import { competitionHub } from '$lib/server/competition-hub.js';
 import { compareIsoDateTimes } from '@owlcms/tracker-core/utils';
 
+export { TEXTS } from './texts.js';
+
 function normalizeReplaySessionId(value) {
 	return String(value || '')
 		.trim()

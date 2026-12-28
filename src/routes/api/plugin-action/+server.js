@@ -17,6 +17,8 @@ import { json } from '@sveltejs/kit';
 import { scoreboardRegistry } from '$lib/server/scoreboard-registry.js';
 import { buildOptions } from '$lib/server/build-options.js';
 import { optionFileChoices, saveOptionFile } from '$lib/server/plugin-files.js';
+import { messageText } from '$lib/message-texts.js';
+import { LANGUAGE_HEADER, translatedResult } from '$lib/server/plugin-texts.js';
 import { LIST_FILES, SAVE_FILE } from '$lib/plugin-upload.js';
 
 const FILE_ACTIONS = [LIST_FILES, SAVE_FILE];
@@ -34,8 +36,9 @@ export async function GET({ url }) {
 // JSON rather than a form body: SvelteKit refuses form posts whose Origin differs from the origin it computes, which
 // adapter-node assumes is https unless ORIGIN is set, so form posts fail on a plain-http Tracker.
 export async function POST({ url, request }) {
+  const language = request.headers.get(LANGUAGE_HEADER);
   if (!request.headers.get('content-type')?.startsWith('application/json')) {
-    return handleRequest(url);
+    return handleRequest(url, url.searchParams, language);
   }
 
   let body;
@@ -54,10 +57,11 @@ export async function POST({ url, request }) {
     }
     if (value !== undefined && value !== null) searchParams.set(key, String(value));
   }
-  return handleRequest(url, searchParams);
+  return handleRequest(url, searchParams, language);
 }
 
-async function handleRequest(url, optionParams = url.searchParams) {
+/** `language`: that of the page, for what it shows to the user; without it, the texts are in English */
+async function handleRequest(url, optionParams = url.searchParams, language = null) {
   const pluginName = url.searchParams.get('plugin');
   const action = url.searchParams.get('action') || 'status';
 
@@ -117,14 +121,14 @@ async function handleRequest(url, optionParams = url.searchParams) {
       if (result.success) {
         result = {
           ...result,
-          message: scoreboard.config.instanceOf ? `${scoreboard.config.instanceName} was saved.` : `Saved defaults for ${result.savedKeys.length} option(s).`,
+          message: scoreboard.config.instanceOf ? messageText('Saved', scoreboard.config.instanceName) : messageText('DefaultsSaved', result.savedKeys.length),
           refreshRegistry: true,
           refreshData: true
         };
       } else {
         result = {
           ...result,
-          message: result.message || `Could not save defaults: ${result.error}`
+          message: result.message || messageText('DefaultsNotSaved', result.error)
         };
       }
     } else if (action === LIST_FILES) {
@@ -164,7 +168,7 @@ async function handleRequest(url, optionParams = url.searchParams) {
     }
     
     // Default JSON response
-    return json(result);
+    return json(translatedResult(result, language, scoreboard.translations));
   } catch (error) {
     console.error(`[Plugin Action] Error in ${pluginName}.${action}:`, error);
     return json({

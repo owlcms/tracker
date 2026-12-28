@@ -1,5 +1,6 @@
 import { competitionHub } from '$lib/server/competition-hub.js';
 import { sseBroker } from '$lib/server/sse-broker.js';
+import { languageIn } from '$lib/url-language.js';
 import { logger } from '@owlcms/tracker-core';
 
 /**
@@ -13,7 +14,7 @@ export async function GET({ request, url }) {
   const connectionId = Math.random().toString(36).substr(2, 9);
   
   // Get language preference from query parameter (default: 'en')
-  const language = url.searchParams.get('lang') || 'en';
+  const language = languageIn(url.searchParams) || 'en';
   // Get FOP filter (null = global events only, specific FOP = that FOP + global)
   const fopName = url.searchParams.get('fop') || null;
   const mode = url.searchParams.get('mode') || null;

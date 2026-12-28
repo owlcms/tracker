@@ -17,6 +17,7 @@
  */
 
 import { competitionHub, logger } from '@owlcms/tracker-core';
+import { waitingMessage } from '$lib/server/home-page-texts.js';
 import { 
 	parseFormattedNumber, 
 	getFlagUrl,
@@ -53,6 +54,8 @@ import {
 	calculateGamx as computeGamx,
 	Variant
 } from '@owlcms/tracker-core/scoring';
+
+export { TEXTS } from './texts.js';
 
 // Re-export utilities and scoring functions for derivative plugins (from tracker-core)
 export { parseFormattedNumber };
@@ -1784,8 +1787,8 @@ export function getScoreboardData(fopName = 'A', options = {}) {
 		topMFScores: translations['Tracker.TopNPlusNScores'] || 'top {0}+{1} scores',
 		totalNextS: translations['Tracker.TotalNextScore'] || 'Total Next S',
 		scoreNextS: translations['Tracker.ScoreNextScore'] || 'Score Next S',
-		waitingForData: translations['Tracker.WaitingForData'] || 'Waiting for competition data...',
-		noCompetitionData: translations['Tracker.WaitingForData'] || 'Waiting for competition data...',
+		waitingForData: waitingMessage(language),
+		noCompetitionData: waitingMessage(language),
 		noAthleteLifting: translations['Tracker.NoAthleteLifting'] || 'No athlete currently lifting'
 	};
 

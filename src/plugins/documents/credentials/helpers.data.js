@@ -14,6 +14,9 @@ import { spawn } from 'child_process';
 import { readFileSync, statSync } from 'fs';
 import path from 'path';
 import { competitionHub } from '$lib/server/competition-hub.js';
+import { waitingMessage } from '$lib/server/home-page-texts.js';
+import { translatedText } from '$lib/server/plugin-texts.js';
+import { messageText } from '$lib/message-texts.js';
 import { savePluginFile } from '$lib/server/plugin-files.js';
 import { BACKGROUND_TYPES, backgroundOf, listTemplates, templateFile } from './template-files.js';
 import { buildLayout } from './xlsx-layout.js';
@@ -188,11 +191,11 @@ function getCredentials(instance, options) {
 
 	const database = competitionHub.getDatabaseState();
 	if (!database?.competition) {
-		return { status: 'no_data', message: 'No competition data available', ...common, layouts: [], badges: [] };
+		return { status: 'no_data', message: waitingMessage(language), ...common, layouts: [], badges: [] };
 	}
 
 	if (listTemplates(instance).length === 0) {
-		return { status: 'error', message: `There is no Excel template in ${instance.filesFolder}`, ...common, layouts: [], badges: [] };
+		return { status: 'error', message: translatedText(messageText('NoTemplate', instance.filesFolder), language), ...common, layouts: [], badges: [] };
 	}
 
 	const translations = competitionHub.getTranslations({ locale: language });
@@ -228,7 +231,7 @@ function getCredentials(instance, options) {
 
 	return {
 		status: 'ready',
-		message: badges.length ? '' : 'No badges to print: select a section, or change the filters',
+		message: badges.length ? '' : translatedText(messageText('NoBadges'), language),
 		...common,
 		background: isFalse(options.includeBackground) ? null : backgroundAddress(instance),
 		layouts,
@@ -295,7 +298,7 @@ export async function handleAction({ action, options = {}, instance }) {
 		case 'downloadTemplate': {
 			const template = selected();
 			const file = templateFile(instance, template);
-			if (!file) return { success: false, message: 'There is no template to download.' };
+			if (!file) return { success: false, message: messageText('NoTemplateToDownload') };
 			return { success: true, binary: true, buffer: readFileSync(file).toString('base64'), contentType: XLSX_TYPE, filename: template };
 		}
 
@@ -304,7 +307,7 @@ export async function handleAction({ action, options = {}, instance }) {
 
 		case 'downloadUpload': {
 			const background = backgroundOf(instance);
-			if (!background) return { success: false, message: 'There is no background to download.' };
+			if (!background) return { success: false, message: messageText('NoBackground') };
 			return { success: true, binary: true, buffer: background.content.toString('base64'), contentType: background.type, filename: background.name };
 		}
 
@@ -314,21 +317,21 @@ export async function handleAction({ action, options = {}, instance }) {
 				instance, fileName, content: Buffer.from(String(fileContent || ''), 'base64'), overwrite,
 				accept: Object.keys(BACKGROUND_TYPES).join(','), saveAs: 'background'
 			});
-			return result.success ? { ...result, message: `${fileName} is now the background`, uploads: backgroundUploads(instance) } : result;
+			return result.success ? { ...result, message: messageText('BackgroundUsed', fileName), uploads: backgroundUploads(instance) } : result;
 		}
 
 		case 'openTemplate': {
 			if (process.env.DOCKER || process.env.FLY_APP_NAME) {
-				return { success: false, message: 'Templates can only be opened when the tracker runs on this computer. Use Download instead.' };
+				return { success: false, message: messageText('OpenElsewhere') };
 			}
 			const file = templateFile(instance, selected());
-			if (!file) return { success: false, message: 'There is no template to open.' };
+			if (!file) return { success: false, message: messageText('NoTemplateToOpen') };
 			try {
 				await openWithDefaultApplication(file);
 			} catch (err) {
-				return { success: false, message: `Could not open ${file}: ${err.message}` };
+				return { success: false, message: messageText('NotOpened', file, err.message) };
 			}
-			return { success: true, message: `Opened ${file}` };
+			return { success: true, message: messageText('Opened', file) };
 		}
 
 		default:
@@ -342,7 +345,7 @@ export function checkUpload({ fileName, content }) {
 		buildLayout(content);
 		return null;
 	} catch (error) {
-		return `${fileName} is not a usable template: ${error.message}`;
+		return messageText('BadTemplate', fileName, error.message);
 	}
 }
 

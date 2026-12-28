@@ -8,8 +8,8 @@ export default {
 	// Display name
 	name: 'Team Scoreboard',
 
-	// Description for AI assistants
-	description: 'Team competition scoreboard with athletes grouped by team, showing current scores and predicted scores.',
+	// Description on the home page. The name and the description are translated: see src/lib/home-texts.js
+	description: 'Athletes grouped by team, with the current and predicted scores.',
 
 	// Category for grouping in the UI
 	category: 'team',
@@ -45,18 +45,20 @@ export default {
 			label: 'Scoring System',
 			type: 'select',
 			options: ['Sinclair', 'SMHF', 'Q-Points', 'Q-Masters', 'GAMX', 'GAMX-M', 'GAMX-A', 'GAMX-U', 'TeamPoints'],
+			choiceLabels: { TeamPoints: 'Team Points' },
 			default: 'Sinclair',
 			group: 'display',
-			description: 'Select the scoring system. TeamPoints uses placement rankings (1st=tp1, 2nd=tp2, etc.) and respects snatch/C&J/total medals setting. Disables predicted scores.'
+			description: 'Team Points gives points for the ranks, for the total or for each lift according to the medals of the competition. There are no predicted scores then.'
 		},
 		{
 			key: 'gender',
 			label: 'Gender',
 			type: 'select',
 			options: ['M', 'F', 'MF', 'Current'],
+			choiceLabels: { M: 'Men', F: 'Women', MF: 'Mixed', Current: 'Current' },
 			default: 'Current',
 			group: 'display',
-			description: 'Select scoreboard gender: M, F, MF (mixed) or Current. Default: Current. When set to M, F or MF the scoreboard will respect that selection and not auto-switch. When set to Current (or when no gender is set in the URL) the scoreboard will follow the current session athlete gender provided by the server.'
+			description: 'Current: the scoreboard follows the gender of the current athlete. Otherwise the scoreboard always shows the same teams.'
 		},
 		{
 			key: 'currentAttemptInfo',
@@ -64,7 +66,7 @@ export default {
 			type: 'boolean',
 			default: true,
 			group: 'display',
-			description: 'Display current lifter information at the top'
+			description: 'Show the current athlete at the top'
 		},
 		{
 			key: 'language',
@@ -73,7 +75,7 @@ export default {
 			options: 'dynamic:locales',
 			default: 'en',
 			group: 'display',
-			description: 'Choose scoreboard text language'
+			description: 'Language of the texts'
 		},
 		{
 			key: 'fixedTeamOrder',
@@ -89,23 +91,23 @@ export default {
 			type: 'boolean',
 			default: false,
 			group: 'display',
-			description: 'Show predicted total and score columns'
+			description: 'Show the columns for the predicted total and score'
 		},
 		{
 			key: 'cjDecl',
-			label: 'Include CJ Declaration',
+			label: 'Include Clean & Jerk Declaration',
 			type: 'boolean',
 			default: true,
 			group: 'display',
-			description: 'Include first C&J attempt in predicted total'
+			description: 'Use the first clean & jerk attempt in the predicted total'
 		},
 		{
 			key: 'enforceBombout',
-			label: 'Bomb-out on Snatch or CJ implies 0 Total',
+			label: 'No Total After Three Failed Attempts',
 			type: 'boolean',
 			default: false,
 			group: 'scoring',
-			description: 'IWF rule: If an athlete fails all 3 attempts in snatch or C&J, their total is 0 (and thus their score is also 0)'
+			description: 'IWF rule: an athlete who fails the three attempts of the snatch or of the clean & jerk has no total, and no score'
 		},
 		{
 			key: 'allAthletes',
@@ -113,80 +115,80 @@ export default {
 			type: 'boolean',
 			default: true,
 			group: 'scoring',
-			description: 'Count all athletes toward team score (overrides individual top counts)'
+			description: 'Count all the athletes in the score of the team, instead of the best ones'
 		},
 		{
 			key: 'exportOnlyScoringAthletes',
-			label: 'Export only the athletes included in the team score',
+			label: 'Export Only the Athletes Included in the Team Score',
 			type: 'boolean',
 			default: true,
 			group: 'export',
 			groupLabel: 'Export',
-			description: 'When enabled, Excel exports include only athletes who count toward each team total.'
+			description: 'The Excel files have only the athletes who count in the score of their team'
 		},
 		{
 			key: 'topM',
-			label: 'M Team Top Scores',
+			label: 'Best Scores, Men\'s Team',
 			type: 'number',
 			default: 4,
 			min: 1,
 			max: 10,
 			group: 'scoring',
 			disabledBy: 'allAthletes',
-			description: 'Number of top male athletes counting toward team score in M mode'
+			description: 'Number of athletes who count in the score of a men\'s team'
 		},
 		{
 			key: 'topF',
-			label: 'F Team Top Scores',
+			label: 'Best Scores, Women\'s Team',
 			type: 'number',
 			default: 4,
 			min: 1,
 			max: 10,
 			group: 'scoring',
 			disabledBy: 'allAthletes',
-			description: 'Number of top female athletes counting toward team score in F mode'
+			description: 'Number of athletes who count in the score of a women\'s team'
 		},
 		{
 			key: 'topMFm',
-			label: 'MF Team Men Top Scores',
+			label: 'Best Men\'s Scores, Mixed Team',
 			type: 'number',
 			default: 2,
 			min: 1,
 			max: 10,
 			group: 'scoring',
 			disabledBy: 'allAthletes',
-			description: 'Number of top male athletes counting toward team score in MF (mixed) mode'
+			description: 'Number of men who count in the score of a mixed team'
 		},
 		{
 			key: 'topMFf',
-			label: 'MF Team Women Top Scores',
+			label: 'Best Women\'s Scores, Mixed Team',
 			type: 'number',
 			default: 2,
 			min: 1,
 			max: 10,
 			group: 'scoring',
 			disabledBy: 'allAthletes',
-			description: 'Number of top female athletes counting toward team score in MF (mixed) mode'
+			description: 'Number of women who count in the score of a mixed team'
 		},
 		{
 			key: 'smhfOverrideSinclairYear',
-			label: 'Override Sinclair Year for SMHF Calculations',
+			label: 'Sinclair Year for SMHF',
 			type: 'select',
 			options: ['2020', '2024', '2028'],
 			default: '2020',
 			group: 'smhf',
 			groupLabel: 'SMHF',
-			description: 'Override the base Sinclair coefficient year used for SMHF calculations. Default 2020 matches OWLCMS.'
+			description: 'Year of the Sinclair coefficients used to calculate the SMHF scores. OWLCMS uses 2020.'
 		},
 		{
 			key: 'smhfAgeFactorYear',
-			label: 'Age Factor Year for SMHF Calculations',
+			label: 'Age Factor Year for SMHF',
 			type: 'select',
 			options: ['2020', '2025'],
 			default: '2020',
 			group: 'smhf',
 			groupLabel: 'SMHF',
-			description: 'Select the masters age-factor table used for SMHF calculations. 2020 is the Standard SMHF table. 2025 uses the alternate published masters age factors.'
+			description: 'Year of the masters age factors used to calculate the SMHF scores. 2020 is the standard table.'
 		}
 	]
 };

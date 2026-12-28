@@ -1,6 +1,6 @@
 export default {
 	name: 'Lower Third',
-	description: 'Lower third with current attempt, attempt results, decisions and review status.',
+	description: 'Video overlay with the current attempt, the athlete\'s results, the decisions and the jury reviews.',
 
 	// Category for grouping in the UI
 	category: 'attempt-information',
@@ -21,13 +21,14 @@ export default {
 			type: 'select',
 			options: 'dynamic:locales',
 			default: 'en',
-			description: 'Choose scoreboard text language'
+			description: 'Language of the texts'
 		},
 		{
 			key: 'position',
 			label: 'Position',
 			type: 'select',
 			options: ['bottom-right', 'bottom-left', 'top-right', 'top-left'],
+			choiceLabels: { 'bottom-right': 'Bottom right', 'bottom-left': 'Bottom left', 'top-right': 'Top right', 'top-left': 'Top left' },
 			default: 'bottom-left',
 			description: 'Screen position for the overlay'
 		},
@@ -36,8 +37,9 @@ export default {
 			label: 'Font Size',
 			type: 'select',
 			options: ['small', 'medium', 'large'],
+			choiceLabels: { small: 'Small', medium: 'Medium', large: 'Large' },
 			default: 'medium',
-			description: 'Text size for athlete name and weight'
+			description: 'Text size of the athlete\'s name and of the weight'
 		},
 		{
 			key: 'holdSeconds',
@@ -45,7 +47,7 @@ export default {
 			type: 'select',
 			options: ['5', '8', '10', '15'],
 			default: '8',
-			description: 'How long the final call stays before the current athlete returns'
+			description: 'How long the decision stays before the current athlete is shown again'
 		},
 		{
 			key: 'backgroundColor',

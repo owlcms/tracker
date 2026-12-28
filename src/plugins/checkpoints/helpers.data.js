@@ -10,10 +10,13 @@ import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'no
 import { homedir } from 'node:os';
 import { dirname } from 'node:path';
 import JSON5 from 'json5';
+import { messageText } from '$lib/message-texts.js';
 import { competitionHub } from '$lib/server/competition-hub.js';
 import { decryptSecret, encryptSecret, isEncrypted } from '$lib/server/secret-store.js';
 import { createFolder, folderSummary, listFolders, pullCheckpoint, recoverPendingCheckpoints } from './checkpoint-core.js';
 import { CheckpointRunner } from './checkpoint-runner.js';
+
+export { TEXTS } from './texts.js';
 
 const TAG = '[Checkpoints]';
 const SETTINGS_KEYS = ['owlcmsUrl', 'secret', 'folder', 'intervalMinutes', 'started'];
@@ -172,7 +175,7 @@ async function runAction(runner, action, options) {
 			try {
 				return { success: true, ...listFolders(path) };
 			} catch (error) {
-				return { success: false, message: `Cannot list ${path}: ${error.message}` };
+				return { success: false, message: messageText('FolderNotListed', path, error.message) };
 			}
 		}
 		case 'mkdir': {

@@ -7,9 +7,11 @@
 export default {
 	// Display name
 	name: 'Lifting Order',
+	// OWLCMS already has the translations of the name
+	nameKey: 'DisplayParameters.LiftingOrder',
 	
-	// Description for AI assistants 
-	description: 'Shows athletes in the expected lifting order',
+	// Description on the home page. The name and the description are translated: see src/lib/home-texts.js
+	description: 'The athletes of the session, in lifting order.',
 	
 	// Category for grouping in the UI
 	category: 'standard',
@@ -23,39 +25,47 @@ export default {
 	// User-configurable options
 	options: [
 		{
+			key: 'language',
+			label: 'Language',
+			type: 'select',
+			options: 'dynamic:locales',
+			default: 'en',
+			description: 'Language of the texts'
+		},
+		{
 			key: 'showLeaders',
 			label: 'Show Leaders Section',
 			type: 'boolean',
 			default: true,
-			description: 'Display the leaders section on the grid'
+			description: 'Show the leaders under the athletes of the session'
 		},
 		{
 			key: 'showRecords',
 			label: 'Show Records',
 			type: 'boolean',
 			default: true,
-			description: 'Display competition records'
+			description: 'Show the records of the competition'
 		},
 		{
 			key: 'showKgLeader',
 			label: 'Show kg to Lead',
 			type: 'boolean',
 			default: true,
-			description: 'Display kilograms needed to reach the category leader'
+			description: 'Show the kilograms needed to take the lead of the category'
 		},
 		{
 			key: 'showKgDelta',
 			label: 'Show kg Up',
 			type: 'boolean',
 			default: true,
-			description: 'Display kilograms needed to move up one medal rank'
+			description: 'Show the kilograms needed to move up one rank among the medals'
 		},
 		{
 			key: 'showDecisionSection',
 			label: 'Show Decision Section',
 			type: 'boolean',
 			default: true,
-			description: 'Display the bottom decision block line with referee decisions and jury outcomes'
+			description: 'Show the referee decisions and the jury decision at the bottom'
 		}
 	]
 };

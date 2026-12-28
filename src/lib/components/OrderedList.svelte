@@ -7,6 +7,8 @@
 	export let label;
 	export let id;
 	export let onchange;
+	// the texts of the home page, by key
+	export let t;
 
 	let selected = '';
 	let items = [];
@@ -18,7 +20,7 @@
 			error = '';
 		} catch (err) {
 			items = [];
-			error = `Invalid ${label}: ${err.message}`;
+			error = t('Tracker.Home.InvalidList', label, err.message);
 		}
 	}
 
@@ -27,7 +29,7 @@
 	}
 
 	function itemLabel(item) {
-		return choices.find((choice) => choice.value === item)?.label || `${item} (not detected)`;
+		return choices.find((choice) => choice.value === item)?.label || t('Tracker.Home.NotDetected', item);
 	}
 </script>
 
@@ -40,22 +42,22 @@
 				<div class="ordered-list-row">
 					<span>{itemLabel(item)}</span>
 					<div class="ordered-list-buttons">
-						<button type="button" class="lumo-btn lumo-btn-secondary" aria-label="Move {item} up" disabled={disabled || index === 0} on:click={() => update(moveOrderedItem(items, index, -1))}>↑</button>
-						<button type="button" class="lumo-btn lumo-btn-secondary" aria-label="Move {item} down" disabled={disabled || index === items.length - 1} on:click={() => update(moveOrderedItem(items, index, 1))}>↓</button>
-						<button type="button" class="lumo-btn lumo-btn-secondary" aria-label="Remove {item}" disabled={disabled} on:click={() => update(items.filter((_, i) => i !== index))}>✕</button>
+						<button type="button" class="lumo-btn lumo-btn-secondary" aria-label={t('Tracker.Home.MoveUp', itemLabel(item))} disabled={disabled || index === 0} on:click={() => update(moveOrderedItem(items, index, -1))}>↑</button>
+						<button type="button" class="lumo-btn lumo-btn-secondary" aria-label={t('Tracker.Home.MoveDown', itemLabel(item))} disabled={disabled || index === items.length - 1} on:click={() => update(moveOrderedItem(items, index, 1))}>↓</button>
+						<button type="button" class="lumo-btn lumo-btn-secondary" aria-label={t('Tracker.Home.Remove', itemLabel(item))} disabled={disabled} on:click={() => update(items.filter((_, i) => i !== index))}>✕</button>
 					</div>
 				</div>
 			</li>
 		{/each}
 	</ol>
 	<div class="ordered-list-add">
-		<select {id} aria-label="Choose {label}" bind:value={selected} {disabled}>
-			<option value="">Choose an item…</option>
+		<select {id} aria-label={label} bind:value={selected} {disabled}>
+			<option value="">{t('Tracker.Home.ChooseItem')}</option>
 			{#each choices.filter((choice) => choice.value) as choice}
 				<option value={choice.value}>{choice.label}</option>
 			{/each}
 		</select>
-		<button type="button" class="lumo-btn lumo-btn-secondary" disabled={disabled || !selected} on:click={() => { update([...items, selected]); selected = ''; }}>Add</button>
+		<button type="button" class="lumo-btn lumo-btn-secondary" disabled={disabled || !selected} on:click={() => { update([...items, selected]); selected = ''; }}>{t('Add')}</button>
 	</div>
 {/if}
 

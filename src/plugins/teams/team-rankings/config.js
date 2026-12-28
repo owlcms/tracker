@@ -1,6 +1,6 @@
 export default {
 	name: 'Team Rankings',
-	description: 'Paged team championship rankings that follow OWLCMS team-result rules. REQUIRES OWLCMS 66+',
+	description: 'Team rankings of the championships, shown page by page.',
 	category: 'team',
 	order: 110,
 	fopRequired: false,
@@ -15,7 +15,7 @@ export default {
 			options: 'dynamic:locales',
 			default: 'en',
 			group: 'display',
-			description: 'Choose scoreboard text language'
+			description: 'Language of the texts'
 		},
 		{
 			key: 'championships',
@@ -23,7 +23,7 @@ export default {
 			type: 'text',
 			default: '',
 			group: 'display',
-			description: 'Optional comma-separated championship names. Blank shows all active championships.'
+			description: 'Names of the championships to show, separated by commas. Empty: all the active championships.'
 		},
 		{
 			key: 'onlyTotalPoints',
@@ -31,7 +31,7 @@ export default {
 			type: 'boolean',
 			default: false,
 			group: 'display',
-			description: 'For point-based team scoring, count only total points instead of combining snatch, clean & jerk, and total points.'
+			description: 'When teams are ranked by points, count the points of the total only, without those of the snatch and of the clean & jerk'
 		},
 		{
 			key: 'teamLimit',
@@ -41,7 +41,7 @@ export default {
 			min: 0,
 			max: 100,
 			group: 'display',
-			description: 'Only show the top N teams. 0 means show all teams.'
+			description: 'Number of teams to show, from the first. 0: all the teams.'
 		},
 		{
 			key: 'pageSize',
@@ -51,47 +51,47 @@ export default {
 			min: 5,
 			max: 25,
 			group: 'display',
-			description: 'Maximum number of team rows shown on each page.'
+			description: 'Maximum number of teams on each page'
 		},
 		{
 			key: 'pagePauseMs',
-			label: 'Page Pause (ms)',
+			label: 'Time per Page (ms)',
 			type: 'number',
 			default: 5000,
 			min: 1000,
 			max: 15000,
 			group: 'display',
-			description: 'Pause after the row sweep before advancing to the next page.'
+			description: 'Time before the next page, once all the rows are shown'
 		},
 		{
 			key: 'sweepDurationMs',
-			label: 'Sweep Duration (ms)',
+			label: 'Row Animation (ms)',
 			type: 'number',
 			default: 1200,
 			min: 200,
 			max: 5000,
 			group: 'display',
-			description: 'Duration of the top-to-bottom row entrance animation.'
+			description: 'Time taken by the rows to appear, from top to bottom'
 		},
 		{
 			key: 'smhfOverrideSinclairYear',
-			label: 'Override Sinclair Year for SMHF Calculations',
+			label: 'Sinclair Year for SMHF',
 			type: 'select',
 			options: ['2020', '2024', '2028'],
 			default: '2020',
 			group: 'smhf',
 			groupLabel: 'SMHF',
-			description: 'Override the base Sinclair coefficient year used for SMHF calculations. Default 2020 matches OWLCMS.'
+			description: 'Year of the Sinclair coefficients used to calculate the SMHF scores. OWLCMS uses 2020.'
 		},
 		{
 			key: 'smhfAgeFactorYear',
-			label: 'Age Factor Year for SMHF Calculations',
+			label: 'Age Factor Year for SMHF',
 			type: 'select',
 			options: ['2020', '2025'],
 			default: '2020',
 			group: 'smhf',
 			groupLabel: 'SMHF',
-			description: 'Select the masters age-factor table used for SMHF calculations. 2020 is the Standard SMHF table. 2025 uses the alternate published masters age factors.'
+			description: 'Year of the masters age factors used to calculate the SMHF scores. 2020 is the standard table.'
 		}
 	]
 };

@@ -3,6 +3,7 @@
 	import { browser } from '$app/environment';
 	import DropinPage from '$lib/components/DropinPage.svelte';
 	import { translations } from '$lib/stores.js';
+	import { languageIn } from '$lib/url-language.js';
 	import { subscribeSSE, connectSSE, getClientId, pauseSSEUntilVisible, isNoExpiryEnabled } from '$lib/sse-client.js';
 	import { onMount, onDestroy } from 'svelte';
 	
@@ -41,7 +42,7 @@
 	                      data.config?.customSSE === true;
 	
 	// Get language preference from URL parameter or config default or fallback to 'en'
-	$: language = $page.url.searchParams.get('lang') || $page.url.searchParams.get('language') || data.config?.options?.find(o => o.key === 'language')?.default || 'en';
+	$: language = languageIn($page.url.searchParams) || data.options?.language || data.config?.options?.find(o => o.key === 'language')?.default || 'en';
 	$: noExpiry = isNoExpiryEnabled($page.url.searchParams);
 	
 	function buildApiUrl() {
@@ -58,7 +59,7 @@
 		}
 
 		for (const [key, value] of Object.entries(data.options || {})) {
-			params.set(key, String(value));
+			if (key !== 'language') params.set(key, String(value));
 		}
 
 		return `/api/scoreboard?${params.toString()}`;

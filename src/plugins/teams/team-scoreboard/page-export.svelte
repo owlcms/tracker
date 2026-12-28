@@ -1,12 +1,20 @@
 <script>
 	import { page } from '$app/stores';
 	import { onMount } from 'svelte';
+	import { urlName } from '$lib/url-language.js';
+	import { pageTranslator } from '$lib/page-texts.js';
+	import { TEXTS } from './texts.js';
 	
 	export let data = {};
 	export let scoreboardType = '';  // Passed from route, identifies the actual scoreboard (e.g., 'équipes')
 	
+	$: t = pageTranslator('Tracker.TeamExport.', TEXTS, data.texts);
+	// what is shown for the values of the options
+	const GENDERS = { M: 'Men', F: 'Women', MF: 'Mixed', Current: 'Current' };
+
 	let isExporting = false;
 	let exportStatus = '';
+	let exportFailed = false;
 	
 	// Get display-friendly option values
 	$: scoringSystem = data.options?.scoringSystem || 'Sinclair';
@@ -23,7 +31,8 @@
 	 */
 	async function exportExcel(action) {
 		isExporting = true;
-		exportStatus = 'Generating Excel file...';
+		exportStatus = '';
+		exportFailed = false;
 		
 		try {
 			// Build URL with all current options
@@ -35,7 +44,7 @@
 			if (data.options) {
 				Object.entries(data.options).forEach(([key, value]) => {
 					if (value !== undefined && value !== null && value !== '') {
-						params.append(key, value);
+						params.set(urlName(key), value);
 					}
 				});
 			}
@@ -81,14 +90,15 @@
 				document.body.removeChild(a);
 				URL.revokeObjectURL(url);
 				
-				exportStatus = '✅ Download complete!';
+				exportStatus = `✅ ${t('Done')}`;
 			} else {
 				// JSON response - likely an error
 				const result = await response.json();
 				throw new Error(result.message || 'Unexpected response format');
 			}
 		} catch (error) {
-			exportStatus = `❌ Error: ${error.message}`;
+			exportFailed = true;
+			exportStatus = `❌ ${t('Failed', error.message)}`;
 			console.error('[Export] Error:', error);
 		} finally {
 			isExporting = false;
@@ -106,47 +116,47 @@
 </script>
 
 <svelte:head>
-	<title>Export Team Results - {competitionName}</title>
+	<title>{t('Title')} - {competitionName}</title>
 </svelte:head>
 
 <div class="export-page">
 	<header class="header">
-		<h1>📊 Export Team Results</h1>
+		<h1>📊 {t('Title')}</h1>
 		<p class="subtitle">{competitionName}</p>
 	</header>
 	
 	<main class="content">
 		<div class="info-card">
-			<h2>Export Settings</h2>
+			<h2>{t('Settings')}</h2>
 			<div class="info-grid">
 				<div class="info-item">
-					<span class="label">Platform:</span>
+					<span class="label">{t('Platform')}:</span>
 					<span class="value">{fopName}</span>
 				</div>
 				<div class="info-item">
-					<span class="label">Scoring System:</span>
-					<span class="value">{scoringSystem}</span>
+					<span class="label">{t('ScoringSystem')}:</span>
+					<span class="value">{scoringSystem === 'TeamPoints' ? t('TeamPoints') : scoringSystem}</span>
 				</div>
 				<div class="info-item">
-					<span class="label">Gender:</span>
-					<span class="value">{gender}</span>
+					<span class="label">{t('Gender')}:</span>
+					<span class="value">{GENDERS[gender] ? t(GENDERS[gender]) : gender}</span>
 				</div>
 				<div class="info-item">
-					<span class="label">Exported Athletes:</span>
-					<span class="value">{exportsAllAthletes ? 'All athletes' : 'Only team scorers'}</span>
+					<span class="label">{t('Athletes')}:</span>
+					<span class="value">{exportsAllAthletes ? t('AllAthletes') : t('ScoringAthletes')}</span>
 				</div>
 				{#if data.options?.allAthletes === false}
 					<div class="info-item">
-						<span class="label">Top Athletes:</span>
+						<span class="label">{t('BestScores')}:</span>
 						<span class="value">
 							{#if gender === 'M'}
-								Top {data.options.topM || 4}
+								{data.options.topM || 4}
 							{:else if gender === 'F'}
-								Top {data.options.topF || 4}
+								{data.options.topF || 4}
 							{:else if gender === 'MF'}
-								Top {data.options.topMFm || 2} men + {data.options.topMFf || 2} women
+								{t('BestMixed', data.options.topMFm || 2, data.options.topMFf || 2)}
 							{:else}
-								Configured
+								{t('ByGender')}
 							{/if}
 						</span>
 					</div>
@@ -159,12 +169,12 @@
 				class="export-btn scoreboard-btn"
 				on:click={() => exportExcel('exportScoreboard')}
 				disabled={isExporting}
-				title="Export with team grouping and team scores, matching the scoreboard layout"
+				title={t('ScoreboardHelp')}
 			>
 				<div class="btn-icon">📊</div>
 				<div class="btn-content">
-					<div class="btn-title">Scoreboard Format</div>
-					<div class="btn-description">Team-grouped with headers and totals</div>
+					<div class="btn-title">{t('ScoreboardFormat')}</div>
+					<div class="btn-description">{t('ScoreboardHelp')}</div>
 				</div>
 			</button>
 			
@@ -172,18 +182,18 @@
 				class="export-btn flat-btn"
 				on:click={() => exportExcel('exportFlat')}
 				disabled={isExporting}
-				title="Export as a flat table, one row per athlete"
+				title={t('FlatHelp')}
 			>
 				<div class="btn-icon">📋</div>
 				<div class="btn-content">
-					<div class="btn-title">Flat File</div>
-					<div class="btn-description">One row per athlete, sorted by team</div>
+					<div class="btn-title">{t('FlatFormat')}</div>
+					<div class="btn-description">{t('FlatHelp')}</div>
 				</div>
 			</button>
 		</div>
 		
 		{#if exportStatus}
-			<div class="status-message" class:error={exportStatus.includes('❌')}>
+			<div class="status-message" class:error={exportFailed}>
 				{exportStatus}
 			</div>
 		{/if}
@@ -191,18 +201,15 @@
 		{#if isExporting}
 			<div class="loading-spinner">
 				<div class="spinner"></div>
-				<p>Generating Excel file...</p>
+				<p>{t('Generating')}</p>
 			</div>
 		{/if}
 		
 		<div class="notes">
-			<h3>📝 Notes</h3>
+			<h3>📝 {t('Notes')}</h3>
 			<ul>
-				<li><strong>Scoreboard Format:</strong> Preserves the visual layout with team headers, merged cells, and team totals.</li>
-				<li><strong>Flat File:</strong> Simple table format with one row per athlete, suitable for data analysis.</li>
-				<li><strong>Export Scope:</strong> {exportsAllAthletes ? 'All athletes are exported.' : 'Only athletes included in each team score are exported.'}</li>
-				<li>Both formats exclude predicted total and predicted score columns.</li>
-				<li>Failed attempts are shown with strikethrough formatting, successful attempts in bold.</li>
+				<li>{t('NotePredicted')}</li>
+				<li>{t('NoteAttempts')}</li>
 			</ul>
 		</div>
 	</main>
@@ -398,11 +405,7 @@
 		margin-bottom: 0.5rem;
 		color: #ccc;
 	}
-	
-	.notes strong {
-		color: #fff;
-	}
-	
+		
 	@media (max-width: 768px) {
 		.export-page {
 			padding: 1rem;

@@ -3,6 +3,8 @@ import { extractTimerAndDecisionState } from '$lib/server/timer-decision-helpers
 import { buildCelebrationsMediaUrls, resolveVisibleDecisionVideo } from '$lib/celebrations-video-urls.js';
 import { registerCelebrationsMediaDirectory } from '$lib/server/celebrations-media.js';
 
+export { TEXTS } from './texts.js';
+
 export function resolveDecisionVideo(displayMode, decision) {
 	return resolveVisibleDecisionVideo(displayMode, decision);
 }

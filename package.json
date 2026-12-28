@@ -20,6 +20,7 @@
     "versions": "node scripts/get-latest-versions.js",
     "release": "node scripts/release.js",
     "zip": "node scripts/build-zip.js",
+    "translations": "node scripts/translations.js",
     "sources": "node -e \"import('./scripts/package-shared.js').then((m) => console.log(JSON.stringify(m.localSources())))\"",
     "deploy:fly": "node scripts/deploy-fly.js",
     "clean": "node scripts/clean-plugin.js",

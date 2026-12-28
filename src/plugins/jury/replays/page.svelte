@@ -21,10 +21,19 @@
 		resolveLiveStatusDetails
 	} from './helpers.client.js';
 	import { replayTokenStorageKey } from './token-session.js';
+	import { pageTranslator } from '$lib/page-texts.js';
+	import { TEXTS } from './texts.js';
 	import weightlifterIconWhite from './icons/wl_white.png';
 
 	export let data = {};
 	export let options = {};
+
+	$: t = pageTranslator('Tracker.Replays.', TEXTS, data.texts);
+	// the errors of helpers.client.js are texts of texts.js, in English
+	const errorText = (error) => {
+		const key = Object.keys(TEXTS).find((candidate) => TEXTS[candidate] === error);
+		return key ? t(key.slice('Tracker.Replays.'.length)) : error;
+	};
 
 	let videoElement;
 	let replaysViewerElement;
@@ -37,7 +46,7 @@
 	let replaysStatusReconnectTimer;
 	let replayUrl = '';
 	let errorMessage = '';
-	let statusMessage = 'No replay available.';
+	let statusMessage = '';
 	let liveStatusMessage = '';
 	let liveStatusCode = null;
 	let liveStatusAthlete = '';
@@ -98,15 +107,15 @@
 			.sort((left, right) => left - right)
 		: cameraNumbers;
 	$: canShowTimelinePopover = Boolean(replayUrl) && (!isLoading || cameraPopoverPending);
-	$: displayedStatusHeadline = replayUrl && reviewedAthlete ? reviewedAthlete : formatLiveStatusHeadline(liveStatusCode, statusMessage);
+	$: displayedStatusHeadline = replayUrl && reviewedAthlete ? reviewedAthlete : formatLiveStatusHeadline(t, liveStatusCode, statusMessage);
 	$: displayedStatusIsAthlete = Boolean(replayUrl && reviewedAthlete);
 	$: displayedStatusMessage = buildDisplayedStatusMessage();
-	$: liveAttemptSummary = formatLiftSummary(liveStatusLiftType, liveStatusAttempt);
+	$: liveAttemptSummary = formatLiftSummary(liveStatusLiftType, liveStatusAttempt, t);
 	$: liveDisplaySession = liveStatusSession ? liveStatusSession.replaceAll('_', ' ') : '';
 	$: overlayAthleteName = replayUrl ? reviewedAthlete : '';
 	$: overlayLiftType = replayUrl ? reviewedLiftType : '';
 	$: overlayAttempt = replayUrl ? reviewedAttempt : null;
-	$: overlayAttemptSummary = formatLiftSummary(overlayLiftType, overlayAttempt);
+	$: overlayAttemptSummary = formatLiftSummary(overlayLiftType, overlayAttempt, t);
 	$: displayedStatusTone =
 		errorMessage && !reviewedAthlete
 			? 'error'
@@ -167,7 +176,7 @@
 			}
 			sessionReplayToken = sessionStorage.getItem(replayTokenStorageKey);
 		} catch (error) {
-			errorMessage = `Unable to access the Replays token: ${error.message}`;
+			errorMessage = t('TokenNotRead', error.message);
 			return;
 		}
 		mounted = true;
@@ -234,7 +243,7 @@
 		cameraPopoverPending = false;
 		showTimelinePopover = false;
 		errorMessage = '';
-		statusMessage = formatLiveStatusHeadline(liveStatusCode, 'Recording');
+		statusMessage = formatLiveStatusHeadline(t, liveStatusCode, t('Recording'));
 		currentTime = 0;
 		duration = 0;
 		selectedPlaybackMode = 'normal';
@@ -312,7 +321,7 @@
 	async function loadReplayState() {
 		const replayState = await fetchReplayState(replayServerBaseUrl);
 		if (replayState?.error) {
-			errorMessage = replayState.error;
+			errorMessage = errorText(replayState.error);
 		}
 		const view = replayStateView(replayState);
 		replayStateSessionId = view.sessionId;
@@ -336,17 +345,17 @@
 		liveStatusSession = '';
 	}
 
-	function formatLiftType(liftType) {
+	function formatLiftType(liftType, t) {
 		if (!liftType) {
 			return '';
 		}
 
 		if (liftType === 'CLEANJERK') {
-			return 'Clean & Jerk';
+			return t('CleanJerk');
 		}
 
 		if (liftType === 'SNATCH') {
-			return 'Snatch';
+			return t('Snatch');
 		}
 
 		return String(liftType)
@@ -354,31 +363,31 @@
 			.replace(/(^|\s)\S/g, (match) => match.toUpperCase());
 	}
 
-	function formatLiftSummary(liftType, attemptNumber) {
+	function formatLiftSummary(liftType, attemptNumber, t) {
 		const parts = [];
-		const formattedLiftType = formatLiftType(liftType);
+		const formattedLiftType = formatLiftType(liftType, t);
 
 		if (formattedLiftType) {
 			parts.push(formattedLiftType);
 		}
 
 		if (Number.isInteger(attemptNumber) && attemptNumber > 0) {
-			parts.push(`attempt ${attemptNumber}`);
+			parts.push(t('Attempt', attemptNumber));
 		}
 
 		return parts.join(' ');
 	}
 
-	function formatLiveStatusHeadline(statusCode, fallback = '') {
+	function formatLiveStatusHeadline(t, statusCode, fallback = '') {
 		switch (statusCode) {
 			case 0:
-				return 'Ready';
+				return t('Ready');
 			case 1:
-				return 'Recording';
+				return t('Recording');
 			case 2:
-				return 'Trimming';
+				return t('Trimming');
 			case 3:
-				return 'Error';
+				return t('Error');
 			default:
 				return fallback || '';
 		}
@@ -390,7 +399,7 @@
 		const statusLiftType = replayUrl ? reviewedLiftType : liveStatusLiftType;
 		const statusAttempt = replayUrl ? reviewedAttempt : liveStatusAttempt;
 		const statusSession = replayUrl ? reviewedSession : liveStatusSession;
-		const liftSummary = formatLiftSummary(statusLiftType, statusAttempt);
+		const liftSummary = formatLiftSummary(statusLiftType, statusAttempt, t);
 		const displaySession = statusSession ? statusSession.replaceAll('_', ' ') : '';
 
 		if (statusAthlete) {
@@ -403,7 +412,7 @@
 			}
 
 			if (displaySession) {
-				detailParts.push(`Session ${displaySession}`);
+				detailParts.push(`${t('Session')} ${displaySession}`);
 			}
 		} else if (!replayUrl && liveStatusMessage) {
 			detailParts.push(liveStatusMessage);
@@ -532,8 +541,8 @@
 	}
 
 	function formatReplayPickerLiftSummary(lift) {
-		const liftSummary = formatLiftSummary(lift?.liftType, lift?.attempt);
-		return liftSummary || 'Replay';
+		const liftSummary = formatLiftSummary(lift?.liftType, lift?.attempt, t);
+		return liftSummary || t('Replay');
 	}
 
 	function formatReplayPickerSessionLabel(session) {
@@ -550,7 +559,7 @@
 		}
 
 		const { sessions, activeSessionId, error } = await fetchReplaySessions(replayServerBaseUrl);
-		if (error) replayPickerError = error;
+		if (error) replayPickerError = errorText(error);
 		if (!replayStateSessionId && activeSessionId) {
 			replayStateSessionId = activeSessionId;
 		}
@@ -566,7 +575,7 @@
 
 		const { lifts, error } = await fetchReplaySessionLifts(replayServerBaseUrl, normalizedSessionId, replayPickerSort);
 		replayPickerLifts = lifts;
-		replayPickerError = error;
+		replayPickerError = errorText(error);
 		replayPickerLoading = false;
 	}
 
@@ -613,8 +622,8 @@
 		const cameraNumber = Number(selection?.camera);
 		const replayTarget = buildExactReplayUrl(replayServerBaseUrl, selection?.videoPath);
 		if (!Number.isInteger(cameraNumber) || replayTarget.error) {
-			errorMessage = replayTarget.error || 'Replay selection is not valid.';
-			statusMessage = 'Replay selection unavailable.';
+			errorMessage = replayTarget.error ? errorText(replayTarget.error) : t('BadSelection');
+			statusMessage = t('LoadFailed');
 			return false;
 		}
 
@@ -637,7 +646,7 @@
 
 		if (!videoElement) {
 			isLoading = false;
-			errorMessage = 'Video player is not available.';
+			errorMessage = t('NoPlayer');
 			statusMessage = 'Unable to initialize the replay player.';
 			return false;
 		}
@@ -656,7 +665,7 @@
 			'normal',
 			`Playing replay from ${cameraLabel(cameraNumber)}.`,
 			'Replay loaded. Press play if your browser blocked autoplay.',
-			'The browser blocked playback. Click the video or retry after loading again.',
+			t('Blocked'),
 			{ action: 'selection-autoplay' }
 		);
 
@@ -675,7 +684,7 @@
 			return;
 		}
 
-		statusMessage = errorMessage ? 'Replay load failed.' : 'No replay available.';
+		statusMessage = errorMessage ? t('LoadFailed') : t('NoReplay');
 		isLoading = false;
 		cameraPopoverPending = false;
 		showTimelinePopover = false;
@@ -685,8 +694,8 @@
 		activeCameraNumber = cameraNumber;
 		const replayTarget = buildReplayUrl(replayServerBaseUrl, cameraNumber);
 		if (replayTarget.error) {
-			errorMessage = replayTarget.error;
-			statusMessage = 'Replay server URL required.';
+			errorMessage = errorText(replayTarget.error);
+			statusMessage = t('NotConfigured');
 			return;
 		}
 
@@ -707,7 +716,7 @@
 
 		if (!videoElement) {
 			isLoading = false;
-			errorMessage = 'Video player is not available.';
+			errorMessage = t('NoPlayer');
 			statusMessage = 'Unable to initialize the replay player.';
 			return;
 		}
@@ -726,7 +735,7 @@
 			'normal',
 			`Playing latest replay from ${cameraLabel(cameraNumber)}.`,
 			'Replay loaded. Press play if your browser blocked autoplay.',
-			'The browser blocked playback. Click the video or retry after loading again.',
+			t('Blocked'),
 			{ action: 'latest-autoplay' }
 		);
 	}
@@ -734,8 +743,8 @@
 	async function syncReplayState({ preferredCamera = 1, showPopover = false, autoPlay = false, preservePopover = false, attemptKey = '' } = {}) {
 		const replayState = await fetchReplayState(replayServerBaseUrl);
 		if (replayState?.error) {
-			errorMessage = replayState.error;
-			statusMessage = 'Replay load failed.';
+			errorMessage = errorText(replayState.error);
+			statusMessage = t('LoadFailed');
 			return null;
 		}
 		const replaySelection = getReplaySelectionForCamera(replayState, preferredCamera, attemptKey);
@@ -768,7 +777,7 @@
 				await replaysViewerElement.requestFullscreen();
 			}
 		} catch {
-			errorMessage = 'Unable to toggle full screen in this browser.';
+			errorMessage = t('NoFullPage');
 		}
 	}
 
@@ -783,7 +792,7 @@
 		const sessions = await ensureReplayPickerSessions();
 		if (sessions.length === 0) {
 			replayPickerLifts = [];
-			replayPickerError = replayPickerError || 'No sessions are available from tracker or the replays server.';
+			replayPickerError = replayPickerError || t('NoSessions');
 			return;
 		}
 
@@ -796,7 +805,7 @@
 
 		if (!preferredSessionId) {
 			replayPickerLifts = [];
-			replayPickerError = 'No sessions are available from tracker or the replays server.';
+			replayPickerError = t('NoSessions');
 			return;
 		}
 
@@ -900,7 +909,7 @@
 		playbackRate = 1,
 		successMessage = `Playing latest replay from ${cameraLabel()}.`,
 		blockedStatusMessage = 'Replay loaded. Press play if your browser blocked autoplay.',
-		blockedErrorMessage = 'The browser blocked playback. Click the video or retry after loading again.',
+		blockedErrorMessage = t('Blocked'),
 		playContext = {}
 	) {
 		if (!videoElement || !replayUrl) {
@@ -941,7 +950,7 @@
 		mode = 'normal',
 		successMessage = `Playing latest replay from ${cameraLabel()}.`,
 		blockedStatusMessage = 'Replay loaded. Press play if your browser blocked autoplay.',
-		blockedErrorMessage = 'The browser blocked playback. Click the video or retry after loading again.',
+		blockedErrorMessage = t('Blocked'),
 		playContext = {}
 	) {
 		selectedPlaybackMode = normalizePlaybackMode(mode);
@@ -968,7 +977,7 @@
 				'normal',
 				`Playing latest replay from ${cameraLabel()}.`,
 				'Replay loaded. Press play if your browser blocked autoplay.',
-				'The browser blocked playback. Click the video or retry after loading again.',
+				t('Blocked'),
 				{ action: 'toggle-play' }
 			);
 			return;
@@ -1004,8 +1013,8 @@
 		if (!keepCameraPopoverVisible) {
 			showTimelinePopover = false;
 		}
-		errorMessage = `Unable to load the replay video. Verify the server URL and confirm ${cameraLabel()} has a replay available.`;
-		statusMessage = 'Replay load failed.';
+		errorMessage = t('VideoFailed', activeCameraNumber);
+		statusMessage = t('LoadFailed');
 	}
 
 	function handleTimeUpdate() {
@@ -1216,7 +1225,7 @@
 			'normal',
 			`Playing latest replay from ${cameraLabel()}.`,
 			'Replay loaded. Press play if your browser blocked autoplay.',
-			'The browser blocked playback. Click the video or retry after loading again.',
+			t('Blocked'),
 			{ action: 'timeline-play' }
 		);
 	}
@@ -1243,7 +1252,7 @@
 			'slow',
 			`Playing latest replay from ${cameraLabel()} at 50% speed.`,
 			'Replay loaded. Press 50% if your browser blocked half-speed playback.',
-			'The browser blocked playback. Click the video or retry with 50%.',
+			t('Blocked'),
 			{ action: 'timeline-play-half-speed' }
 		);
 	}
@@ -1284,9 +1293,7 @@
 			restartMode === 'slow'
 				? 'Replay reset to the beginning. Press 50% to continue.'
 				: 'Replay reset to the beginning. Press play to continue.',
-			restartMode === 'slow'
-				? 'The browser blocked playback. Click the video or press 50% to continue.'
-				: 'The browser blocked playback. Click the video or press Play to continue.',
+			t('Blocked'),
 			{ action: 'timeline-restart' }
 		);
 	}
@@ -1314,7 +1321,7 @@
 </script>
 
 <svelte:head>
-	<title>Replays Viewer</title>
+	<title>{t('Title')}</title>
 </svelte:head>
 
 <svelte:window on:keydown={handleWindowKeydown} />
@@ -1353,8 +1360,8 @@
 			{#if !hasConfiguredServer || !replayUrl}
 				<div class="empty-state">
 					{#if !hasConfiguredServer}
-						<p>Replays server not configured.</p>
-						<span>Open this plugin with <code>?replaysBaseUrl=http://host:8091</code> or set the Replays Server URL on the tracker landing page.</span>
+						<p>{t('NotConfigured')}</p>
+						<span>{t('NotConfiguredHelp')}</span>
 					{:else if displayedStatusHeadline}
 						<div class="empty-state-status">{displayedStatusHeadline}</div>
 						{#if liveStatusAthlete}
@@ -1363,13 +1370,13 @@
 								<span>{liveAttemptSummary}</span>
 							{/if}
 							{#if liveDisplaySession}
-								<span>Session {liveDisplaySession}</span>
+								<span>{t('Session')} {liveDisplaySession}</span>
 							{/if}
 						{:else if displayedStatusMessage}
 							<span>{displayedStatusMessage}</span>
 						{/if}
 					{:else}
-						<p>No replay available.</p>
+						<p>{t('NoReplay')}</p>
 					{/if}
 				</div>
 			{/if}
@@ -1396,8 +1403,8 @@
 					class:is-active-fullscreen={isFullscreen}
 					type="button"
 					on:click={toggleFullscreen}
-					title={isFullscreen ? 'Exit full page' : 'Toggle full page'}
-					aria-label={isFullscreen ? 'Exit full page' : 'Toggle full page'}
+					title={isFullscreen ? t('ExitFullPage') : t('FullPage')}
+					aria-label={isFullscreen ? t('ExitFullPage') : t('FullPage')}
 				>
 					<span class="fullscreen-button-icon">⛶</span>
 				</button>
@@ -1406,8 +1413,8 @@
 					class="camera-button replay-select-button"
 					type="button"
 					on:click={openReplayPicker}
-					title="select a replay"
-					aria-label="select a replay"
+					title={t('SelectReplay')}
+					aria-label={t('SelectReplay')}
 					disabled={!hasConfiguredServer}
 				>
 					<img class="replay-select-button-icon" src={weightlifterIconWhite} alt="" />
@@ -1434,7 +1441,7 @@
 					/>
 
 					{#if replayUrl && isPlaying}
-						<div class="timeline-stop-hint">Click in slider area to move</div>
+						<div class="timeline-stop-hint">{t('ClickToMove')}</div>
 					{/if}
 				</div>
 			</div>
@@ -1449,25 +1456,25 @@
 				>
 					<button class="timeline-popover-btn timeline-popover-restart" type="button" on:click={handleTimelinePopoverRestart}>
 						<span class="timeline-popover-restart-icon">↺</span>
-						<span>Restart</span>
+						<span>{t('Restart')}</span>
 					</button>
 					<button class="timeline-popover-btn timeline-popover-back" type="button" on:click={handleTimelinePopoverBackTwo}>
 						<span class="timeline-popover-back-icon">↶</span>
-						<span>Back 2s</span>
+						<span>{t('Back')}</span>
 					</button>
 					<button
 						class="timeline-popover-btn timeline-popover-toggle"
 						class:is-primary={selectedPlaybackMode === 'normal'}
 						type="button"
 						on:click={handleTimelinePopoverPlay}
-						aria-label={isPlaying && selectedPlaybackMode === 'normal' ? 'Stop replay' : 'Play replay'}
+						aria-label={isPlaying && selectedPlaybackMode === 'normal' ? t('Stop') : t('Play')}
 					>
 						{#if isPlaying && selectedPlaybackMode === 'normal'}
 							<span class="timeline-popover-stop-icon">&#9632;</span>
-							<span>Stop</span>
+							<span>{t('Stop')}</span>
 						{:else}
 							<span class="timeline-popover-play-icon">&#9654;</span>
-							<span>Play</span>
+							<span>{t('Play')}</span>
 						{/if}
 					</button>
 					{#if slowMotionEnabled}
@@ -1476,11 +1483,11 @@
 							class:is-primary={selectedPlaybackMode === 'slow'}
 							type="button"
 							on:click={handleTimelinePopoverPlayHalfSpeed}
-							aria-label={isPlaying && selectedPlaybackMode === 'slow' ? 'Stop replay' : 'Play replay at 50 percent speed'}
+							aria-label={isPlaying && selectedPlaybackMode === 'slow' ? t('Stop') : t('PlaySlow')}
 						>
 							{#if isPlaying && selectedPlaybackMode === 'slow'}
 								<span class="timeline-popover-stop-icon">&#9632;</span>
-								<span>Stop</span>
+								<span>{t('Stop')}</span>
 							{:else}
 								<span class="timeline-popover-slow-icon">&#9655;</span>
 								<span>50%</span>
@@ -1494,19 +1501,19 @@
 
 	{#if showReplayPicker}
 		<div class="replay-picker-overlay">
-			<button class="replay-picker-backdrop" type="button" on:click={closeReplayPicker} aria-label="Close replay picker"></button>
-			<div class="replay-picker-modal" role="dialog" aria-modal="true" aria-label="Select a replay" tabindex="-1">
+			<button class="replay-picker-backdrop" type="button" on:click={closeReplayPicker} aria-label={t('Close')}></button>
+			<div class="replay-picker-modal" role="dialog" aria-modal="true" aria-label={t('SelectReplay')} tabindex="-1">
 				<div class="replay-picker-header">
 					<div>
-						<h2>Select A Replay</h2>
-						<p>Choose a session from tracker, then load a replay from the selected session.</p>
+						<h2>{t('SelectReplay')}</h2>
+						<p>{t('SelectHelp')}</p>
 					</div>
-					<button class="replay-picker-close" type="button" on:click={closeReplayPicker} aria-label="Close replay picker">×</button>
+					<button class="replay-picker-close" type="button" on:click={closeReplayPicker} aria-label={t('Close')}>×</button>
 				</div>
 
 				<div class="replay-picker-toolbar">
 					<label class="replay-picker-field">
-						<span>Session</span>
+						<span>{t('Session')}</span>
 						<select value={selectedReplaySessionId} on:change={handleReplayPickerSessionChange} disabled={replayPickerLoading || replayPickerSessions.length === 0}>
 							{#each replayPickerSessions as session}
 								<option value={session.id}>{formatReplayPickerSessionLabel(session)}</option>
@@ -1514,19 +1521,19 @@
 						</select>
 					</label>
 
-					<div class="replay-picker-sort" role="group" aria-label="Replay sort order">
-						<button class="replay-picker-sort-btn" class:is-active-sort={replayPickerSort === 'time'} type="button" on:click={() => setReplayPickerSort('time')}>Time</button>
-						<button class="replay-picker-sort-btn" class:is-active-sort={replayPickerSort === 'athlete'} type="button" on:click={() => setReplayPickerSort('athlete')}>Athlete</button>
+					<div class="replay-picker-sort" role="group" aria-label={t('SortOrder')}>
+						<button class="replay-picker-sort-btn" class:is-active-sort={replayPickerSort === 'time'} type="button" on:click={() => setReplayPickerSort('time')}>{t('Time')}</button>
+						<button class="replay-picker-sort-btn" class:is-active-sort={replayPickerSort === 'athlete'} type="button" on:click={() => setReplayPickerSort('athlete')}>{t('Athlete')}</button>
 					</div>
 				</div>
 
 				<div class="replay-picker-body">
 					{#if replayPickerLoading}
-						<div class="replay-picker-empty">Loading replay history...</div>
+						<div class="replay-picker-empty">{t('LoadingList')}</div>
 					{:else if replayPickerError}
 						<div class="replay-picker-empty replay-picker-error">{replayPickerError}</div>
 					{:else if replayPickerLifts.length === 0}
-						<div class="replay-picker-empty">No replays are available for the selected session.</div>
+						<div class="replay-picker-empty">{t('NoneInSession')}</div>
 					{:else}
 						<div class="replay-picker-list">
 							{#each replayPickerLifts as lift}
@@ -1538,7 +1545,7 @@
 									<div class="replay-picker-cameras">
 										{#each lift.replays || [] as replay}
 											<button class="replay-picker-camera" class:is-active-picker-camera={Number(replay.camera) === activeCameraNumber} type="button" on:click={() => handleReplayPickerSelect(lift, replay)}>
-												Cam {replay.camera}
+												{t('Camera', replay.camera)}
 											</button>
 										{/each}
 									</div>
@@ -2058,10 +2065,6 @@
 		margin-top: 0.35rem;
 		max-width: 40rem;
 		line-height: 1.45;
-	}
-
-	.empty-state code {
-		font-family: 'Consolas', 'Courier New', monospace;
 	}
 
 	.video-error-overlay {

@@ -8,7 +8,7 @@
 export default {
 	name: 'Checkpoints',
 
-	description: 'Copy the competition and its logs from OWLCMS to a folder on this machine at regular intervals.',
+	description: 'Copies the competition and its logs from OWLCMS to a folder on this computer at regular intervals.',
 
 	category: 'checkpoints',
 

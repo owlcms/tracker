@@ -24,6 +24,13 @@
 - 4.0.0: Credential cards can have a background picture, named `background` (svg, png or jpeg) in the `files` folder of the competition. The Background tab shows it, with a checkbox to turn it off, and buttons to download it and to upload another one. The `img()` function of the credential templates was removed.
 - 4.0.0: Fix: In the options of all plugins, a text that was emptied is now used and saved as empty. The saved value was used instead.
 - 4.0.0: The preferred names entered in OWLCMS 70 are shown on the scoreboards, the lower third and the jury replays page. The replays page needs Video 3.3.0 for this.
+- 4.0.0: **The home page is translated**: the sections, the cards, the buttons, the options dialogs and their messages. The Checkpoints, Jury Replays, Team Rankings, Referee Assignments, Celebrations and team export pages are also translated. The translations come from OWLCMS. Arabic and Hebrew are shown in English.
+  - The language is the one of the OWLCMS page when the **Plug-ins** menu entry is used. Otherwise it is the last one chosen in the new drop-down list, or that of the browser. `?lang=fr` can be added to the address.
+  - Your own plugins can have their translations in a `translations.xlsx` file. See "Translating a plugin" in `CREATE_YOUR_OWN.md`.
+  - Until OWLCMS connects, the page only shows that it is waiting. If OWLCMS is disconnected later, what is on the page stays there.
+  - The language can be selected in the options of the Standard Scoreboard, Lifting Order, Rankings and Attempt Board.
+- 4.0.0: The language in the address of a page is always `lang`, as in `?lang=fr`. Addresses that have `language` still work. Fix: `?lang=` was ignored by the credentials.
+- 4.0.0: The standard scoreboards and documents show the same translated message while they wait for OWLCMS.
 - **Migration Notes**, if you ran Tracker 3.x:
   - **Saved settings:** save your defaults again, or move your `.json5` settings files yourself, from `src/plugins/...` to `settings/<plugin name>/default/`.
   - **Plugins and extensions delivered separately**, as add-ons to OWLCMS: put the sources for Tracker 4.0 in `plugins/<name>/`. The `src/plugins/` and `extensions/` folders are no longer used for this.

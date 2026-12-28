@@ -9,6 +9,8 @@
  * - When OWLCMS refuses (wrong secret, role, lockout), stop: retrying would keep the officials PIN locked out.
  */
 
+import { messageText } from '$lib/message-texts.js';
+
 export const RETRY_MS = 60_000;
 export const DEFAULT_INTERVAL_MINUTES = 5;
 
@@ -48,7 +50,7 @@ export class CheckpointRunner {
 	/** Settings are changed only while stopped. A blank secret keeps the current one. */
 	configure({ owlcmsUrl, secret, folder, intervalMinutes } = {}) {
 		if (this.started) {
-			return { success: false, message: 'Stop checkpoints before changing the settings.' };
+			return { success: false, message: messageText('CheckpointsRunning') };
 		}
 		if (owlcmsUrl !== undefined) this.settings.owlcmsUrl = String(owlcmsUrl).trim();
 		if (secret !== undefined && String(secret) !== '') this.settings.secret = String(secret);
@@ -56,7 +58,7 @@ export class CheckpointRunner {
 		if (intervalMinutes !== undefined && intervalMinutes !== '') {
 			const minutes = Math.round(Number(intervalMinutes));
 			if (!Number.isFinite(minutes) || minutes < 1) {
-				return { success: false, message: 'The interval is a number of minutes, at least 1.' };
+				return { success: false, message: messageText('BadInterval') };
 			}
 			this.settings.intervalMinutes = minutes;
 		}
@@ -67,10 +69,10 @@ export class CheckpointRunner {
 	/** @returns a refusal when a pull cannot be made with the current settings, else null */
 	checkSettings(folderExists) {
 		if (!this.settings.owlcmsUrl) {
-			return { success: false, message: 'Enter the OWLCMS address first.' };
+			return { success: false, message: messageText('NoAddress') };
 		}
 		if (!this.settings.folder || !folderExists(this.settings.folder)) {
-			return { success: false, message: 'Choose an existing checkpoint folder first.' };
+			return { success: false, message: messageText('NoFolder') };
 		}
 		return null;
 	}
@@ -106,7 +108,7 @@ export class CheckpointRunner {
 		const refusal = this.checkSettings(folderExists);
 		if (refusal) return refusal;
 		if (this.pulling) {
-			return { success: false, message: 'A checkpoint is being taken; try again in a moment.' };
+			return { success: false, message: messageText('CheckpointBusy') };
 		}
 		this.cancelTimer();
 		const result = await this.runPull();

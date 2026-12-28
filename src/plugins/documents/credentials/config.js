@@ -44,6 +44,14 @@ const SECTIONS = [
 	}
 ];
 
+const PAGE_LAYOUTS = [
+	'A4 1 per page (A6)',
+	'A4 2 per page (A6)',
+	'A4 4 per page (A6)',
+	'Letter 1 per page (4x6 in)',
+	'Letter 2 per page (4x6 in)'
+];
+
 /** Buttons on the Template row, acting on the template selected in that row. Tracker adds the Upload button. */
 function templateActions(section) {
 	const params = { templateOption: section.template };
@@ -115,9 +123,11 @@ function sectionOptions(section) {
 export default {
 	// Display name
 	name: 'Credentials',
+	// OWLCMS already has the translations of the name
+	nameKey: 'Credentials',
 
-	// Description for AI assistants
-	description: 'Accreditation badges for athletes, coaches and officials, laid out from Excel templates and filled from the competition data.',
+	// Description on the home page. The name and the description are translated: see src/lib/home-texts.js
+	description: 'Accreditation badges for athletes, coaches and officials, made from Excel templates.',
 
 	// one per competition, made with New. They inherit everything below
 	instances: true,
@@ -144,17 +154,12 @@ export default {
 			key: 'pageLayout',
 			label: 'Page Layout',
 			type: 'select',
-			options: [
-				'A4 1 per page (A6)',
-				'A4 2 per page (A6)',
-				'A4 4 per page (A6)',
-				'Letter 1 per page (4x6 in)',
-				'Letter 2 per page (4x6 in)'
-			],
+			options: PAGE_LAYOUTS,
+			choiceLabels: Object.fromEntries(PAGE_LAYOUTS.map((layout) => [layout, layout])),
 			default: 'A4 4 per page (A6)',
 			group: 'layout',
 			groupLabel: 'Layout',
-			description: 'Paper size and number of badges per sheet. Badges are made as large as possible, keeping their proportions, and centered in their space.'
+			description: 'Paper size and number of badges per sheet. Badges are made as large as possible, with the same proportions.'
 		},
 		{
 			key: 'includeBackground',
@@ -165,7 +170,7 @@ export default {
 			groupLabel: 'Layout',
 			// shown on the Background tab, with the picture
 			withUploads: true,
-			description: 'Draw the picture named background (svg, png or jpeg), which is with the templates, behind every card'
+			description: 'Draw the background picture behind every badge'
 		},
 		{
 			key: 'cutMarks',
@@ -174,7 +179,7 @@ export default {
 			default: false,
 			group: 'layout',
 			groupLabel: 'Layout',
-			description: 'Draw crop marks, or guide lines when badges touch, where the sheet is cut'
+			description: 'Draw marks, or lines when the badges touch each other, where the sheet is cut'
 		},
 		{
 			key: 'language',
@@ -193,7 +198,7 @@ export default {
 			default: false,
 			group: 'layout',
 			groupLabel: 'Layout',
-			description: 'Overlay the template cell grid and cell names, to compare with Excel'
+			description: 'Show the cells of the template and their names, to compare with Excel'
 		}
 	],
 

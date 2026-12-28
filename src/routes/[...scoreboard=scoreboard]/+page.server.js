@@ -11,6 +11,7 @@
 import { scoreboardRegistry } from '$lib/server/scoreboard-registry.js';
 import { isCore } from '$lib/server/plugin-delegation.js';
 import { competitionHub } from '$lib/server/competition-hub.js';
+import { pageTexts } from '$lib/server/plugin-texts.js';
 import { buildOptions } from '$lib/server/build-options.js';
 import { refreshResourcesForDocuments } from '$lib/server/document-refresh.js';
 import { error } from '@sveltejs/kit';
@@ -89,7 +90,10 @@ export async function load({ params, url }) {
 		// Return metadata for the page
 		// For plugins with category=documents or customSSE=true, include full liveData
 		// since they use server load data directly (skipRouteSSE=true in +page.svelte)
+		const language = options.lang || options.language || 'en';
 		const returnData = {
+			language,
+			...(scoreboard.texts ? { texts: pageTexts(scoreboard.texts, language, scoreboard) } : {}),
 			scoreboardType: type,
 			pluginPath: scoreboard.pluginPath || scoreboard.folderName,  // For component loading
 			dropinPages: scoreboardRegistry.getDropinPages(scoreboard),

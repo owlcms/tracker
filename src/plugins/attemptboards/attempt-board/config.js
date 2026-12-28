@@ -16,7 +16,9 @@
 
 export default {
 	name: 'Attempt Board',
-	description: 'Full-screen display showing current athlete with weight, barbell plates visualization, timer, and decisions. Matches OWLCMS Attempt Board layout.',
+	// OWLCMS already has the translations of the name
+	nameKey: 'AttemptBoard',
+	description: 'Full-screen display of the current athlete, with the weight, plates, clock and decisions.',
 	category: 'attempt-information',
 	order: 30,
 	requiresPictures: false,
@@ -25,25 +27,33 @@ export default {
 	
 	options: [
 		{
+			key: 'language',
+			label: 'Language',
+			type: 'select',
+			options: 'dynamic:locales',
+			default: 'en',
+			description: 'Language of the texts'
+		},
+		{
 			key: 'showPlates',
 			label: 'Show Plates',
 			type: 'boolean',
 			default: true,
-			description: 'Show barbell plate visualization'
+			description: 'Show the plates on the bar'
 		},
 		{
 			key: 'threeDPlates',
 			label: '3D Plates',
 			type: 'boolean',
 			default: true,
-			description: 'Use 3D barbell and plate rendering'
+			description: 'Draw the bar and the plates in 3D'
 		},
 		{
 			key: 'platesGallery',
 			label: 'Plates Gallery',
 			type: 'boolean',
 			default: false,
-			description: 'Show interactive plate-loading gallery for testing weights and bar colors'
+			description: 'Show the loading of the bar for any weight, to check the plates and the colors of the bars'
 		},
 		{
 			key: 'showTimer',
@@ -64,8 +74,9 @@ export default {
 			label: 'Show Jury Votes',
 			type: 'select',
 			options: ['auto', 'true', 'false'],
+			choiceLabels: { auto: 'As set in OWLCMS', true: 'Yes', false: 'No' },
 			default: 'auto',
-			description: 'Show the jury circles under the referee lights. auto follows the OWLCMS "jury decisions on attempt board" setting'
+			description: 'Show the circles of the jury under the referee lights'
 		},
 		{
 			key: 'juryCardSeconds',
@@ -73,7 +84,7 @@ export default {
 			type: 'number',
 			default: 5,
 			min: 0,
-			description: 'How long the jury Good Lift / No Lift card stays on screen. 0 turns the card off'
+			description: 'How long the decision of the jury stays on the screen. 0: it is not shown'
 		}
 	]
 };

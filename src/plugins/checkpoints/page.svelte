@@ -4,9 +4,12 @@
 -->
 <script>
 	import { onDestroy, onMount } from 'svelte';
+	import { pageTranslator } from '$lib/page-texts.js';
+	import { TEXTS } from './texts.js';
 
 	export let data = {};
 
+	const t = pageTranslator('Tracker.Checkpoints.', TEXTS, data.texts);
 	const PLUGIN = data.scoreboardType || 'checkpoints';
 
 	let status = data.checkpoints || null;
@@ -38,7 +41,7 @@
 		// Options travel in a JSON body, so the secret stays out of the URL.
 		const response = await fetch(`/api/plugin-action?${query}`, {
 			method: 'POST',
-			headers: { 'content-type': 'application/json' },
+			headers: { 'content-type': 'application/json', 'x-tracker-language': data.language || 'en' },
 			body: JSON.stringify(body)
 		});
 		return response.json();
@@ -46,7 +49,7 @@
 
 	function show(result, okMessage = '') {
 		messageIsError = !result?.success;
-		message = result?.success ? okMessage : result?.message || 'The action failed.';
+		message = result?.success ? okMessage : result?.message || t('Failed');
 		if (result?.success && result.settings) status = result;
 	}
 
@@ -67,7 +70,7 @@
 			const saved = await saveSettings();
 			if (!saved?.success) return show(saved);
 			const newest = saved.folder?.newest;
-			show(await act('start'), newest ? `Started, continuing after ${newest}.` : 'Started, beginning with a full checkpoint.');
+			show(await act('start'), newest ? t('StartedAfter', newest) : t('StartedFull'));
 		} finally {
 			busy = false;
 		}
@@ -75,7 +78,7 @@
 
 	async function checkpointNow() {
 		busy = true;
-		message = 'Taking a checkpoint…';
+		message = t('Taking');
 		messageIsError = false;
 		try {
 			if (!started) {
@@ -83,7 +86,7 @@
 				if (!saved?.success) return show(saved);
 			}
 			const result = await act('checkpoint');
-			show(result, result?.success ? `Checkpoint ${result.name} stored.` : '');
+			show(result, result?.success ? t('Stored', result.name) : '');
 		} finally {
 			busy = false;
 		}
@@ -92,7 +95,7 @@
 	async function stop() {
 		busy = true;
 		try {
-			show(await act('stop'), 'Stopped.');
+			show(await act('stop'), t('Stopped'));
 		} finally {
 			busy = false;
 		}
@@ -102,7 +105,7 @@
 		browseMessage = '';
 		const result = await act('browse', path ? { path } : {});
 		if (!result?.success) {
-			browseMessage = result?.message || 'Cannot list the folder.';
+			browseMessage = result?.message || t('Failed');
 			return;
 		}
 		if (!browserDialog.open) browserDialog.showModal();
@@ -115,7 +118,7 @@
 		browseMessage = '';
 		const result = await act('mkdir', { parent: browsePath, name: newFolderName.trim() });
 		if (!result?.success) {
-			browseMessage = result?.message || 'Cannot create the folder.';
+			browseMessage = result?.message || t('Failed');
 			return;
 		}
 		newFolderName = '';
@@ -133,7 +136,7 @@
 	}
 
 	function formatTime(millis) {
-		return millis ? new Date(millis).toLocaleTimeString() : '—';
+		return millis ? new Date(millis).toLocaleTimeString((data.language || 'en').replace('_', '-')) : '—';
 	}
 
 	onMount(() => {
@@ -147,55 +150,55 @@
 <div class="checkpoints">
 <div class="content">
 	<header>
-		<h1>Checkpoints</h1>
+		<h1>{t('Title')}</h1>
 		<span
 			class="badge"
 			class:running={started}
 			class:waiting={started && status?.waiting}
 			class:folder-error={started && status?.folderError}
 		>
-			{#if !started}Stopped{:else if status?.folderError}Checkpoint folder error{:else if status?.waiting}Waiting for OWLCMS{:else}Started{/if}
+			{#if !started}{t('Stopped')}{:else if status?.folderError}{t('FolderError')}{:else if status?.waiting}{t('WaitingForOwlcms')}{:else}{t('Started')}{/if}
 		</span>
 	</header>
 
 	<section>
 		<h2>OWLCMS</h2>
 		<label>
-			Address
+			{t('Address')}
 			<input type="text" bind:value={owlcmsUrl} placeholder="http://owlcms.local:8080" disabled={started} />
 		</label>
 		<label>
-			Secret
+			{t('Secret')}
 			<input
 				type="password"
 				bind:value={secret}
-				placeholder={status?.settings?.hasSecret ? 'unchanged' : 'account token, or officials PIN'}
+				placeholder={status?.settings?.hasSecret ? t('SecretUnchanged') : t('SecretHelp')}
 				disabled={started}
 				autocomplete="off"
 			/>
 		</label>
 		<label class="short">
-			Interval (minutes)
+			{t('Interval')}
 			<input type="number" min="1" bind:value={intervalMinutes} disabled={started} />
 		</label>
 	</section>
 
 	<section>
-		<h2>Checkpoint folder</h2>
+		<h2>{t('Folder')}</h2>
 		<div class="row">
-			<input type="text" class="path" bind:value={folder} placeholder="folder on the tracker machine" disabled={started} />
-			<button on:click={() => browse(folder)} disabled={started}>Browse…</button>
+			<input type="text" class="path" bind:value={folder} placeholder={t('FolderHelp')} disabled={started} />
+			<button on:click={() => browse(folder)} disabled={started}>{t('Browse')}</button>
 		</div>
 		{#if status?.folder}
 			<p class="hint">
 				{#if !status.settings?.folder}
-					No folder chosen yet.
+					{t('NoFolder')}
 				{:else if !status.folder.exists}
-					The saved folder does not exist.
+					{t('FolderMissing')}
 				{:else if status.folder.zipCount === 0}
-					No checkpoints yet: the first one will be complete.
+					{t('NoCheckpoints')}
 				{:else}
-					{status.folder.zipCount} checkpoint(s), newest {status.folder.newest}.
+					{t('Count', status.folder.zipCount, status.folder.newest)}
 				{/if}
 			</p>
 		{/if}
@@ -203,22 +206,22 @@
 	</section>
 
 	<section class="controls">
-		<button class:primary={!started} on:click={start} disabled={busy || started}>Start</button>
-		<button class:primary={started} on:click={stop} disabled={busy || !started}>Stop</button>
-		<button on:click={checkpointNow} disabled={busy || status?.pulling}>Checkpoint now</button>
+		<button class:primary={!started} on:click={start} disabled={busy || started}>{t('Start')}</button>
+		<button class:primary={started} on:click={stop} disabled={busy || !started}>{t('Stop')}</button>
+		<button on:click={checkpointNow} disabled={busy || status?.pulling}>{t('Now')}</button>
 		{#if message}<span class:error={messageIsError}>{message}</span>{/if}
 	</section>
 
 	<section>
-		<h2>Status</h2>
+		<h2>{t('Status')}</h2>
 		<dl>
-			<dt>Last checkpoint</dt>
+			<dt>{t('LastCheckpoint')}</dt>
 			<dd>{status?.lastCheckpoint || '—'} {status?.lastCheckpointAt ? `(${formatTime(status.lastCheckpointAt)})` : ''}</dd>
-			<dt>Last attempt</dt>
+			<dt>{t('LastAttempt')}</dt>
 			<dd>{formatTime(status?.lastAttemptAt)}</dd>
-			<dt>Next pull</dt>
+			<dt>{t('NextCheckpoint')}</dt>
 			<dd>{started ? formatTime(status?.nextPullAt) : '—'}</dd>
-			<dt>Last error</dt>
+			<dt>{t('LastError')}</dt>
 			<dd class:error={!!status?.lastError}>{status?.lastError || '—'}</dd>
 		</dl>
 	</section>
@@ -231,27 +234,27 @@
 	on:close={() => (newFolderName = '')}
 	on:keydown={(event) => event.key === 'Escape' && browserDialog.close()}
 >
-	<h2>Choose the checkpoint folder</h2>
-	<p class="hint">Folders on the tracker machine.</p>
+	<h2>{t('ChooseFolder')}</h2>
+	<p class="hint">{t('FoldersHelp')}</p>
 	<div class="row">
-		<button on:click={() => browse(browseParent)} disabled={!browseParent}>Up</button>
+		<button on:click={() => browse(browseParent)} disabled={!browseParent}>{t('Up')}</button>
 		<code class="path">{browsePath}</code>
 	</div>
 	<ul>
 		{#each browseFolders as name}
 			<li><button class="link" on:click={() => browse(joinPath(browsePath, name))}>{name}</button></li>
 		{:else}
-			<li class="hint">No sub-folders.</li>
+			<li class="hint">{t('NoSubfolders')}</li>
 		{/each}
 	</ul>
 	<div class="row">
-		<input type="text" bind:value={newFolderName} placeholder="new folder name" />
-		<button on:click={makeFolder} disabled={!newFolderName.trim()}>New Folder</button>
+		<input type="text" bind:value={newFolderName} placeholder={t('NewFolderName')} />
+		<button on:click={makeFolder} disabled={!newFolderName.trim()}>{t('NewFolder')}</button>
 	</div>
 	{#if browseMessage}<p class="error">{browseMessage}</p>{/if}
 	<div class="row actions">
-		<button on:click={() => browserDialog.close()}>Cancel</button>
-		<button class="primary" on:click={choose}>Use this folder</button>
+		<button on:click={() => browserDialog.close()}>{t('Cancel')}</button>
+		<button class="primary" on:click={choose}>{t('UseFolder')}</button>
 	</div>
 </dialog>
 
