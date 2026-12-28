@@ -42,7 +42,7 @@ describe('Zip packaging plugin selection', () => {
     put('plugins/automedals/config.js', "export default { name: 'Auto Medals', category: 'documents', delegateTo: 'OBS/core' };");
     put('plugins/automedals/template/logo.svg');
     put('plugins/automedals/node_modules/a/index.js');
-    put('instances/automedals/default/config-override.json5', 'mine');
+    put('settings/automedals/default/config-override.json5', 'mine');
     put('plugins/mine/config.js', "export default { name: 'Medal Count' };");
     put('plugins/pages/clock.html', 'not a plugin');
     put('extensions/France/\u00e9quipes/config.js', "export default { name: 'France - \u00c9quipes', category: 'team', delegateTo: 'teams/team-scoreboard' };");
@@ -86,7 +86,7 @@ describe('Zip packaging plugin selection', () => {
     expect(shouldCopyWorkspaceEntry('src/plugins/scoreboards/lifting-order/config.js', all)).toBe(true);
     expect(shouldCopyWorkspaceEntry('src/plugins/checkpoints/tests', all)).toBe(false);
     expect(shouldCopyWorkspaceEntry('src/plugins/checkpoints/helpers.data.test.js', all)).toBe(false);
-    for (const folder of ['plugins', 'instances']) expect(shouldCopyWorkspaceEntry(folder, all)).toBe(false);
+    for (const folder of ['plugins', 'settings']) expect(shouldCopyWorkspaceEntry(folder, all)).toBe(false);
     expect(shouldCopyWorkspaceEntry('extensions', all)).toBe(false);
 
     const documents = resolveSelection({ selectedPluginCategories: ['documents'], addedDirs });
@@ -112,7 +112,7 @@ describe('Zip packaging plugin selection', () => {
     expect(existsSync(join(root, 'package/plugins/France/\u00e9quipes/config.js'))).toBe(true);
     expect(existsSync(join(root, 'package/plugins/OBS/core/config.js'))).toBe(true);
     expect(existsSync(join(root, 'package/plugins/OBS/.git'))).toBe(false);
-    expect(existsSync(join(root, 'package/instances'))).toBe(false);
+    expect(existsSync(join(root, 'package/settings'))).toBe(false);
   });
 
   it('removes development dependencies from the runtime package manifest', () => {

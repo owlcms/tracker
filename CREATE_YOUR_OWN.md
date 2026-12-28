@@ -313,7 +313,7 @@ the user must choose **Save as Defaults** separately.
 
 #### Where the files of a plugin are
 
-A plugin is only read by Tracker. What the user saves and uploads goes elsewhere, in `instances/`. For example, with two plugins:
+A plugin is only read by Tracker. What the user saves and uploads goes elsewhere, in `settings/`. For example, with two plugins:
 
 ```
 plugins/                             written by the author, never changed by Tracker
@@ -325,7 +325,7 @@ plugins/                             written by the author, never changed by Tra
     page.svelte
     template/                        optional: the files that a new instance starts with
       background.png
-instances/                           written by Tracker, never by the author
+settings/                            written by Tracker, never by the author
   automedals/
     default/
       config-override.json5          the saved settings
@@ -340,7 +340,7 @@ instances/                           written by Tracker, never by the author
         background.png
 ```
 
-A new version of a plugin replaces its folder in `plugins/`. The control panel always copies `instances/` when it updates Tracker or OWLCMS.
+A new version of a plugin replaces its folder in `plugins/`. The control panel always copies `settings/` when it updates Tracker or OWLCMS.
 
 - `automedals` has a single instance. The user sees its options and **Save as Defaults**, and the page is at `/automedals`.
 - `vMix` has `instances: true` in its `config.js`. Its card has a **New** button that asks for a name, any name that the user
@@ -436,7 +436,7 @@ export function checkUpload({ key, fileName, content, instance }) { … }
 |---|---|
 | `name` | `VWF1 Meet`, as the user typed it; empty for a plugin that has a single instance |
 | `address` | `credentials/vwf1-meet`; for a single instance, the name of the plugin, such as `automedals` |
-| `folder` | the full path of `instances/credentials/vwf1-meet` |
+| `folder` | the full path of `settings/credentials/vwf1-meet` |
 | `settingsFile` | the full path of its `config-override.json5`, which exists once something was saved |
 | `filesFolder` | the full path of its `files` |
 | `filesUrl` | `/local/credentials/vwf1-meet/files`: the address of the same folder, for the browser |

@@ -415,12 +415,12 @@ class ScoreboardRegistry {
 			for (const { folderName, folder, name, signature, error } of listInstances(plugin)) {
 				const type = `${plugin}/${folderName}`;
 				if (error) {
-					this.refusedInstances.push({ plugin: `instances/${type}`, message: error });
+					this.refusedInstances.push({ plugin: `settings/${type}`, message: error });
 					continue;
 				}
 				present.add(type);
 				if (this.instanceSignatures.get(type) === signature) continue;
-				await this.registerScoreboard(`instances/${type}`, type, {
+				await this.registerScoreboard(`settings/${type}`, type, {
 					dropin: true,
 					instanceFolder: folder,
 					helpersModule: null,

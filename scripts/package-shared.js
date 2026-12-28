@@ -542,8 +542,8 @@ export function shouldCopyWorkspaceEntry(relativePath, selection) {
     return false;
   }
 
-  // plugins, instances, cache and local are the user's own, on this computer. What is added from plugins and extensions is not built.
-  if (['plugins', 'instances', 'extensions', 'cache', 'local', 'node_modules', 'build', 'dist', '.svelte-kit', '.vite', '.idea', '.vscode'].includes(parts[0])) {
+  // plugins, settings, cache and local are the user's own, on this computer. What is added from plugins and extensions is not built.
+  if (['plugins', 'settings', 'extensions', 'cache', 'local', 'node_modules', 'build', 'dist', '.svelte-kit', '.vite', '.idea', '.vscode'].includes(parts[0])) {
     return false;
   }
 
@@ -560,7 +560,7 @@ export function shouldCopyWorkspaceEntry(relativePath, selection) {
 
 /**
  * The files of a plugin folder to put in a package, relative to it. In a repository: the files as they are now, except those
- * that git ignores. What the user saves and uploads is in instances/, which is not in a package.
+ * that git ignores. What the user saves and uploads is in settings/, which is not in a package.
  */
 export function addedPluginFiles(dir) {
   const walk = (relative) => fs.readdirSync(path.join(dir, relative)).flatMap((name) => {

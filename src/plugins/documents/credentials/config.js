@@ -1,6 +1,6 @@
 /**
  * Credentials: the accreditation badges. Each competition has its own settings, Excel templates and background, in
- * instances/credentials/<competition>/. A new one starts with the files of template/.
+ * settings/credentials/<competition>/. A new one starts with the files of template/.
  */
 
 // One tab per kind of badge; template buttons act on the template of their tab

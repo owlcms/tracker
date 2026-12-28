@@ -29,7 +29,7 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
 	remove('plugins');
-	remove('instances');
+	remove('settings');
 	put('plugins/meet/lib/words.js', 'export const word = "first";');
 	put('plugins/meet/book/config.js', 'export default { name: "Meet book", category: "documents", options: [] };');
 	put('plugins/meet/book/helpers.data.js', `
@@ -66,7 +66,7 @@ describe('a drop-in plugin as source', () => {
 
 	it('is used as soon as a file changes, but not when a setting is saved', async () => {
 		const address = registry.getDropinPages(book());
-		put('instances/book/default/config-override.json5', '{ options: [] }');
+		put('settings/book/default/config-override.json5', '{ options: [] }');
 		await registry.refreshDropins();
 		expect(registry.getDropinPages(book())).toBe(address);
 		put('plugins/meet/lib/words.js', 'export const word = "changed";');
@@ -123,8 +123,8 @@ const send = async (...request) => (await post(...request)).json();
 describe('the instance given to the functions of a plugin', () => {
 	const options = '[{ key: "logo", type: "text", default: "" }]';
 	const locations = (address, path, name = '') => ({
-		name, address, folder: join(tracker, 'instances', path), settingsFile: join(tracker, 'instances', path, 'config-override.json5'),
-		filesFolder: join(tracker, 'instances', path, 'files'), filesUrl: `/local/${address.split('/').map(encodeURIComponent).join('/')}/files`
+		name, address, folder: join(tracker, 'settings', path), settingsFile: join(tracker, 'settings', path, 'config-override.json5'),
+		filesFolder: join(tracker, 'settings', path, 'files'), filesUrl: `/local/${address.split('/').map(encodeURIComponent).join('/')}/files`
 	});
 
 	it('has all the locations, and config.js as it is written and with the saved settings', async () => {
@@ -202,7 +202,7 @@ describe('a plugin with instances', () => {
 		]);
 		await upload('vMix/vwf1-meet');
 		await send('vMix/vwf1-meet', 'saveOptions', { title: 'Snatch' });
-		const files = (name) => readdirSync(join(tracker, 'instances/vMix', name, 'files')).sort();
+		const files = (name) => readdirSync(join(tracker, 'settings/vMix', name, 'files')).sort();
 		expect([files('vwf1-meet'), files('vwf2-meet')]).toEqual([['Our logo.png', 'standard.svg'], ['standard.svg']]);
 		const titleOf = (type) => registry.getScoreboard(type).config.options[0].default;
 		expect([titleOf('vMix/vwf1-meet'), titleOf('vMix/vwf2-meet')]).toEqual(['Snatch', 'None']);
@@ -220,7 +220,7 @@ describe('a plugin with instances', () => {
 		await send('vMix/vwf1-meet', 'saveOptions', { title: 'Snatch', key: 'secret' });
 		await send('vMix/vwf1-meet', 'copyInstance', { instanceName: 'VWF3 Meet' });
 		await send('vMix/vwf2-meet', 'deleteInstance');
-		expect(readdirSync(join(tracker, 'instances/vMix')).sort()).toEqual(['vwf1-meet', 'vwf3-meet']);
+		expect(readdirSync(join(tracker, 'settings/vMix')).sort()).toEqual(['vwf1-meet', 'vwf3-meet']);
 		expect(contentsOf('plugins')).toEqual(before);
 	});
 
@@ -232,7 +232,7 @@ describe('a plugin with instances', () => {
 
 	it('can have a file that is always the same one, whatever its type', async () => {
 		const background = (body) => upload('vMix/vwf1-meet', { uploadOption: 'background', ...body });
-		const files = () => readdirSync(join(tracker, 'instances/vMix/vwf1-meet/files')).sort();
+		const files = () => readdirSync(join(tracker, 'settings/vMix/vwf1-meet/files')).sort();
 		expect(await background()).toMatchObject({ success: true, fileName: 'background.png', optionValues: { background: 'background.png' } });
 		expect(await background({ fileName: 'x.SVG' })).toMatchObject({ success: false, error: 'file_exists', confirmMessage: 'Replace background.png?' });
 		expect(files()).toEqual(['background.png', 'standard.svg']);
@@ -257,10 +257,10 @@ describe('a plugin with a single instance', () => {
 	it('starts with the files of its template, once', async () => {
 		put('plugins/automedals/config.js', 'export default { name: "Auto Medals", delegateTo: "teams/team-scoreboard", options: [{ key: "language", type: "text", default: "en" }] };');
 		await registry.refreshDropins();
-		expect(existsSync(join(tracker, 'instances/automedals'))).toBe(false);
+		expect(existsSync(join(tracker, 'settings/automedals'))).toBe(false);
 		put('plugins/automedals/template/logo.svg', '<svg/>');
 		await registry.refreshDropins();
-		const files = join(tracker, 'instances/automedals/default/files');
+		const files = join(tracker, 'settings/automedals/default/files');
 		expect(readdirSync(files)).toEqual(['logo.svg']);
 		rmSync(join(files, 'logo.svg'));
 		put('plugins/automedals/template/logo.svg', '<svg></svg>');
@@ -270,7 +270,7 @@ describe('a plugin with a single instance', () => {
 });
 
 describe('an option with an upload', () => {
-	const files = join(tracker, 'instances/board/default/files');
+	const files = join(tracker, 'settings/board/default/files');
 	const run = (action, body = {}, plugin = 'board') => send(plugin, action, body);
 	const upload = (body, plugin) => run('saveOptionFile', { uploadOption: 'logo', fileName: 'a.PNG', fileContent: btoa('png'), overwrite: false, ...body }, plugin);
 
@@ -353,7 +353,7 @@ describe('extensions in the plugins folder', () => {
 		put(`plugins/${type}/helpers.data.js`, 'export const getScoreboardData = () => "mine"; export const createHelpers = (_, { instance }) => ({ getScoreboardData: () => `mine for ${instance.address}` });');
 		put(`plugins/${type}/page.svelte`, '<p>mine</p>');
 		put(`plugins/${type}/page-more.svelte`, '<p>more</p>');
-		put(`instances/${type}/default/config-override.json5`, '{ options: [{ key: "own", default: "saved" }] }');
+		put(`settings/${type}/default/config-override.json5`, '{ options: [{ key: "own", default: "saved" }] }');
 		put('plugins/a-variant/config.js', `export default { name: "Variant", delegateTo: "${standardPath}", options: [] };`);
 		await registry.refreshDropins();
 		const mine = registry.getScoreboard(type);

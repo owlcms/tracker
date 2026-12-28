@@ -8,7 +8,7 @@ const before = process.cwd();
 const userFolder = realpathSync(mkdtempSync(join(tmpdir(), 'tracker-user-')));
 process.chdir(userFolder);
 const plugins = join(userFolder, 'plugins');
-const instances = join(userFolder, 'instances');
+const instances = join(userFolder, 'settings');
 mkdirSync(plugins);
 mkdirSync(join(instances, 'medal-count/default'), { recursive: true });
 writeFileSync(join(instances, 'medal-count/default/config-override.json5'), '{ options: [{ key: "language", default: "es" }] }');

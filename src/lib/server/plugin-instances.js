@@ -1,8 +1,8 @@
 /**
  * What the user saves and uploads for the plugins. It is never in the folder of the plugin, which the tracker only reads:
  *
- *   instances/<plugin>/<instance>/config-override.json5   the saved settings
- *   instances/<plugin>/<instance>/files/                  what the user can upload and download
+ *   settings/<plugin>/<instance>/config-override.json5   the saved settings
+ *   settings/<plugin>/<instance>/files/                  what the user can upload and download
  *
  * A plugin with `instances: true` in its config.js has as many as the user makes with New, each under the name that was typed,
  * and with the address /<plugin>/<instance>. The other plugins have a single one, in the folder `default`, and the address
@@ -14,7 +14,7 @@ import AdmZip from 'adm-zip';
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import JSON5 from 'json5';
-import { instancesFolder } from './folders.js';
+import { settingsFolder } from './folders.js';
 import { overrideFileText } from './override-secrets.js';
 import { isFileName } from './plugin-files.js';
 
@@ -50,7 +50,7 @@ export function instanceContext({ address, name = '', folder, pluginFolder = '',
 const filesFolderOf = (folder) => join(folder, 'files');
 
 /** The folder of the single instance of a plugin */
-export const defaultInstanceFolder = (plugin) => join(instancesFolder(), plugin, 'default');
+export const defaultInstanceFolder = (plugin) => join(settingsFolder(), plugin, 'default');
 
 /** The folder name of an instance, which is the end of its address: Coupe d'été 2026 gives coupe-d-ete-2026. '' when there is nothing to use. */
 export function instanceFolderName(name) {
@@ -68,7 +68,7 @@ const settingsOf = (folder) => {
  * @returns {Array<{ folderName: string, folder: string, name: string, signature: string, error?: string }>}
  */
 export function listInstances(plugin) {
-	const parent = join(instancesFolder(), plugin);
+	const parent = join(settingsFolder(), plugin);
 	if (!existsSync(parent)) return [];
 	return readdirSync(parent).filter((entry) => !entry.startsWith('.') && statSync(join(parent, entry), { throwIfNoEntry: false })?.isDirectory()).map((folderName) => {
 		const folder = join(parent, folderName);
@@ -119,7 +119,7 @@ export function createInstance(plugin, { name, files, options = [] }) {
 	const title = String(name ?? '').trim();
 	const folderName = instanceFolderName(title);
 	if (!folderName) return { success: false, message: 'Please give a name with letters or digits.' };
-	const folder = join(instancesFolder(), plugin, folderName);
+	const folder = join(settingsFolder(), plugin, folderName);
 	if (existsSync(folder)) return { success: false, message: `There is already one named ${folderName}. Please give another name.` };
 	writeInstance(folder, { settings: { name: title, options }, files });
 	return { success: true, message: `${title} was created. Its files are in ${folder}`, instance: `${plugin}/${folderName}` };
@@ -143,7 +143,7 @@ export function deleteInstance({ folder, name }) {
 }
 
 /**
- * An instance as a zip file, to unpack in the instances folder of another tracker. The passwords are left out: they can only
+ * An instance as a zip file, to unpack in the settings folder of another tracker. The passwords are left out: they can only
  * be read on this computer.
  * @param {{ address: string, folder: string, name: string }} instance
  * @param {string[]} secretKeys the options that are passwords

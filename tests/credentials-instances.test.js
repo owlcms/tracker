@@ -18,7 +18,7 @@ writeFileSync(join(tracker, 'package.json'), '{ "type": "module" }');
 
 const STANDARD = ['Athletes_A4.xlsx', 'Coaches_A4.xlsx', 'TOs_A4.xlsx'];
 const standardFile = (name) => readFileSync(join(before, 'src/plugins/documents/credentials/template', name));
-const instances = join(tracker, 'instances/credentials');
+const instances = join(tracker, 'settings/credentials');
 const folder = join(instances, 'summer-cup');
 const files = join(folder, 'files');
 const settings = join(folder, 'config-override.json5');
@@ -56,7 +56,7 @@ async function post(plugin, action, values = {}) {
 const send = async (...request) => (await post(...request)).json();
 
 beforeEach(async () => {
-	for (const name of ['plugins', 'instances']) rmSync(join(tracker, name), { recursive: true, force: true });
+	for (const name of ['plugins', 'settings']) rmSync(join(tracker, name), { recursive: true, force: true });
 	await registry.refreshDropins();
 	expect(await send('credentials', 'createInstance', { instanceName: 'Summer Cup' })).toMatchObject({ success: true, instance: CUP });
 });
@@ -154,17 +154,17 @@ describe('Delete', () => {
 });
 
 describe('Download', () => {
-	it('gives a zip to unpack in the instances folder of another tracker', async () => {
+	it('gives a zip to unpack in the settings folder of another tracker', async () => {
 		await send(CUP, 'saveOptions', { cutMarks: true });
 		writeFileSync(join(files, 'More.xlsx'), 'more');
 		const response = await post(CUP, 'downloadInstance');
 		expect(response.headers.get('content-disposition')).toContain('credentials-summer-cup.zip');
 		const zip = new AdmZip(Buffer.from(await response.arrayBuffer()));
 
-		rmSync(join(tracker, 'instances'), { recursive: true });
+		rmSync(join(tracker, 'settings'), { recursive: true });
 		await registry.refreshDropins();
 		expect(registry.getScoreboard(CUP)).toBeUndefined();
-		zip.extractAllTo(join(tracker, 'instances'), true);
+		zip.extractAllTo(join(tracker, 'settings'), true);
 		await registry.refreshDropins();
 		expect(registry.getScoreboard(CUP).config.instanceName).toBe('Summer Cup');
 		expect(saved(CUP, 'cutMarks')).toBe(true);
@@ -201,8 +201,8 @@ describe('the folder of the competitions', () => {
 		writeFileSync(settings, '{ name: ');
 		await registry.refreshDropins();
 		expect(registry.getDropinProblems()).toEqual([
-			expect.objectContaining({ plugin: 'instances/credentials/summer-cup', message: expect.stringContaining('config-override.json5') }),
-			expect.objectContaining({ plugin: 'instances/credentials/v1.2', message: expect.stringContaining('dot') })
+			expect.objectContaining({ plugin: 'settings/credentials/summer-cup', message: expect.stringContaining('config-override.json5') }),
+			expect.objectContaining({ plugin: 'settings/credentials/v1.2', message: expect.stringContaining('dot') })
 		]);
 		expect([CUP, 'credentials/v1.2', 'credentials/winter-cup'].map((type) => Boolean(registry.getScoreboard(type)))).toEqual([false, false, true]);
 	});

@@ -200,7 +200,7 @@ Selector notes:
 - `--checkout` adds a whole folder of `plugins/`, such as `OBS` or `books`, or of `extensions/`, such as `France`. `--submodule` is the same. In the package, the folder is always in `plugins/`. The folders have to be named: without a name, it is an error that lists them.
 - `--include` matches plugin display names, for example `Referee Assignments` or `France - Équipes`. A standard plugin is built in, and one from `plugins/` or `extensions/` has its whole folder added.
 - `--include-categories` matches the `category` declared in the `config.js` of the standard plugins, for example `documents`, `jury`, or `team`. It adds nothing from `plugins/` or `extensions/`, even if a plugin there has the same category.
-- A folder that is a git repository is added as it is now, uncommitted changes included, without the files that git ignores. From another folder, only `node_modules/` is left out. The settings saved on this computer are in `instances/`, which is never in a package.
+- A folder that is a git repository is added as it is now, uncommitted changes included, without the files that git ignores. From another folder, only `node_modules/` is left out. The settings saved on this computer are in `settings/`, which is never in a package.
 - A plugin that extends another one with `delegateTo` brings it.
 - `--standard` never includes anything from `plugins/` or `extensions/`.
 - `npm run zip -- <version>` currently behaves like `npm run zip -- <version> --standard`.

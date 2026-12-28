@@ -2,7 +2,7 @@
  * Where the files are. See specifications/sidecar/sidecar.md.
  *
  * - plugins/ has what the authors of the plugins wrote. The tracker only reads it.
- * - instances/ has what the user saves and uploads for the plugins, built in the tracker or not. It is always kept on updates.
+ * - settings/ has what the user saves and uploads for the plugins, built in the tracker or not. It is always kept on updates.
  * - cache/ belongs to the tracker: it holds what owlcms sends, and can be deleted while the tracker is stopped.
  */
 
@@ -12,7 +12,7 @@ import { join, resolve } from 'path';
 export const pluginsFolder = () => resolve('plugins');
 
 /** The saved settings and the uploaded files of all the plugins, see plugin-instances.js. */
-export const instancesFolder = () => resolve('instances');
+export const settingsFolder = () => resolve('settings');
 
 // the folders of src/plugins that only group the standard plugins
 const GROUPS = /^(attemptboards|documents|jury|scoreboards|teams|video-overlays)\//;

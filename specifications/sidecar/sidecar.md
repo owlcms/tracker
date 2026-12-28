@@ -35,7 +35,7 @@ owlcms 70.x/                         tracker 4.x/
   local/
   tracker/
     plugins/          authors'         plugins/          authors'
-    instances/        user's           instances/        user's
+    settings/         user's           settings/         user's
     cache/            Tracker's        cache/            Tracker's
     build/                             build/
     node_modules/                      node_modules/
@@ -47,7 +47,7 @@ The `tracker/` folder of the sidecar has the same content as a separate installa
 | What | Folder |
 |---|---|
 | Plugins and extensions, as written by their authors | `plugins/` |
-| What the user saves and uploads for the plugins | `instances/` |
+| What the user saves and uploads for the plugins | `settings/` |
 | What Tracker fetches: flags, logos, pictures, GAMX tables | `cache/` |
 | Drop-ins prepared by the loader | `cache/plugins/` |
 
@@ -56,10 +56,10 @@ The `tracker/` folder of the sidecar has the same content as a separate installa
   connection, as a separate one does.
 - User files are not put in `local/` for two more reasons. owlcms serves everything there at `/local/...`, which would include
   saved settings with encrypted passwords. It can also store that folder in its database, and in the exports.
-- The content of `plugins/` and `instances/` is the same in both, and can be copied from one to the other.
+- The content of `plugins/` and `settings/` is the same in both, and can be copied from one to the other.
 - **`plugins/` is only read by Tracker.** It has the code that the user installed, and `categories.json` and `pages/`, which the user puts
   there. It is kept on updates and included in zips.
-- **`instances/` is written by Tracker,** and has no code. It is always kept on updates, and included in zips.
+- **`settings/` is written by Tracker,** and has no code. It is always kept on updates, and included in zips.
 - **`cache/` belongs to Tracker.** It can be deleted while Tracker is stopped, and is neither copied nor zipped. Resources
   are fetched again when owlcms connects, and drop-ins are prepared again.
 - `extensions/` and `src/plugins/` are no longer in the package.
@@ -68,18 +68,18 @@ Files that users have today are moved once. The release notes give this table:
 
 | Today | New place |
 |---|---|
-| `local/credentials/*.xlsx` | `instances/credentials/<competition>/files/`, once the competition is created with **New** |
-| `local/obs/Obs.json` | `instances/OBS/<competition>/files/` |
+| `local/credentials/*.xlsx` | `settings/credentials/<competition>/files/`, once the competition is created with **New** |
+| `local/obs/Obs.json` | `settings/OBS/<competition>/files/` |
 | `extensions/<name>/` | `plugins/<name>/`, as released again |
-| `src/plugins/<path>/config-override.json5` | `instances/<name>/default/config-override.json5`, such as `medal-count/` |
-| `local/stream-control/<extension>/` | `instances/OBS/<competition>/files/` |
+| `src/plugins/<path>/config-override.json5` | `settings/<name>/default/config-override.json5`, such as `medal-count/` |
+| `local/stream-control/<extension>/` | `settings/OBS/<competition>/files/` |
 | `categories.json`, `extensions/landing-page/categories.json` | `plugins/categories.json` |
 | HTML pages added in `local/`, with their pictures | `plugins/pages/` |
 
 The address of the pages does not change: `/local/<name>.html`. Tracker looks in `cache/`, then in `plugins/pages/`. The
 files that the user uploads to a plugin are in the `files/` folder of its instance, and are at `/local/<plugin>/files/<name>`,
 or `/local/<plugin>/<instance>/files/<name>`.
-Nothing else in `plugins/` or `instances/`, and nothing in `cache/plugins/`, can be read at a `/local/` address.
+Nothing else in `plugins/` or `settings/`, and nothing in `cache/plugins/`, can be read at a `/local/` address.
 
 The `img("name")` function of the credential cards is removed, with its folder `local/img`. No standard template uses it.
 
@@ -95,7 +95,7 @@ What changes a standard plugin is in a folder with the name of that plugin, whic
 | change the name, options or scoring of a standard plugin | `<name>/config.js`, such as `medal-count/config.js` |
 
 The settings and the files of the user, such as the graphics of OBS or the credential card templates for a meet, are not there: they are made
-with **New** or saved from the pages, and are in `instances/`.
+with **New** or saved from the pages, and are in `settings/`.
 
 How a folder is understood:
 
@@ -144,7 +144,7 @@ are edited there, and the change is used when the page is reloaded. If an edit h
 use.
 
 Permanent fixes are made afterwards in the original plugin, and released. A new delivery replaces the folder: edits made on
-site are not merged. The saved settings are in `instances/`, and stay.
+site are not merged. The saved settings are in `settings/`, and stay.
 
 ## Templates and instances
 
@@ -156,14 +156,14 @@ work this way.
 |---|---|---|
 | the code, the options and the pages | in the build, `documents/credentials` | `plugins/OBS/stream-core/` |
 | the template: what a new instance starts with | `template/` next to the code | `template/` next to the code |
-| an instance: `config-override.json5` and `files/` | `instances/credentials/<competition>/` | `instances/OBS/<competition>/` |
+| an instance: `config-override.json5` and `files/` | `settings/credentials/<competition>/` | `settings/OBS/<competition>/` |
 
 The user does not see the template on the home page.
 
 - A plugin declares `instances: true` in its `config.js`. The addresses are `/<plugin>/<instance>`, such as
   `/credentials/<competition>`. The plugin itself has no page. Two plugins can have instances with the same name. OBS declares
   `instances: 'OBS'` because its code is in a subfolder, and its addresses start with the name of its folder.
-- The other plugins have a single instance, in `instances/<plugin>/default/`. It is made when something is saved or uploaded, or from the
+- The other plugins have a single instance, in `settings/<plugin>/default/`. It is made when something is saved or uploaded, or from the
   `template/` folder of the plugin when there is one. The user does not see the word `default`.
 - An instance has no code, only settings and files. The folders are read again when the home page or a page is opened, so an
   instance can be unpacked or deleted while Tracker runs.
@@ -175,10 +175,10 @@ The user does not see the template on the home page.
   **Close** only closes. Files are uploaded immediately. **Open**, on the card, uses what is saved.
 - **Copy As New** saves what is on the screen under a new name, with the files. The dialog stays on the original, whose saved
   settings do not change.
-- **Download** gives an instance as a zip, for the `instances/` folder of another Tracker, without the passwords.
+- **Download** gives an instance as a zip, for the `settings/` folder of another Tracker, without the passwords.
 - **Delete**, in the options, deletes the folder of the instance after a confirmation. There is no undo.
 - Corrections to the template come with updates, and are for new instances only.
-- An update of OBS replaces `plugins/OBS/`. The competitions are in `instances/OBS/`, and stay.
+- An update of OBS replaces `plugins/OBS/`. The competitions are in `settings/OBS/`, and stay.
 
 Extensions stay as they are for the plugins that others change with code, such as `teams/team-scoreboard`.
 
@@ -264,10 +264,10 @@ The development server is for changing Tracker. The sidecar is a real package, m
   know who uses it.
 - **owlcms fetches it.** In the owlcms repository, `scripts/install-tracker-sidecar.sh` has the package made and unpacks it in
   `owlcms/tracker/`. With `--dev`, it goes in `owlcms/tracker-dev/`, which git ignores. It replaces the program and keeps
-  `plugins/`, `instances/`, `cache/` and `logs/`.
+  `plugins/`, `settings/`, `cache/` and `logs/`.
 - **The "owlcms + tracker sidecar" launch entry** of owlcms does this in `owlcms/tracker-dev/`, then starts both.
   "owlcms + tracker" starts the development server instead. Both use port 8096, so only one of them runs at a time.
-- **owlcms adopts it by committing `owlcms/tracker/`,** without `plugins/`, `instances/`, `cache/` and `logs/`. The release
+- **owlcms adopts it by committing `owlcms/tracker/`,** without `plugins/`, `settings/`, `cache/` and `logs/`. The release
   script of owlcms does it when the sources changed. Each commit of owlcms gives the tracker that it runs with.
 
 `package.json` in the package gives the commits of Tracker and tracker-core it was made from. The release script of owlcms
@@ -336,15 +336,15 @@ owlcms zip. Tracker and tracker-core need no release of their own for this.
 
 ### Updates and zips
 
-- **Control panel, separate Tracker:** update and import copy `plugins/`, `instances/` and `local/`, each when it exists
+- **Control panel, separate Tracker:** update and import copy `plugins/`, `settings/` and `local/`, each when it exists
   (`tracker/actions.go`), so that the same control panel works with older versions of Tracker. This version of the control
   panel must be available before the new Tracker. With an older one, the user's plugins stay in the folder of the old
   version.
-- **Control panel, owlcms:** update and import copy `tracker/plugins` and `tracker/instances`, when they exist, as well as `database/` and `local/`
+- **Control panel, owlcms:** update and import copy `tracker/plugins` and `tracker/settings`, when they exist, as well as `database/` and `local/`
   (`owlcms/actions.go`). Each version is installed in its own folder, so nothing is replaced in place.
 - **What is copied:** the instances always are; one with the same name in the new version is replaced as a whole. A plugin that is only in the old
   version is copied. When a plugin is in both and differs, the user chooses which one to keep, the new one by default.
-- **Save as zip:** includes `tracker/plugins` and `tracker/instances`, and leaves out `tracker/cache` and `tracker/logs`. Today it takes the whole
+- **Save as zip:** includes `tracker/plugins` and `tracker/settings`, and leaves out `tracker/cache` and `tracker/logs`. Today it takes the whole
   folder, including the database. A choice to leave out the competition data is needed before zips are given to others
   (*proposed*).
 - Plugins run with all the rights of Tracker. A zip or a plugin is installed only from a trusted source.
@@ -357,8 +357,8 @@ The sidecar runs next to owlcms in the cloud. These points must be solved:
 |---|---|
 | Node | the owlcms image has only Java |
 | Port | only one is open; the sidecar needs a second port or host name |
-| User's plugins | the `local` zip uploaded to owlcms is not for Tracker. Another way to send `tracker/plugins` and `tracker/instances` is needed |
-| Restarts | the disk is lost. `tracker/plugins` and `tracker/instances` must be kept elsewhere. Losing `cache/` does no harm |
+| User's plugins | the `local` zip uploaded to owlcms is not for Tracker. Another way to send `tracker/plugins` and `tracker/settings` is needed |
+| Restarts | the disk is lost. `tracker/plugins` and `tracker/settings` must be kept elsewhere. Losing `cache/` does no harm |
 | Memory | the machine has 1 GB, and Java can take 75% of it. The memory used by Tracker has not been measured |
 | PDFs | there is no Chrome |
 
@@ -400,8 +400,8 @@ Not tried: a full session with a real owlcms, a real OBS connection, memory use,
 
 ## Order of the work
 
-1. **Folders.** Fetched resources go to `cache/`. Templates and saved settings are read from `instances/`. The control panel
-   copies `plugins/` and `instances/`.
+1. **Folders.** Fetched resources go to `cache/`. Templates and saved settings are read from `settings/`. The control panel
+   copies `plugins/` and `settings/`.
    *Done when* a template and a setting survive an update, and deleting `cache/` loses nothing after owlcms reconnects.
 2. **Loader,** with source plugins and errors on the home page.
    *Done when* the tests of the trial pass with both books in a released Tracker.
