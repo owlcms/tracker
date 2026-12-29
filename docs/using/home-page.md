@@ -8,7 +8,7 @@ to open it.
 - A card for a platform has one button for each platform. The page opens in a new tab.
 - A card for the whole competition has one **Open** button, or **Generate** for a document.
 
-The address of the page can be copied, for example to a browser source in OBS or vMix.
+The address of the page can be copied, for example to a browser source in OBS.
 
 ## Settings
 

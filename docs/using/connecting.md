@@ -7,7 +7,7 @@ with it. In OWLCMS, the **Plug-ins** menu entry opens the Tracker home page.
 
 ## A separate Tracker
 
-A Tracker can also run on its own, on the same computer, on another one, or [in the cloud](../development/fly.md). Its address is then given
+A Tracker can also run on its own, on the same computer, on another one, or [in the cloud](https://github.com/owlcms/tracker/blob/main/docs-extra/development/fly.md). Its address is then given
 to OWLCMS:
 
 1. In OWLCMS, go to **Prepare Competition → Language and System Settings → Connections → URL for Video Data**.

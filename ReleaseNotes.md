@@ -40,7 +40,7 @@
   - Restart the Tracker after installing or updating a plugin that keeps connections open. The others are used when the page is next opened.
 
 - For those who run Tracker from its sources: `npm run zip -- --standard --checkout <folder>` adds a folder of `plugins/` to the package, as files in its `plugins` folder. See `docs-extra/development/building.md`.
-- For plugin authors (see [Creating plugins](https://github.com/owlcms/tracker/blob/main/docs/plugins/index.md), which shows how to have Claude make a clock):
+- For plugin authors (see [Make a clock with Claude](https://github.com/owlcms/tracker/blob/main/docs/plugins/clock.md), or [Writing plugins](https://github.com/owlcms/tracker/blob/main/docs/plugins/index.md) for developers):
   - Tracker does not write in the folder of a plugin. The saved settings and the uploaded files are in `settings/<plugin name>/`.
   - A plugin with `instances: true` can have several copies of its settings and files, such as one per competition. The card has a list of them, a cogwheel for the settings of the one that is selected, and **+** to make a new one. If some options are `perPlatform`, each platform also has a cogwheel for its own settings.
   - An option can let the user choose or upload a file (`upload: { accept, maxFileBytes, saveAs }`). Tracker checks and saves the file; no other code is needed.
@@ -89,7 +89,7 @@
 - 3.2.2: The results and start books no longer show empty parentheses after a technical official who has no federation.
 - 3.2.2: Uses tracker-core 2.1.0.
 - 3.2.1: The `/proxy` endpoint uses `OWLCMS_URL` immediately when configured. Otherwise it derives the destination from the authenticated OWLCMS connection; requests return 503 with `Retry-After` before that connection is available.
-- 3.2.0: The OWLCMS `/proxy/displays/...` route can now be opened locally (for example from vMix, OBS, or a browser tab) in addition to same-origin Tracker frames such as Celebrations, using OWLCMS's own display access control (token in Accounts mode, display PIN or none in Simple Access mode). Non-display OWLCMS routes (officials and administration pages) and cross-site requests remain refused with 403.
+- 3.2.0: The OWLCMS `/proxy/displays/...` route can now be opened locally (for example from OBS or a browser tab) in addition to same-origin Tracker frames such as Celebrations, using OWLCMS's own display access control (token in Accounts mode, display PIN or none in Simple Access mode). Non-display OWLCMS routes (officials and administration pages) and cross-site requests remain refused with 403.
 - 3.2.0: Proxied OWLCMS pages from older OWLCMS releases that request `/local/*` assets (such as sounds and fonts) outside `/proxy` are forwarded to OWLCMS based on the `Referer`, without affecting Tracker's own `/local/*` files.
 - 3.2.0: Dev and production mode use the same proxy-target behavior: an explicit `OWLCMS_URL` remains fixed, while an unconfigured tracker learns the target from the OWLCMS WebSocket connection.
 
@@ -99,7 +99,7 @@
 - 3.1.0: New options `showKgLeader` (kg to take the lead) and `showKgDelta` (kg to move up one rank), both on by default (OWLCMS 69.1).
 - 3.1.0: The rankings scoreboard orders score-medal categories by medal rank.
 - 3.1.0: With OWLCMS 69.1, the snatch and clean & jerk rank columns are hidden when no displayed championship awards lift medals.
-- 3.1.0: Scoreboard URLs accept a hidden `noExpiry=true` parameter (for vMix, OBS, or kiosk displays) that disables the inactivity overlay, hidden-tab SSE pause, and server-side idle reaping.
+- 3.1.0: Scoreboard URLs accept a hidden `noExpiry=true` parameter (for OBS or kiosk displays) that disables the inactivity overlay, hidden-tab SSE pause, and server-side idle reaping.
 
 ## 3.0
 - 3.0.0: **Requires OWLCMS 69.** The tracker now uses tracker-core 2.0, which only accepts protocol 69.0.0 or later. OWLCMS 66, 67 and 68 send protocol 64.0.0: the tracker shows a "Protocol Version Mismatch" message on its home page and ignores their data. Update OWLCMS and the tracker together.

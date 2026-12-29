@@ -30,6 +30,37 @@ page.svelte          ──►  the screen: the digits, with the font and the co
 When you ask for a new setting, Claude changes `config.js`, and `page.svelte` to use it. When you ask to show something more, such as the name of the
 athlete, it changes `helpers.data.js` and `page.svelte`.
 
+## Where the saved settings are
+
+The folder above is the **plugin code**, which Claude writes. Your **saved settings** are elsewhere, in `settings`, next to `plugins`. Tracker never writes them in the
+plugin code. The settings folder is created the first time that you save:
+
+```
+tracker/
+  plugins/
+    clock/                     plugin code, written by Claude
+  settings/
+    clock/                     saved settings
+      default/
+        config-override.json5  written by Tracker, when you save
+```
+
+It has the value of each setting. For the settings of the platforms, here the colors, it has one value for each platform:
+
+```json
+{
+  "options": [
+    { "key": "digitColor", "platforms": { "A": "#ffff00", "B": "#ffffff" } },
+    { "key": "backgroundColor", "platforms": { "A": "#1e3a8a", "B": "#7f1d1d" } },
+    { "key": "fontName", "default": "Consolas" },
+    { "key": "digitSize", "default": 45 }
+  ]
+}
+```
+
+So Claude can change the plugin, and your settings stay. For the same reason, changing `default` in `config.js` has no effect on a setting that you already
+saved: change it on the **Plug-ins** page.
+
 ## `config.js`
 
 This is the whole file:
@@ -155,8 +186,6 @@ SELECT PLATFORM                                         fopRequired: true
 
 If a setting is in the wrong place, tell Claude which one it must be: "the size must be a setting of each platform".
 
-All the other keys, and all the types of settings, are in [The folder of a plugin, and `config.js`](config.md).
-
 ## `helpers.data.js`
 
 This file runs on the computer that has OWLCMS. The part that matters is one function:
@@ -216,38 +245,6 @@ and shows the clock with the settings:
 
 `CountdownTimer` is the countdown that the standard scoreboards use. The rest of the file puts the digits in the middle of the screen.
 
-## Where the saved settings are
-
-The folder above is the **plugin code**, which Claude writes. Your **saved settings** are elsewhere, in `settings`, next to `plugins`. Tracker never writes them in the
-plugin code. The settings folder is created the first time that you save:
-
-```
-tracker/
-  plugins/
-    clock/                     plugin code, written by Claude
-  settings/
-    clock/                     saved settings
-      default/
-        config-override.json5  written by Tracker, when you save
-```
-
-It has the value of each setting, or one value for each platform when the setting is `perPlatform`:
-
-```json
-{
-  "options": [
-    { "key": "digitColor", "platforms": { "A": "#ffff00", "B": "#ffffff" } },
-    { "key": "backgroundColor", "platforms": { "A": "#1e3a8a", "B": "#7f1d1d" } },
-    { "key": "fontName", "default": "Consolas" },
-    { "key": "digitSize", "default": 45 }
-  ]
-}
-```
-
-So Claude can change the plugin, and your settings stay. For the same reason, changing `default` in `config.js` has no effect on a setting that you already
-saved: change it on the **Plug-ins** page.
-
 ## Next
 
-- [Working with an AI agent](ai-agents.md): to make a plugin of your own
-- [How a plugin should be built](architecture.md): the same three files in more detail, and the rules that avoid problems
+[Your next plugin](ai-agents.md): what to say to Claude to make one of your own.

@@ -47,6 +47,8 @@ way.  A sample page follows:
 The documentation is in the [`docs`](docs/index.md) folder.
 
 - [Starting and connecting](docs/using/connecting.md) and [the home page and its settings](docs/using/home-page.md)
-- [Creating plugins](docs/plugins/index.md): scoreboards, overlays, documents. [A clock, made with Claude](docs/plugins/clock.md) shows each step.
-- [Architecture](docs/development/architecture.md) and [building and releasing](docs-extra/development/building.md), to work on Tracker itself
+- [Make a clock with Claude](docs/plugins/clock.md): your own scoreboard, overlay or document, without programming
+- [Writing plugins](docs/plugins/index.md), for developers
+- [How Tracker works](docs/using/architecture.md)
+- To work on Tracker itself: [internal architecture](docs-extra/development/architecture.md) and [building and releasing](docs-extra/development/building.md)
 - [Release notes](ReleaseNotes.md)

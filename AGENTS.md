@@ -8,7 +8,7 @@ You are helping build a **SvelteKit application** that displays the state of an 
 
 1. **[README.md](README.md)** - Project overview & setup
 2. **[docs/plugins/index.md](docs/plugins/index.md)** - Create a plugin. Before writing one, read [docs/plugins/architecture.md](docs/plugins/architecture.md) and [docs/plugins/config.md](docs/plugins/config.md), and start from [docs/examples](docs/examples/). A new plugin goes in `plugins/`, not in `src/plugins/`
-3. **[docs/development/architecture.md](docs/development/architecture.md)** - Complete system architecture
+3. **[docs-extra/development/architecture.md](docs-extra/development/architecture.md)** - Complete system architecture
 4. **WEBSOCKET_MESSAGE_SPEC.md** (in `@owlcms/tracker-core`) - WebSocket message format & responses
 
 
@@ -257,7 +257,7 @@ The WebSocket message handling itself lives in `@owlcms/tracker-core`.
 - Run scripts from project root: `node tests/test-name.js`; run the Vitest suite with `npm test`
 
 **When to use each:**
-- ✅ Permanent reference → `/docs` (e.g., development/architecture.md). It is a docsify site: add new pages to `docs/_sidebar.md`
+- ✅ Permanent reference → `/docs` (user and plugin documentation, a docsify site: add new pages to `docs/_sidebar.md`; notes for developers of Tracker go in `/docs-extra`)
 - ✅ Temporary change log → `/compliance` (e.g., TERMINOLOGY_UPDATE.md)
 - ✅ Shared test scripts → `/tests` (e.g., test-428-response.js)
 

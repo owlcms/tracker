@@ -325,7 +325,7 @@ export default {
 };
 ```
 
-How to write one is described in [Extending a plugin](../plugins/extensions.md).
+How to write one is described in [Extending a plugin](../../docs/plugins/extensions.md).
 
 **What is inherited?**
 - **Data Processing:** The extension uses `helpers.data.js` from the base plugin.
@@ -337,7 +337,7 @@ How to write one is described in [Extending a plugin](../plugins/extensions.md).
 
 Base plugins (like `team-scoreboard`) export a factory function `createHelpers(customScoreFn)` instead of a static object. This allows extensions to inject their own logic.
 
-Tracker calls it as `createHelpers(customScoreFn, { instance, exports })`. `instance` tells where the saved settings and the uploaded files of the extension are (see [Instances and settings](../plugins/instances.md)), and `exports` is everything that its `config.js` exports.
+Tracker calls it as `createHelpers(customScoreFn, { instance, exports })`. `instance` tells where the saved settings and the uploaded files of the extension are (see [Instances and settings](../../docs/plugins/instances.md)), and `exports` is everything that its `config.js` exports.
 
 ```javascript
 // Base Plugin (helpers.data.js)
@@ -541,7 +541,7 @@ The **only** place where data processing occurs.
     - `competitionHub.getFopUpdate(fop)` for basic session state.
     - `competitionHub.getDatabaseState()` for full competition data (athletes, teams, records).
     - `competitionHub.getSessionAthletes(fop)` for flattened session athlete list.
-  - **Translation:** The words of OWLCMS are obtained here with `competitionHub.getTranslations()`. For the texts that the plugin adds, see [Translating a plugin](../plugins/translations.md).
+  - **Translation:** The words of OWLCMS are obtained here with `competitionHub.getTranslations()`. For the texts that the plugin adds, see [Translating a plugin](../../docs/plugins/translations.md).
   - **Caching:** Must implement a local cache (Map) keyed by FOP version and options to avoid recomputing on every request. **Register the cache** using `registerCache()` from `$lib/server/cache-utils.js` so it gets cleared on manual refresh.
   - **Transformation:** Sorts, filters, and formats data for display.
 

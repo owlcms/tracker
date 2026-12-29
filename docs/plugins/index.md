@@ -1,4 +1,7 @@
-# Creating Plugins
+# Writing Plugins
+
+This section is for developers, who write the code of a plugin. **If you do not program**, see [Make a clock with Claude](clock.md) instead: you do not need
+anything that is here.
 
 A plugin adds a page to Tracker: a scoreboard, a video overlay, a team ranking, a document to print. It is a folder with three small files:
 
@@ -8,18 +11,11 @@ A plugin adds a page to Tracker: a scoreboard, a video overlay, a team ranking, 
 | `helpers.data.js` | prepares the data, on the server |
 | `page.svelte` | shows the data, in the browser |
 
-You can describe what you want to an AI agent, or write it yourself.
-
 ## Start here
 
-| You want to | Read |
-|---|---|
-| have Claude write the plugin | [A clock, made with Claude](clock.md): each step, with the requests to type. Then [What is in the clock](clock-folder.md) explains the result. |
-| write it yourself | [Setting up](setup.md), then [Two sample plugins](first-plugins.md) |
-| change the scores of the team scoreboard | [Extending a plugin](extensions.md) |
-
-In all cases, read [How a plugin should be built](architecture.md) before you use your plugin at a competition: what goes in each file, where the
-data comes from, and the rules that avoid problems.
+1. [Setting up](setup.md): with an installed OWLCMS, or with the sources of Tracker
+2. [Two sample plugins](first-plugins.md): copy them, try them, change them
+3. [How a plugin should be built](architecture.md): what goes in each file, where the data comes from, and the rules that avoid problems
 
 ## Reference
 
@@ -28,5 +24,4 @@ data comes from, and the rules that avoid problems.
 - [Extending a plugin](extensions.md): your own scores in the team scoreboard
 - [Letting the user upload files](uploads.md): logos, backgrounds, videos
 - [Translating a plugin](translations.md)
-- [Working with an AI agent](ai-agents.md): what to ask, and how to check the result
 - [Keeping your plugins in their own repository](own-repository.md)

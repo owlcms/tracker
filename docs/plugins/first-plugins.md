@@ -28,7 +28,7 @@ These two video overlays are complete plugins, and are as small as possible. Sta
 
 2. Reload the home page of Tracker. The two cards are in the **Video** section.
 3. Click **Settings**, choose a background color, and click **Open**. **Save as Defaults** keeps the color for the next times.
-4. To put one over a video, add its address as a browser source in OBS or vMix. The page is transparent around the banner.
+4. To put one over a video, add its address as a browser source in OBS. The page is transparent around the banner.
 
 ## `competition-name`: no platform
 
@@ -109,7 +109,7 @@ new `data` to the page.
 - **Keep several versions of the overlay, each with its color**, such as one for each competition or visual style. Add `instances: true` to the `config.js` of `competition-name`.
   The card now has a list and a **+** button. See [Instances and settings](instances.md).
 - **Give each platform its own color.** Add `perPlatform: true` to the option of `current-athlete`. The sample
-  [`clock`](clock.md) does this.
+  [`clock`](clock-folder.md) does this.
 - **Add a logo that the user can upload.** See [Letting the user upload files](uploads.md).
 
 Before you write a plugin of your own, read [How a plugin should be built](architecture.md).

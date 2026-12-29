@@ -118,12 +118,13 @@ Give a different background to each platform, and open both pages.
 
 Then try the clock with OWLCMS: an athlete with one minute, an athlete with two minutes, a break, and the end of the session.
 
-## The finished clock
+## If your clock does not work
 
-The solution is in [`docs/examples/clock`](https://github.com/owlcms/tracker/tree/main/docs/examples/clock). Yours can be different and still be right. To use the
-solution, copy its folder to `plugins/`.
+There is a finished clock in what Claude downloaded. Ask for it:
 
-[What is in the clock](clock-folder.md) shows what Claude wrote, and explains it.
+> Replace my `clock` plugin with the one in `docs/examples/clock` of `tracker-source`.
+
+[What Claude wrote](clock-folder.md) explains what is in it.
 
 ## Afterwards
 
@@ -131,4 +132,4 @@ solution, copy its folder to `plugins/`.
 
   > I now use OWLCMS version **70.0.1**. Change `CLAUDE.md`, and download `tracker-source` again.
 
-- To make a plugin of your own, see [Working with an AI agent](ai-agents.md).
+- To make a plugin of your own, see [Your next plugin](ai-agents.md).

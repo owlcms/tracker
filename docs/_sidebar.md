@@ -1,12 +1,15 @@
 - [Home](/index)
 
 * Using Tracker
+  * [How Tracker works](/using/architecture)
   * [Starting and connecting](/using/connecting)
   * [The home page and its settings](/using/home-page)
-* Creating plugins
+* Make a plugin with Claude
+  * [Make a clock](/plugins/clock)
+  * [What Claude wrote](/plugins/clock-folder)
+  * [Your next plugin](/plugins/ai-agents)
+* Writing plugins (developers)
   * [Start here](/plugins/index)
-  * [A clock, made with Claude](/plugins/clock)
-  * [What is in the clock](/plugins/clock-folder)
   * [Setting up](/plugins/setup)
   * [Two sample plugins](/plugins/first-plugins)
   * [How a plugin should be built](/plugins/architecture)
@@ -15,9 +18,4 @@
   * [Extending a plugin](/plugins/extensions)
   * [Uploading files](/plugins/uploads)
   * [Translating a plugin](/plugins/translations)
-  * [Working with an AI agent](/plugins/ai-agents)
   * [Your own repository](/plugins/own-repository)
-* Developing Tracker
-  * [Architecture](/development/architecture)
-  * [Deploying to Fly.io](/development/fly)
-  * [Contributing from a fork](/development/contributing)

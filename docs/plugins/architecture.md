@@ -140,7 +140,7 @@ export function getScoreboardData(fopName) {
 <CountdownTimer timerData={data.timer} />
 ```
 
-The countdown runs in the browser: the server sends only the start and the stop. The sample [`clock`](clock.md) is a complete example.
+The countdown runs in the browser: the server sends only the start and the stop. The sample [`clock`](clock-folder.md) is a complete example.
 
 If `getScoreboardData` uses the decision to compute something else, add `refreshOnDecision: true` to `config.js`. Tracker then also calls the
 function when the clock or the decision changes.
@@ -166,4 +166,4 @@ function when the clock or the decision changes.
 - **Share code between your plugins** by putting them in the same folder: `plugins/our-club/lib/` can be used by `plugins/our-club/overlay/` and
   `plugins/our-club/ranking/`.
 
-How Tracker itself works, with its events and caches, is described in [Architecture](../development/architecture.md). It is not needed to write a plugin.
+How Tracker itself works, with its events and caches, is described in the [internal architecture](https://github.com/owlcms/tracker/blob/main/docs-extra/development/architecture.md). It is not needed to write a plugin.
