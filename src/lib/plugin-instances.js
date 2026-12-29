@@ -1,6 +1,6 @@
-/** For the home page: the competitions of the plugins that have a copy of their settings for each (config.instances). */
+/** For the home page: the instances of the plugins that can have several, each with its own settings (config.instances). */
 
-/** the competitions of a card, by name */
+/** the instances of a card, by name */
 export function instancesOf(scoreboards, card) {
 	return scoreboards.filter((scoreboard) => scoreboard.instanceOf === card.type)
 		.sort((a, b) => a.instanceName.localeCompare(b.instanceName, undefined, { numeric: true }));

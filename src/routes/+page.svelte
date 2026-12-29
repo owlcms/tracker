@@ -46,7 +46,7 @@
   let activeOptionTab = null;
   let modalGeneration = 0;
 
-  // The competition chosen on the card of a plugin that has instances: { [card type]: instance type }. Kept in the browser.
+  // The settings (instance) chosen on the card of a plugin that has instances: { [card type]: instance type }. Kept in the browser.
   const CHOSEN_INSTANCES_KEY = 'tracker-chosen-instances';
   let chosenInstances = {};
 
@@ -327,14 +327,14 @@
     modalGeneration++;
     const optionKey = fop ?? '';
 
-    // the options of a competition are always those that are saved: they can have been changed from elsewhere
+    // the options of an instance are always those that are saved: they can have been changed from elsewhere
     if (scoreboard.instanceOf) {
       const generation = modalGeneration;
       await invalidateAll();
       if (generation !== modalGeneration) return;
       scoreboard = data.scoreboards.find((candidate) => candidate.type === scoreboard.type);
       if (!scoreboard) {
-        showToast(t('Tracker.Home.CompetitionMissing'), 'error');
+        showToast(t('Tracker.Home.SettingsMissing'), 'error');
         return;
       }
       resetToSaved(scoreboard);
@@ -362,7 +362,7 @@
     }
   }
   
-  /** forget what was typed for a competition: its card and its options start from what is saved */
+  /** forget what was typed for an instance: its card and its options start from what is saved */
   function resetToSaved(scoreboard) {
     const { [scoreboard.type]: _typed, ...others } = scoreboardOptions;
     const contexts = Object.keys(_typed || {});
@@ -390,7 +390,7 @@
     }
   }
 
-  /** New: a competition with the standard files and settings. It is chosen on the card, and its options are opened. */
+  /** New: an instance with the default files and values. It is chosen on the card, and its options are opened. */
   async function newInstance(card) {
     const suggested = data.competitionName === 'OWLCMS Competition' ? '' : data.competitionName;
     const instanceName = window.prompt(t('Tracker.Home.NewPrompt', card.name), suggested);
@@ -420,7 +420,7 @@
     await invalidateAll();
   }
 
-  /** Delete: the settings and the files of the competition. The dialog closes, and the card shows another one. */
+  /** Delete: the settings and the files of the instance. The dialog closes, and the card shows another one. */
   async function deleteInstance() {
     const { type, instanceName } = modalScoreboard;
     if (!window.confirm(t('Tracker.Home.DeleteConfirm', instanceName))) return;
@@ -682,7 +682,7 @@
     };
   });
 
-  /** the address on a card: a competition is opened with what is saved, whatever was typed in its options */
+  /** the address on a card: an instance is opened with what is saved, whatever was typed in its options */
   function getCardUrl(scoreboard, fop) {
     if (!scoreboard.instanceOf) return getScoreboardUrl(scoreboard.type, fop);
     return `/${scoreboard.type}${fop && scoreboard.fopRequired !== false ? `?fop=${encodeURIComponent(fop)}` : ''}`;
@@ -912,11 +912,11 @@
   }
 </script>
 
-{#snippet competitionChoice(card, scoreboard)}
+{#snippet settingsChoice(card, scoreboard)}
   {#if scoreboard && card.hasInstances}
     <div class="lumo-field instance-choice">
       <select
-        aria-label={t('Competition')}
+        aria-label={t('Tracker.Home.Settings')}
         value={scoreboard.type}
         on:change={(event) => chooseInstance(card, event.currentTarget.value)}
       >
@@ -926,7 +926,7 @@
       </select>
     </div>
   {:else if card.hasInstances}
-    <div class="instance-none">{t('Tracker.Home.NoCompetition')}</div>
+    <div class="instance-none">{t('Tracker.Home.NoSettings')}</div>
   {/if}
 {/snippet}
 
@@ -1079,7 +1079,7 @@
                   <article class="lumo-card scoreboard-card document-card">
                     <h3 class="card-title">{card.name}</h3>
                     <p class="card-description">{@html card.description}</p>
-                    {@render competitionChoice(card, scoreboard)}
+                    {@render settingsChoice(card, scoreboard)}
                     {#if scoreboard}
                     <div class="fop-links">
                         {#if scoreboard.fopRequired === false}
@@ -1205,7 +1205,7 @@
                   <article class="lumo-card scoreboard-card">
                     <h3 class="card-title">{card.name}</h3>
                     <p class="card-description">{@html card.description}</p>
-                    {@render competitionChoice(card, scoreboard)}
+                    {@render settingsChoice(card, scoreboard)}
 
                     {#if scoreboard}
                     <div class="fop-links">
@@ -1577,7 +1577,7 @@
                 {getModalText(modalScoreboard, 'saveDefaults', modalScoreboard.instanceOf ? t('Save') : t('Tracker.Home.SaveDefaults'))}
               </button>
             {/if}
-            <!-- the whole competition is copied: with the event settings when there is a dialog for each platform -->
+            <!-- the whole instance is copied: with the event settings when there is a dialog for each platform -->
             {#if modalScoreboard.instanceOf && !(modalFop && hasPlatformSettings(modalScoreboard))}
               <button
                 type="button"

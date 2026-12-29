@@ -38,7 +38,7 @@ export async function load({ url, cookies, request }) {
 			}, language, sb.translations);
 			const { options } = config;
 
-			// a competition has the name given by the user, and the name of the plugin that it is for
+			// an instance has the name given by the user, and the name of the plugin that it is for
 			const card = sb.config.instanceOf && scoreboardRegistry.getScoreboard(sb.config.instanceOf);
 			const texts = textsOf(card || sb);
 
@@ -48,8 +48,8 @@ export async function load({ url, cookies, request }) {
 				description: texts.description,
 				options,
 				category: sb.config.category || 'standard',
-				hasInstances: Boolean(sb.config.instances), // One card, with a choice of competitions
-				instanceOf: sb.config.instanceOf || null, // The type of the card that this competition is on
+				hasInstances: Boolean(sb.config.instances), // One card, with a choice of settings
+				instanceOf: sb.config.instanceOf || null, // The type of the card that this instance is on
 				instanceName: sb.config.instanceName || null,
 				order: sb.config.order || 999,
 				fopRequired: sb.config.fopRequired !== false, // Default to true if not specified
