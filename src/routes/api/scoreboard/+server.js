@@ -15,10 +15,13 @@ import { scoreboardRegistry } from '$lib/server/scoreboard-registry.js';
 import { competitionHub } from '$lib/server/competition-hub.js';
 import { sseBroker } from '$lib/server/sse-broker.js';
 import { buildOptions } from '$lib/server/build-options.js';
+import { registerCache } from '$lib/server/cache-epoch.js';
 import { refreshResourcesForDocuments } from '$lib/server/document-refresh.js';
 import { logger } from '@owlcms/tracker-core';
 
 const responseCache = new Map();
+// cleared on a refresh, and when a plugin changes
+registerCache(responseCache);
 const BROTLI_OPTS = { params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 4 } };
 
 /**

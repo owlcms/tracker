@@ -120,6 +120,38 @@ async function post(plugin, action, body = {}) {
 }
 const send = async (...request) => (await post(...request)).json();
 
+describe('the answers kept for the pages of a platform', () => {
+	const answer = async () => {
+		const { GET } = await import('../src/routes/api/scoreboard/+server.js');
+		const url = new URL('http://localhost/api/scoreboard?type=board&fop=A');
+		return (await (await GET({ url, request: new Request(url) })).json()).data;
+	};
+	const helpers = (word) => put('plugins/board/helpers.data.js', `export const getScoreboardData = () => ({ word: '${word}', count: ++globalThis.boardCalls });`);
+
+	beforeEach(async () => {
+		globalThis.boardCalls = 0;
+		put('plugins/board/config.js', 'export default { name: "Board", options: [] };');
+		helpers('first');
+		await registry.refreshDropins();
+	});
+
+	it('are used until the plugin changes', async () => {
+		expect(await answer()).toEqual({ word: 'first', count: 1 });
+		await registry.refreshDropins();
+		expect(await answer()).toEqual({ word: 'first', count: 1 });
+		helpers('changed');
+		await registry.refreshDropins();
+		expect(await answer()).toEqual({ word: 'changed', count: 2 });
+	});
+
+	it('are forgotten on a refresh', async () => {
+		expect((await answer()).count).toBe(1);
+		const { POST } = await import('../src/routes/api/refresh/+server.js');
+		expect((await POST({ url: new URL('http://localhost/api/refresh') })).status).toBe(200);
+		expect((await answer()).count).toBe(2);
+	});
+});
+
 describe('the instance given to the functions of a plugin', () => {
 	const options = '[{ key: "logo", type: "text", default: "" }]';
 	const locations = (address, path, name = '') => ({

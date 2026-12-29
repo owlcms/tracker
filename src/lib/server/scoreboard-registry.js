@@ -358,6 +358,7 @@ class ScoreboardRegistry {
 				if (await refreshDropins()) {
 					await this.registerDropins();
 					this.instanceSignatures.clear();  // their plugin may be different
+					this.flushCaches();  // what the previous version of the plugin computed
 				}
 				await this.registerInstances();
 			})
