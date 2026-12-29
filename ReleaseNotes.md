@@ -26,7 +26,7 @@
 - 4.0.0: The preferred names entered in OWLCMS 70 are shown on the scoreboards, the lower third and the jury replays page. The replays page needs Video 3.3.0 for this.
 - 4.0.0: **The home page is translated**: the sections, the cards, the buttons, the options dialogs and their messages. The Checkpoints, Jury Replays, Team Rankings, Referee Assignments, Celebrations and team export pages are also translated. The translations come from OWLCMS. Arabic and Hebrew are shown in English.
   - The language is the one of the OWLCMS page when the **Plug-ins** menu entry is used. Otherwise it is the last one chosen in the new drop-down list, or that of the browser. `?lang=fr` can be added to the address.
-  - Your own plugins can have their translations in a `translations.xlsx` file. See "Translating a plugin" in `CREATE_YOUR_OWN.md`.
+  - Your own plugins can have their translations in a `translations.xlsx` file. See [Translating a plugin](https://github.com/owlcms/tracker/blob/main/docs/plugins/translations.md).
   - Until OWLCMS connects, the page only shows that it is waiting. If OWLCMS is disconnected later, what is on the page stays there.
   - The language can be selected in the options of the Standard Scoreboard, Lifting Order, Rankings and Attempt Board.
 - 4.0.0: Home page: each card has a single **Settings** button, under its description, instead of the **Options** buttons. The buttons next to the platforms were for the same settings: saving them for a platform changed the others.
@@ -40,7 +40,7 @@
   - Restart the Tracker after installing or updating a plugin that keeps connections open. The others are used when the page is next opened.
 
 - For those who run Tracker from its sources: `npm run zip -- --standard --checkout <folder>` adds a folder of `plugins/` to the package, as files in its `plugins` folder. See `docs-extra/development/building.md`.
-- For plugin authors (see `CREATE_YOUR_OWN.md`):
+- For plugin authors (see [Creating plugins](https://github.com/owlcms/tracker/blob/main/docs/plugins/index.md), which shows how to have Claude make a clock):
   - Tracker does not write in the folder of a plugin. The saved settings and the uploaded files are in `settings/<plugin name>/`.
   - A plugin with `instances: true` can have several copies of its settings and files, such as one per competition. The card has a list of them, a cogwheel for the settings of the one that is selected, and **+** to make a new one. If some options are `perPlatform`, each platform also has a cogwheel for its own settings.
   - An option can let the user choose or upload a file (`upload: { accept, maxFileBytes, saveAs }`). Tracker checks and saves the file; no other code is needed.
