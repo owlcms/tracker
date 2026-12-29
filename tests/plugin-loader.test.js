@@ -92,6 +92,12 @@ describe('a drop-in plugin as source', () => {
 		expect(registry.getDropinProblems()).toEqual([]);
 	});
 
+	it('is used by a registry that is created after the plugins were read, as the live reload does', async () => {
+		const reloaded = new registry.constructor();
+		await reloaded.initialize();
+		expect(reloaded.getScoreboard('book')?.config.name).toBe('Meet book');
+	});
+
 	it('is removed with its folder', async () => {
 		remove('plugins/meet');
 		await registry.refreshDropins();
