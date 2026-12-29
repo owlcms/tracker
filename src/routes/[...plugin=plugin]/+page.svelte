@@ -13,8 +13,8 @@
 	
 	export let data;
 	
-	let scoreboardData = null;
-	let scoreboardError = null;
+	let pluginData = null;
+	let pluginError = null;
 	let unsubscribeSSE = null;
 
 	// Track direct decision SSE payloads so in-flight API fetches cannot overwrite
@@ -93,7 +93,7 @@
 	}
 
 	// Hidden-tab grace period: when the tab is hidden we keep querying the API for
-	// a short while so a quick tab switch does not make the scoreboard fall behind.
+	// a short while so a quick tab switch does not make the page fall behind.
 	// After the grace period a hidden tab stops querying; the server then reaps its
 	// SSE stream once it has been silent long enough. Coming back to the foreground
 	// resets this and triggers an immediate catch-up fetch.
@@ -121,13 +121,13 @@
 		hiddenGraceTimer = setTimeout(() => {
 			hiddenGraceTimer = null;
 			if (document.visibilityState === 'hidden' && !skipRouteSSE) {
-				console.log(`[Scoreboard] Hidden grace exceeded; pausing SSE (clientId=${getClientId()})`);
+				console.log(`[Plugin] Hidden grace exceeded; pausing SSE (clientId=${getClientId()})`);
 				pauseSSEUntilVisible();
 			}
 		}, HIDDEN_GRACE_MS);
 	}
 	
-	// Fetch scoreboard data from API
+	// Fetch the data of the plugin from the API
 	async function fetchData() {
 		// Skip API queries once a hidden tab is past its grace period.
 		if (!shouldQuery()) {
@@ -145,7 +145,7 @@
 			appliedSequence = sequence;
 			
 			if (result.success) {
-				// console.log('[Scoreboard] API returned:', result.data?.currentAttempt?.weight || result.data?.weight || 'no weight');
+				// console.log('[Plugin] API returned:', result.data?.currentAttempt?.weight || result.data?.weight || 'no weight');
 				let nextData = result.data;
 				const decisionSseIsNewer = lastDecisionSseTime > fetchStart && latestDecisionSse != null;
 
@@ -165,15 +165,15 @@
 				}
 				nextData = { ...nextData, serverClockOffsetMs };
 
-				scoreboardData = nextData;
-				scoreboardError = null;
+				pluginData = nextData;
+				pluginError = null;
 			} else {
-				console.error('[Scoreboard] API error:', result.error);
-				scoreboardError = result.error || 'Scoreboard API error';
+				console.error('[Plugin] API error:', result.error);
+				pluginError = result.error || 'Plugin API error';
 			}
 		} catch (err) {
-			console.error('[Scoreboard] Fetch error:', err);
-			scoreboardError = err?.message || 'Network error fetching scoreboard data';
+			console.error('[Plugin] Fetch error:', err);
+			pluginError = err?.message || 'Network error fetching plugin data';
 		}
 	}
 
@@ -181,14 +181,14 @@
 		if (noExpiry) return;
 		if (document.visibilityState === 'hidden') {
 			if (hiddenSince === null) hiddenSince = Date.now();
-			console.log(`[Scoreboard] Tab hidden; starting grace timer (clientId=${getClientId()}, graceMs=${HIDDEN_GRACE_MS})`);
+			console.log(`[Plugin] Tab hidden; starting grace timer (clientId=${getClientId()}, graceMs=${HIDDEN_GRACE_MS})`);
 			scheduleHiddenGracePause();
 		} else {
 			const hiddenDurationMs = hiddenSince === null ? 0 : Date.now() - hiddenSince;
 			clearHiddenGraceTimer();
 			hiddenSince = null;
 			if (hiddenDurationMs >= HIDDEN_GRACE_MS) {
-				console.log(`[Scoreboard] Tab visible after grace; reconnect/fetch path confirmed (clientId=${getClientId()}, hiddenMs=${hiddenDurationMs})`);
+				console.log(`[Plugin] Tab visible after grace; reconnect/fetch path confirmed (clientId=${getClientId()}, hiddenMs=${hiddenDurationMs})`);
 			}
 			// Catch up immediately on return to the foreground.
 			fetchData();
@@ -196,17 +196,17 @@
 	}
 	
 	onMount(() => {
-		console.log('[Scoreboard] Mount - skipRouteSSE:', skipRouteSSE, 'category:', data.config?.category);
+		console.log('[Plugin] Mount - skipRouteSSE:', skipRouteSSE, 'category:', data.config?.category);
 		
 		// For plugins with customSSE or category=documents, use server load data directly
 		// These plugins either manage their own data fetching or are static content
 		if (skipRouteSSE) {
-			console.log('[Scoreboard] Using server load data (skipRouteSSE=true)');
-			scoreboardData = data;  // Pass the entire server load data object
+			console.log('[Plugin] Using server load data (skipRouteSSE=true)');
+			pluginData = data;  // Pass the entire server load data object
 			return;
 		}
 		
-		// Initial fetch for regular scoreboards
+		// Initial fetch for the plugins that are refreshed
 		fetchData();
 
 		// Track tab visibility to drive the hidden-tab grace period.
@@ -220,11 +220,11 @@
 		// Connect to shared SSE (browser only) - skip for plugins that manage their own SSE
 		if (browser && !skipRouteSSE) {
 			// Pass fopName so SSE broker only sends events for this FOP (+ global events)
-			// Pass scoreboardType so the server can count watchers per scoreboard.
+			// Pass scoreboardType so the server can count watchers per plugin.
 			connectSSE(language, data.fopName, data.scoreboardType, noExpiry);
 			unsubscribeSSE = subscribeSSE((message) => {
 				// Per-message tracking silenced to reduce log noise during load tests.
-				// console.log('[Scoreboard] SSE received:', message.type, message.fop || '', JSON.stringify(message.timer || message.decision || {}).substring(0, 100));
+				// console.log('[Plugin] SSE received:', message.type, message.fop || '', JSON.stringify(message.timer || message.decision || {}).substring(0, 100));
 				
 				if (typeof message.timestamp === 'number' && Number.isFinite(message.timestamp)) {
 					serverClockOffsetMs = message.timestamp - Date.now();
@@ -242,13 +242,13 @@
 					if (message.decisionBlock) {
 						latestDecisionBlockSse = message.decisionBlock;
 					}
-					if (scoreboardData) {
-						scoreboardData = {
-							...scoreboardData,
+					if (pluginData) {
+						pluginData = {
+							...pluginData,
 							timer: message.timer,
-							breakTimer: message.breakTimer ?? scoreboardData.breakTimer,
+							breakTimer: message.breakTimer ?? pluginData.breakTimer,
 							displayMode: message.displayMode,
-							decisionBlock: message.decisionBlock ?? scoreboardData.decisionBlock,
+							decisionBlock: message.decisionBlock ?? pluginData.decisionBlock,
 							serverClockOffsetMs
 						};
 					}
@@ -267,7 +267,7 @@
 					if (message.decisionBlock) {
 						latestDecisionBlockSse = message.decisionBlock;
 					}
-					if (scoreboardData) {
+					if (pluginData) {
 						// A NEW record is announced only on the decision frame, so apply the
 						// green banner directly (no API round-trip). The "attempt" banner is
 						// deliberately NOT derived here: it reflects the CURRENT athlete's
@@ -277,14 +277,14 @@
 						// otherwise leave recordStatus to be (re)computed by update frames.
 						const recordStatus = message.decision?.recordKind === 'new'
 							? { kind: 'new', message: message.decision.recordMessage || null }
-							: scoreboardData.recordStatus;
-						scoreboardData = {
-							...scoreboardData,
-							fopUpdate: message.data ?? scoreboardData.fopUpdate,
+							: pluginData.recordStatus;
+						pluginData = {
+							...pluginData,
+							fopUpdate: message.data ?? pluginData.fopUpdate,
 							decision: message.decision,
 							displayMode: message.displayMode,
-							decisionBlock: message.decisionBlock ?? scoreboardData.decisionBlock,
-							mode: message.data?.mode ?? scoreboardData.mode,
+							decisionBlock: message.decisionBlock ?? pluginData.decisionBlock,
+							mode: message.data?.mode ?? pluginData.mode,
 							serverClockOffsetMs,
 							recordStatus
 						};
@@ -295,7 +295,7 @@
 				
 				// Refresh data on any competition update or hub ready
 				if (message.type === 'fop_update' || message.type === 'state_update' || message.type === 'competition_update' || message.type === 'hub_ready') {
-					// console.log('[Scoreboard] Triggering fetchData() for', message.type);
+					// console.log('[Plugin] Triggering fetchData() for', message.type);
 					fetchData();
 				}
 			});
@@ -308,7 +308,7 @@
 			document.removeEventListener('visibilitychange', onVisibilityChange);
 		}
 		if (unsubscribeSSE) {
-			console.log('[Scoreboard Destroy] Unsubscribing from SSE');
+			console.log('[Plugin Destroy] Unsubscribing from SSE');
 			unsubscribeSSE();
 		}
 	});
@@ -323,8 +323,8 @@
 	<title>{data.scoreboardName} - {data.fopName === '*' ? 'All FOPs' : `FOP ${data.fopName}`}</title>
 </svelte:head>
 
-{#if scoreboardData}
-	<!-- Dynamically import the scoreboard component using pluginPath -->
+{#if pluginData}
+	<!-- Dynamically import the page of the plugin using pluginPath -->
 	<!-- Uses glob map to support nested plugins (e.g., books/iwf-startbook) -->
 	<!-- Runtime plugins can use delegateTo to use a built-in plugin's page component -->
 	<!-- Additional pages (from config.pages[]) use pageComponent field -->
@@ -337,34 +337,34 @@
 	{#if data.dropinPages}
 		<DropinPage
 			url={`${data.dropinPages}/${componentFile}.js`}
-			props={{ data: scoreboardData, config: data.config, options: data.options, scoreboardType: data.scoreboardType }}
+			props={{ data: pluginData, config: data.config, options: data.options, scoreboardType: data.scoreboardType }}
 		/>
 	{:else if moduleLoader}
 		{#await moduleLoader()}
-			<div class="loading">Loading scoreboard...</div>
+			<div class="loading">Loading...</div>
 		{:then module}
-			<svelte:component this={module.default} data={scoreboardData} config={data.config} options={data.options} scoreboardType={data.scoreboardType} />
+			<svelte:component this={module.default} data={pluginData} config={data.config} options={data.options} scoreboardType={data.scoreboardType} />
 		{:catch error}
 			<div class="error">
-				<h1>Error Loading Scoreboard</h1>
+				<h1>Error Loading Plugin</h1>
 				<p>{error.message}</p>
-				<p>Scoreboard type: <code>{data.scoreboardType}</code></p>
+				<p>Plugin: <code>{data.scoreboardType}</code></p>
 				<p>Plugin path: <code>{data.pluginPath}</code></p>
 			</div>
 		{/await}
 	{:else}
 		<div class="error">
-			<h1>Scoreboard Component Not Found</h1>
+			<h1>Plugin Page Not Found</h1>
 			<p>No page.svelte at path: <code>{modulePath}</code></p>
-			<p>Scoreboard type: <code>{data.scoreboardType}</code></p>
+			<p>Plugin: <code>{data.scoreboardType}</code></p>
 		</div>
 	{/if}
 {:else}
 	<div class="loading">
 		<h1>Loading {data.scoreboardName}...</h1>
 		<p>{data.fopName === '*' ? 'All FOPs' : `FOP: ${data.fopName}`}</p>
-		{#if scoreboardError}
-			<p class="error-note">{scoreboardError}</p>
+		{#if pluginError}
+			<p class="error-note">{pluginError}</p>
 		{/if}
 	</div>
 {/if}

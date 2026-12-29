@@ -1,5 +1,5 @@
 /**
- * Param matcher for scoreboard routes.
+ * Param matcher for the addresses of the plugins.
  * Only matches if the param does NOT contain a file extension (dot).
  * This prevents static file requests like /paged.polyfill.js from being caught.
  */

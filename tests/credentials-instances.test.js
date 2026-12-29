@@ -85,8 +85,8 @@ describe('a new competition', () => {
 	});
 
 	it('is the only one with a page', async () => {
-		const { load } = await import('../src/routes/[...scoreboard=scoreboard]/+page.server.js');
-		const open = (scoreboard) => load({ params: { scoreboard }, url: new URL(`http://localhost/${scoreboard}`) });
+		const { load } = await import('../src/routes/[...plugin=plugin]/+page.server.js');
+		const open = (plugin) => load({ params: { plugin }, url: new URL(`http://localhost/${plugin}`) });
 		expect(await open(CUP)).toMatchObject({ scoreboardType: CUP, scoreboardName: 'Summer Cup - Credentials', dropinPages: null, config: { delegateTo: 'documents/credentials' } });
 		await expect(open('credentials')).rejects.toMatchObject({ status: 404 });
 	});

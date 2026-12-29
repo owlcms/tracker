@@ -28,6 +28,6 @@
 
 <div bind:this={target} style="display: contents"></div>
 {#if error}
-	<h1>Error Loading Scoreboard</h1>
+	<h1>Error Loading Plugin</h1>
 	<p>{error.message}</p>
 {/if}

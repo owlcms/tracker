@@ -200,9 +200,9 @@ describe('the instance given to the functions of a plugin', () => {
 		put('plugins/meet/book/config.js', 'export default { name: "Meet book", options: [] };');
 		put('plugins/meet/book/helpers.data.js', 'export const getScoreboardData = () => ({ word: "one" });');
 		await registry.refreshDropins();
-		const { load } = await import('../src/routes/[...scoreboard=scoreboard]/+page.server.js');
+		const { load } = await import('../src/routes/[...plugin=plugin]/+page.server.js');
 		const { load: home } = await import('../src/routes/+page.server.js');
-		const pages = [await load({ params: { scoreboard: 'book' }, url: new URL('http://localhost/book?fop=A') }), await home({ url: new URL('http://localhost/'), cookies: { get: () => undefined }, request: new Request('http://localhost/') })];
+		const pages = [await load({ params: { plugin: 'book' }, url: new URL('http://localhost/book?fop=A') }), await home({ url: new URL('http://localhost/'), cookies: { get: () => undefined }, request: new Request('http://localhost/') })];
 		for (const page of pages) expect(JSON.stringify(page)).not.toContain(JSON.stringify(tracker).slice(1, -1));
 	});
 });

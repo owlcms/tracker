@@ -1,5 +1,5 @@
 /**
- * Dynamic Scoreboard Route
+ * The page that shows all the plugins: scoreboards, video overlays, documents...
  * 
  * Handles URLs like:
  * /lifting-order?fop=Platform_A&showRecords=true
@@ -22,19 +22,19 @@ export async function load({ params, url }) {
 		await scoreboardRegistry.initialize();
 		await scoreboardRegistry.refreshDropins();
 		
-		// Get scoreboard type from route param (e.g., "lifting-order")
-		const type = params.scoreboard;
+		// Get the plugin from the route param (e.g., "lifting-order")
+		const type = params.plugin;
 		
-		// Check if scoreboard exists
+		// Check if the plugin exists
 		const scoreboard = scoreboardRegistry.getScoreboard(type);
 		if (!scoreboard || isCore(scoreboard.config)) {
 			throw error(404, {
-				message: `Scoreboard type "${type}" not found`,
+				message: `Plugin "${type}" not found`,
 				available: scoreboardRegistry.getAllScoreboards().map(s => s.type)
 			});
 		}
 		
-		// Check if FOP is required for this scoreboard type
+		// Check if FOP is required for this plugin
 		const fopRequired = scoreboard.config?.fopRequired !== false; // Default to required if not specified
 		
 		// Extract FOP from query string, or auto-select if only one FOP exists
@@ -44,7 +44,7 @@ export async function load({ params, url }) {
 			const availableFOPs = competitionHub.getAvailableFOPs();
 			if (availableFOPs.length === 1) {
 				fopName = availableFOPs[0];
-				console.log(`[Scoreboard Route] Auto-selected single FOP: ${fopName}`);
+				console.log(`[Plugin Route] Auto-selected single FOP: ${fopName}`);
 			} else if (availableFOPs.length > 1) {
 				throw error(400, {
 					message: 'FOP parameter is required (multiple FOPs available)',
@@ -58,7 +58,7 @@ export async function load({ params, url }) {
 				});
 			}
 		} else if (!fopName && !fopRequired) {
-			// Scoreboards that aggregate across the competition still need a stable
+			// Plugins that aggregate across the competition still need a stable
 			// token so the shared route SSE/API path can subscribe to all platform updates.
 			fopName = '*';
 		}
@@ -83,7 +83,7 @@ export async function load({ params, url }) {
 			try {
 				liveData = await scoreboardRegistry.processData(type, fopName, options);
 			} catch (err) {
-				console.warn(`[Scoreboard Route] Failed to get live data for ${type}:`, err.message);
+				console.warn(`[Plugin Route] Failed to get live data for ${type}:`, err.message);
 			}
 		}
 		
@@ -112,7 +112,7 @@ export async function load({ params, url }) {
 		return returnData;
 		
 	} catch (err) {
-		console.error('[Scoreboard Route] Error:', err);
+		console.error('[Plugin Route] Error:', err);
 		if (err.status) throw err;
 		throw error(500, { message: err.message });
 	}
