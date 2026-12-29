@@ -5,11 +5,11 @@ An uploaded file, such as a logo, belongs to an instance of the plugin: it goes 
 
 ## An option with an Upload button
 
-Give `upload` to an option of type `select` or `ordered-list`. This is all there is to write, in `plugins/vMix/config.js`:
+Give `upload` to an option of type `select` or `ordered-list`. This is all there is to write, in `plugins/my-plugin/config.js`:
 
 ```javascript
 export default {
-  name: 'vMix Titles',
+  name: 'My Plugin',
   instances: true,
   options: [
     { key: 'logo', label: 'Logo', type: 'select', default: '', options: [''], upload: { accept: '.svg,.png', maxFileBytes: 5_000_000 } },
@@ -39,7 +39,7 @@ The value of the option is the name of the file. In `page.svelte`, `fileUrl` giv
 {#if options.logo}<img src={fileUrl(scoreboardType, options.logo)} alt="" />{/if}
 ```
 
-For the page `/vMix/vwf1-meet`, that is `/local/vMix/vwf1-meet/files/<name>`. Anyone who can open Tracker can read the uploaded files.
+For the page `/my-plugin/senior-open`, that is `/local/my-plugin/senior-open/files/<name>`. Anyone who can open Tracker can read the uploaded files.
 
 The page can have an upload button of its own. `uploadFile` does the same as the button of the dialog, with the rules of the
 option named by `key`:
@@ -65,14 +65,40 @@ option named by `key`:
 
 It returns `{ success, message, fileName, url }`. It does not change the saved value of the option.
 
-To refuse a file for what is in it, export `checkUpload` from `helpers.data.js`. It returns the message for the user, or nothing when the file is
-good. Tracker calls it before it saves the file:
+## Refusing a file for what is in it
+
+Suppose that you ask Claude for a plugin that makes badges from an Excel template. While it writes the code that reads the template, Claude can also add a
+check, so that a template that cannot be used is refused when it is uploaded, and not later, when the badges are printed. **Credentials** has such a check.
+
+It is an extra check, on top of those of Tracker, and replaces nothing:
+
+```
+uploaded file
+    │
+    ▼
+Tracker's checks      the file name, the type, not empty, the size      always done
+    │ accepted
+    ▼
+checkUpload           the check of the plugin, if it has one            can only refuse more
+    │ accepted
+    ▼
+the file is saved
+```
+
+The check is a function named `checkUpload`, in `helpers.data.js`. It returns the message for the user, or nothing when the file is good:
 
 ```javascript
-export function checkUpload({ key, fileName, content, instance }) {
-  if (key === 'logo' && fileName.endsWith('.svg') && !content.includes('viewBox')) return `${fileName} has no viewBox.`;
+export function checkUpload({ fileName, content }) {
+  try {
+    buildLayout(content); // the function of the plugin that reads the template
+  } catch (error) {
+    return `${fileName} is not a usable template: ${error.message}`;
+  }
 }
 ```
+
+The user then reads `athletes.xlsx is not a usable template:`, followed by the reason, and the previous template is kept. To have the message translated, see
+[Translating a plugin](translations.md#the-messages-of-handleaction-and-checkupload).
 
 ## Saving a file from the code
 
