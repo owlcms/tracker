@@ -7,6 +7,15 @@ export default {
 	requiresPictures: false,
 	// Only plugin that computes GAMX locally (team aggregation), so it pulls the GAMX param tables.
 	requires: ['gamx_zip'],
+	additionalDependencies: ['exceljs'],
+	modalActions: [
+		{
+			action: 'exportResults',
+			label: 'Export Results',
+			title: 'Export the team results to Excel',
+			download: true
+		}
+	],
 	options: [
 		{
 			key: 'language',
@@ -20,10 +29,11 @@ export default {
 		{
 			key: 'championships',
 			label: 'Championship Filter',
-			type: 'text',
+			type: 'multiselect',
+			options: 'dynamic:championships',
 			default: '',
 			group: 'display',
-			description: 'Names of the championships to show, separated by commas. Empty: all the active championships.'
+			description: 'Championships to show. None selected: all the active championships.'
 		},
 		{
 			key: 'onlyTotalPoints',

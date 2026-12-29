@@ -35,6 +35,16 @@
 - 4.0.0: The language in the address of a page is always `lang`, as in `?lang=fr`. Addresses that have `language` still work. Fix: `?lang=` was ignored by the credentials.
 - 4.0.0: The standard scoreboards and documents show the same translated message while they wait for OWLCMS.
 - 4.0.0: Team scoreboard: **Export Results**, in the settings, gives a single Excel file with the results of the whole competition: all the sessions and all the platforms, women and men, or the mixed teams if the gender is `MF`. The file has three sheets: the teams in winning order, the athletes grouped by team, and a row for each athlete. There was one file for each platform, format and gender.
+- 4.0.0: Team Rankings: **Export Results**, in the settings, gives an Excel file with the results of the championships shown: women, men and mixed teams, with the same points or scores as on the screen. The file has three sheets: the teams in winning order, the athletes who count grouped by team, and a row for each of them. It has all the teams, whatever **Teams Shown** is.
+- 4.0.0: Team Rankings: the championships to show are selected with checkboxes, instead of typing their names. When none is selected, all are shown.
+- 4.0.0: Fix: Team Rankings follows the team settings of the championship, as OWLCMS does.
+  - All the scoring systems work. The total was used, without a warning, for Q-Masters, Q-Youth, Robi, the scores by category and some of the GAMX scores.
+  - **Placings counted** decides whether the snatch, the clean & jerk and the total give points.
+  - Men's and women's teams, or mixed teams, are only shown if the championship has them.
+  - Athletes without a total have a score if the championship includes them.
+  - The IMWA rules are used for the Masters, if they are selected in OWLCMS: only the total gives points, and there are fewer points in the categories with one or two athletes.
+  - When a team has more athletes than the number who count, those who give the most points are used, not those with the best rank for the total. The age is the one reached in the year of the competition.
+- 4.0.0: Fix: Team Rankings: Men, Women and Mixed, in the headings, are in the language of the page.
 - 4.0.0: Fix: Team scoreboard: with **Include All Athletes**, the score of a team only had its 10 best men and 10 best women.
 - 4.0.0: Fix: The page of the lower third has a transparent background, as the attempt bar does. Video software that does not add its own CSS, as OBS does, showed a light background over the camera.
 - 4.0.0: Fix: After loading another competition in OWLCMS, or replacing a flag, a picture or a logo, the browser could show the previous one for up to an hour. It now checks each time that its copy is still good, and downloads only the images that are different.

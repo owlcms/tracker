@@ -202,6 +202,18 @@ describe('the instance given to the functions of a plugin', () => {
 		expect(registry.getScoreboard('a variant').dataHelper()).toMatchObject({ ...locations('a variant', 'a variant/default'), pluginFolder: join(tracker, 'plugins/a variant') });
 	});
 
+	it('can offer the active championships as choices', async () => {
+		put('plugins/meet/book/config.js', 'export default { name: "Meet book", options: [{ key: "championships", type: "multiselect", options: "dynamic:championships", default: "" }] };');
+		await registry.refreshDropins();
+		const { load: home } = await import('../src/routes/+page.server.js');
+		const { competitionHub } = await import('$lib/server/competition-hub.js');
+		const ageGroup = (championshipName, active = true) => ({ championshipName, active });
+		const state = vi.spyOn(competitionHub, 'getDatabaseState').mockReturnValue({ ageGroups: [ageGroup('U15'), ageGroup('Senior'), ageGroup('U15'), ageGroup('Masters', false)] });
+		const page = await home({ url: new URL('http://localhost/'), cookies: { get: () => undefined }, request: new Request('http://localhost/') });
+		state.mockRestore();
+		expect(page.scoreboards.find((scoreboard) => scoreboard.type === 'book').options[0].options).toEqual(['U15', 'Senior']);
+	});
+
 	it('is not sent to the browser', async () => {
 		put('plugins/meet/book/config.js', 'export default { name: "Meet book", options: [] };');
 		put('plugins/meet/book/helpers.data.js', 'export const getScoreboardData = () => ({ word: "one" });');

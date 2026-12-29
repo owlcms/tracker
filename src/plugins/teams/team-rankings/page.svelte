@@ -89,7 +89,7 @@
 			{#key `${currentPage.pageKey}:${currentPageIndex}`}
 				<div class="table-frame" style={`--page-rows:${Math.max(1, Number(data.options?.pageSize || 10))};--current-rows:${currentPage.rows.length}`}>
 					<div class="table-wrap">
-						<table class:points-table={currentPage.mode === 'points'} class:multi-points={currentPage.rows[0]?.isMultiMedals}>
+						<table class:points-table={currentPage.mode === 'points'} class:multi-points={currentPage.pointColumns.length > 0}>
 							<thead>
 								<tr>
 									<th>{currentPage.headers.rank}</th>
@@ -98,12 +98,10 @@
 									{#if currentPage.mode === 'score'}
 										<th>{currentPage.headers.liveScore}</th>
 										<th>{currentPage.headers.confirmedScore}</th>
-								{:else if currentPage.rows[0]?.isMultiMedals && !currentPage.onlyTotalPoints}
-										<th>{currentPage.headers.snatchPoints}</th>
-										<th>{currentPage.headers.cjPoints}</th>
-										<th>{currentPage.headers.totalPoints}</th>
-										<th>{currentPage.headers.confirmedPoints}</th>
 									{:else}
+										{#each currentPage.pointColumns as column (column)}
+											<th>{currentPage.headers[column]}</th>
+										{/each}
 										<th>{currentPage.headers.confirmedPoints}</th>
 									{/if}
 								</tr>
@@ -124,12 +122,10 @@
 										{#if currentPage.mode === 'score'}
 											<td class="value-cell">{formatScore(row.liveScore)}</td>
 											<td class="value-cell confirmed">{formatScore(row.confirmedScore)}</td>
-									{:else if row.isMultiMedals && !currentPage.onlyTotalPoints}
-											<td class="value-cell">{formatPoints(row.snatchPoints)}</td>
-											<td class="value-cell">{formatPoints(row.cjPoints)}</td>
-											<td class="value-cell">{formatPoints(row.totalPoints)}</td>
-											<td class="value-cell confirmed">{formatPoints(row.confirmedPoints)}</td>
 										{:else}
+											{#each currentPage.pointColumns as column (column)}
+												<td class="value-cell">{formatPoints(row[column])}</td>
+											{/each}
 											<td class="value-cell confirmed">{formatPoints(row.confirmedPoints)}</td>
 										{/if}
 									</tr>

@@ -1,6 +1,7 @@
 import { scoreboardRegistry } from '$lib/server/scoreboard-registry.js';
 import { competitionHub } from '$lib/server/competition-hub.js';
 import { withUploadButton } from '$lib/plugin-upload.js';
+import { activeChampionshipNames } from '$lib/server/championships.js';
 import { isBuiltInTracker, loadLandingPageCategories } from '$lib/server/landing-page-categories.js';
 import { translatedDialog } from '$lib/server/plugin-texts.js';
 import { languageIn } from '$lib/url-language.js';
@@ -125,6 +126,8 @@ export async function load({ url, cookies, request }) {
 					if (b === defaultLang) return 1;
 					return byLanguageName(a, b);
 				});
+			} else if (opt.options === 'dynamic:championships') {
+				opt.options = activeChampionshipNames(databaseState);
 			} else if (opt.options === 'dynamic:templates') {
 				// Scan the plugin's own templates/ directory
 				const templates = [''];

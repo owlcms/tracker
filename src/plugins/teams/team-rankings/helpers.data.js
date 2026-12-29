@@ -1,28 +1,30 @@
 import { competitionHub } from '$lib/server/competition-hub.js';
 import { waitingMessage } from '$lib/server/home-page-texts.js';
+import { messageText } from '$lib/message-texts.js';
+import { excelFile, sheetName, writeAthleteSheet, writeGroupedSheet, writeTeamTables } from '$lib/server/excel-export.js';
 import { registerCache } from '$lib/server/cache-utils.js';
 import { getFlagUrl } from '$lib/server/flag-resolver.js';
+import { activeChampionshipNames } from '$lib/server/championships.js';
 import {
 	calculateTeamPoints,
-	calculateSinclair as CalculateSinclair,
-	calculateSinclairMasters as CalculateSinclairMasters,
-	calculateQPoints as CalculateQPoints,
-	calculateGamx as computeGamx,
 	normalizeMastersAgeFactorYear,
-	normalizeSinclairYear,
-	Variant
+	normalizeSinclairYear
 } from '@owlcms/tracker-core/scoring';
-import { parseIsoDate } from '@owlcms/tracker-core/utils';
+import { getDefaultMedalChampionship, parseIsoDate, teamPointLiftsForChampionship } from '@owlcms/tracker-core/utils';
+import { championshipScore } from '$lib/server/championship-scores.js';
+import { imwaPoints } from '$lib/server/imwa-points.js';
 import { pageTexts } from '$lib/server/plugin-texts.js';
 import { TEXTS } from './texts.js';
+import { buildHeaders as buildAthleteHeaders, teamAthleteFromDatabase } from '../team-scoreboard/helpers.data.js';
+import { TEXTS as EXPORT_TEXTS } from '../team-scoreboard/texts.js';
 
 const rankingsCache = new Map();
 registerCache(rankingsCache);
 
 const SECTION_CONFIG = {
-	M: { type: 'M', variant: 'men', label: 'Men' },
-	F: { type: 'F', variant: 'women', label: 'Women' },
-	MF: { type: 'MF', variant: 'mixed', label: 'Mixed' }
+	M: { type: 'M', variant: 'men', label: 'Men', labelKey: 'Gender.Men' },
+	F: { type: 'F', variant: 'women', label: 'Women', labelKey: 'Gender.Women' },
+	MF: { type: 'MF', variant: 'mixed', label: 'Mixed', labelKey: 'Gender.Mixed' }
 };
 
 const DEFAULT_PAGE_SIZE = 10;
@@ -90,45 +92,22 @@ function resolveSinclairYearOption(optionValue, competitionYear) {
 	return normalizeSinclairYear(parsedYear, competitionYear);
 }
 
-function getCompetitionDate(databaseState) {
-	return parseIsoDate(databaseState?.competition?.competitionDate);
-}
-
-function calculateAge(athlete, competitionDate) {
-	if (!competitionDate) {
+/** As in OWLCMS, the age that the athlete reaches in the year of the competition */
+function calculateAge(athlete, databaseState) {
+	const birthYear = parseIsoDate(athlete?.fullBirthDate)?.getUTCFullYear() ?? Number(athlete?.yearOfBirth);
+	if (!(birthYear > 0)) {
 		return 0;
 	}
-
-	const birthDate = parseIsoDate(athlete?.fullBirthDate);
-	if (!birthDate) {
-		return 0;
-	}
-
-	let age = competitionDate.getUTCFullYear() - birthDate.getUTCFullYear();
-	const beforeBirthday =
-		competitionDate.getUTCMonth() < birthDate.getUTCMonth() ||
-		(competitionDate.getUTCMonth() === birthDate.getUTCMonth() && competitionDate.getUTCDate() < birthDate.getUTCDate());
-
-	if (beforeBirthday) {
-		age -= 1;
-	}
-
-	return Math.max(age, 0);
+	const competitionYear = parseIsoDate(databaseState?.competition?.competitionDate)?.getUTCFullYear() ?? new Date().getFullYear();
+	return Math.max(competitionYear - birthYear, 0);
 }
 
 function buildCategoryCodeMap(databaseState) {
 	const categoryCodeToChampionshipName = new Map();
-	const activeChampionshipNames = [];
-	const activeChampionshipSet = new Set();
 
 	for (const ageGroup of databaseState?.ageGroups || []) {
 		if (!ageGroup?.active || !ageGroup?.championshipName) {
 			continue;
-		}
-
-		if (!activeChampionshipSet.has(ageGroup.championshipName)) {
-			activeChampionshipSet.add(ageGroup.championshipName);
-			activeChampionshipNames.push(ageGroup.championshipName);
 		}
 
 		for (const category of ageGroup.categories || []) {
@@ -138,7 +117,7 @@ function buildCategoryCodeMap(databaseState) {
 		}
 	}
 
-	return { categoryCodeToChampionshipName, activeChampionshipNames };
+	return categoryCodeToChampionshipName;
 }
 
 function buildDoneSessionSet(databaseState) {
@@ -230,7 +209,16 @@ function getPrimaryRank(participation, rankKey) {
 	}
 }
 
+/** The order in which the athletes of a team count: the finished sessions first, then the most points */
 function comparePointCandidates(left, right) {
+	if (left.groupDone !== right.groupDone) {
+		return left.groupDone ? -1 : 1;
+	}
+
+	if (right.points.score !== left.points.score) {
+		return right.points.score - left.points.score;
+	}
+
 	if (left.primaryRank !== right.primaryRank) {
 		return left.primaryRank - right.primaryRank;
 	}
@@ -319,67 +307,34 @@ function selectCandidates(candidates, sectionType, championship) {
 	return selected;
 }
 
-function buildPointValues(candidate, championship) {
-	const teamPoints1st = parseNumber(championship?.teamPoints1st) || 28;
-	const teamPoints2nd = parseNumber(championship?.teamPoints2nd) || 25;
-	const teamPoints3rd = parseNumber(championship?.teamPoints3rd) || 23;
-	const teamMember = true;
-
-	const snatchPoints = calculateTeamPoints(candidate.participation?.snatchRank, candidate.bestSnatch, teamMember, teamPoints1st, teamPoints2nd, teamPoints3rd);
-	const cjPoints = calculateTeamPoints(candidate.participation?.cleanJerkRank, candidate.bestCleanJerk, teamMember, teamPoints1st, teamPoints2nd, teamPoints3rd);
-	const totalPoints = calculateTeamPoints(candidate.participation?.totalRank, candidate.total, teamMember, teamPoints1st, teamPoints2nd, teamPoints3rd);
-
-	return {
-		snatchPoints,
-		cjPoints,
-		totalPoints,
-		combinedPoints: snatchPoints + cjPoints + totalPoints
-	};
+/** Whether the snatch, the clean & jerk and the total give points: the placings counted in the championship, or only the total */
+function getPointLifts(championship, databaseState, onlyTotalPoints) {
+	return onlyTotalPoints
+		? { snatch: false, cleanJerk: false, total: true }
+		: teamPointLiftsForChampionship(championship, getDefaultMedalChampionship(databaseState));
 }
 
-function computeScoreMetric(athlete, scoreSystem, competitionDate, scoringConfig) {
-	const system = normalizeScoreSystem(scoreSystem);
-	const total = parseNumber(athlete?.total);
-	const bodyWeight = parseNumber(athlete?.bodyWeight || athlete?.presumedBodyWeight);
-	const gender = normalizeGender(athlete?.gender);
-	const age = calculateAge(athlete, competitionDate);
-	const {
-		sinclairYear,
-		smhfOverrideSinclairYear = DEFAULT_SMHF_SINCLAIR_YEAR,
-		smhfAgeFactorYear = DEFAULT_SMHF_AGE_FACTOR_YEAR
-	} = scoringConfig;
+/** The columns with the points of each lift; none if a single one gives points */
+function getPointColumns(candidates) {
+	const counts = (lift) => candidates.some(({ lifts }) => lifts[lift]);
+	const columns = [...(counts('snatch') ? ['snatchPoints'] : []), ...(counts('cleanJerk') ? ['cjPoints'] : []), ...(counts('total') ? ['totalPoints'] : [])];
+	return columns.length > 1 ? columns : [];
+}
 
-	if (total <= 0) {
-		return 0;
-	}
+/** The points that an athlete gives; `score` is their sum */
+function buildPointValues({ participation, bestSnatch, bestCleanJerk, total, lifts, isImwa }, championship, sectionType, imwa) {
+	const places = [parseNumber(championship?.teamPoints1st) || 28, parseNumber(championship?.teamPoints2nd) || 25, parseNumber(championship?.teamPoints3rd) || 23];
+	const placePoints = isImwa ? imwa.places(participation?.categoryCode, places) : places;
+	const pointsFor = (counts, rank, lift) => (counts ? calculateTeamPoints(rank, lift, true, ...placePoints) : 0);
 
-	switch (system) {
-		case 'BW_SINCLAIR':
-		case 'SINCLAIR':
-			return CalculateSinclair(total, bodyWeight, gender, sinclairYear);
-		case 'SMM':
-		case 'SMHF':
-			return CalculateSinclairMasters(total, bodyWeight, gender, age, smhfOverrideSinclairYear, smhfAgeFactorYear);
-		case 'Q_POINTS':
-		case 'QPOINTS':
-			return CalculateQPoints(total, bodyWeight, gender, 0);
-		case 'Q_MASTERS':
-		case 'QMASTERS':
-			return CalculateQPoints(total, bodyWeight, gender, age);
-		case 'GAMX':
-			return computeGamx(gender, bodyWeight, total, Variant.SENIOR, null);
-		case 'GAMX_M':
-		case 'GAMX_MASTERS':
-			return computeGamx(gender, bodyWeight, total, Variant.MASTERS, age);
-		case 'GAMX_A':
-		case 'CAT_GAMX':
-			return computeGamx(gender, bodyWeight, total, Variant.AGE_ADJUSTED, age);
-		case 'GAMX_U':
-			return computeGamx(gender, bodyWeight, total, Variant.U17, age);
-		case 'TOTAL':
-		default:
-			return total;
-	}
+	// The medals of the total can be for a score. As in OWLCMS, the mixed teams with members of their own always use the total.
+	const isExplicitMixed = sectionType === 'MF' && championship?.explicitMixedTeamMembers;
+	const totalRank = isExplicitMixed ? participation?.totalRank : participation?.categoryScoreRank ?? participation?.totalRank;
+
+	const snatchPoints = pointsFor(lifts.snatch, participation?.snatchRank, bestSnatch);
+	const cjPoints = pointsFor(lifts.cleanJerk, participation?.cleanJerkRank, bestCleanJerk);
+	const totalPoints = pointsFor(lifts.total, totalRank, total);
+	return { snatchPoints, cjPoints, totalPoints, score: snatchPoints + cjPoints + totalPoints };
 }
 
 function buildHeaders(locale) {
@@ -399,39 +354,44 @@ function buildHeaders(locale) {
 	};
 }
 
-function createCandidate(athlete, participation, championship, competitionDate, doneSessions, scoringConfig) {
+function createCandidate(athlete, participation, championship, sectionType, databaseState, doneSessions, scoringConfig, championshipLifts, imwa) {
 	const teamName = resolveTeamName(athlete);
 	if (!teamName || teamName.trim().toLowerCase() === 'unaffiliated') {
 		return null;
 	}
 
-	const bodyWeight = parseNumber(athlete?.bodyWeight || athlete?.presumedBodyWeight);
-	const total = parseNumber(athlete?.total);
-	const bestSnatch = parseNumber(athlete?.bestSnatch);
-	const bestCleanJerk = parseNumber(athlete?.bestCleanJerk);
-	const groupDone = athlete?.sessionName ? doneSessions.has(String(athlete.sessionName)) : false;
-
-	return {
+	const isImwa = imwa.applies(championship, athlete);
+	const candidate = {
 		athlete,
 		participation,
+		isImwa,
+		lifts: isImwa ? { snatch: false, cleanJerk: false, total: true } : championshipLifts,
 		teamName,
-		teamId: athlete?.team,
 		gender: normalizeGender(athlete?.gender),
-		bodyWeight,
-		total,
-		bestSnatch,
-		bestCleanJerk,
-		groupDone,
+		bodyWeight: parseNumber(athlete?.bodyWeight || athlete?.presumedBodyWeight),
+		total: parseNumber(athlete?.total),
+		bestSnatch: parseNumber(athlete?.bestSnatch),
+		bestCleanJerk: parseNumber(athlete?.bestCleanJerk),
+		groupDone: athlete?.sessionName ? doneSessions.has(String(athlete.sessionName)) : false,
 		sortName: `${athlete?.lastName || ''} ${athlete?.firstName || ''}`.trim(),
 		flagUrl: athlete?.flagUrl || athlete?.flagURL || getFlagUrl(teamName, true),
-		scoreMetric: computeScoreMetric(athlete, championship?.teamScoringSystem, competitionDate, scoringConfig),
-		mixedScoreMetric: computeScoreMetric(athlete, championship?.mixedTeamScoringSystem, competitionDate, scoringConfig),
 		primaryRank: getPrimaryRank(participation, 'TOTAL')
 	};
+	candidate.points = buildPointValues(candidate, championship, sectionType, imwa);
+
+	const isMixed = sectionType === 'MF';
+	const scoringSystem = isMixed ? championship?.mixedTeamScoringSystem : championship?.teamScoringSystem;
+	candidate.scoreMetric = scoringSystem
+		? championshipScore(normalizeScoreSystem(scoringSystem), { ...candidate, age: calculateAge(athlete, databaseState) }, {
+			...scoringConfig,
+			databaseState,
+			withoutTotal: (isMixed ? championship.mixedTeamScoresWithoutTotal : championship.teamScoresWithoutTotal) === true
+		})
+		: 0;
+	return candidate;
 }
 
-function buildSectionCandidates(databaseState, championshipName, championship, sectionType, categoryCodeToChampionshipName, doneSessions, scoringConfig) {
-	const competitionDate = getCompetitionDate(databaseState);
+function buildSectionCandidates(databaseState, championshipName, championship, sectionType, categoryCodeToChampionshipName, doneSessions, scoringConfig, championshipLifts, imwa) {
 	const candidates = [];
 
 	for (const athlete of databaseState?.athletes || []) {
@@ -445,32 +405,24 @@ function buildSectionCandidates(databaseState, championshipName, championship, s
 			continue;
 		}
 
-		let eligible = false;
-		if (sectionType === 'MF') {
-			eligible = championship?.explicitMixedTeamMembers ? participation.mixedTeamMember === true : participation.teamMember === true;
-		} else {
-			eligible = participation.teamMember === true;
-		}
-
+		const eligible = sectionType === 'MF' && championship?.explicitMixedTeamMembers
+			? participation.mixedTeamMember === true
+			: participation.teamMember === true;
 		if (!eligible) {
 			continue;
 		}
 
-		const candidate = createCandidate(athlete, participation, championship, competitionDate, doneSessions, scoringConfig);
-		if (!candidate) {
-			continue;
+		const candidate = createCandidate(athlete, participation, championship, sectionType, databaseState, doneSessions, scoringConfig, championshipLifts, imwa);
+		if (candidate) {
+			candidates.push(candidate);
 		}
-
-		candidate.scoreMetric = sectionType === 'MF'
-			? candidate.mixedScoreMetric
-			: computeScoreMetric(athlete, championship?.teamScoringSystem, competitionDate, scoringConfig);
-		candidates.push(candidate);
 	}
 
 	return candidates;
 }
 
-function buildTeamRows(sectionCandidates, sectionType, championship, mode, onlyTotalPoints = false) {
+/** The teams in winning order. `counted` has the athletes who make up the points or the confirmed score. */
+function buildTeamRows(sectionCandidates, sectionType, championship, mode) {
 	const teamMap = new Map();
 
 	for (const candidate of sectionCandidates) {
@@ -489,37 +441,21 @@ function buildTeamRows(sectionCandidates, sectionType, championship, mode, onlyT
 		const scoreOrder = [...candidates].sort(compareScoreCandidates);
 
 		if (mode === 'points') {
-			const selectedCandidates = selectCandidates(pointOrder, sectionType, championship);
-			const doneSelectedCount = selectedCandidates.filter((candidate) => candidate.groupDone).length;
-			const pointTotals = selectedCandidates.reduce((totals, candidate) => {
-				if (!candidate.groupDone) {
-					return totals;
-				}
-
-				const values = buildPointValues(candidate, championship);
-				totals.snatchPoints += values.snatchPoints;
-				totals.cjPoints += values.cjPoints;
-				totals.totalPoints += values.totalPoints;
-				totals.confirmedPoints += onlyTotalPoints || !championship?.snatchCJTotalMedals ? values.totalPoints : values.combinedPoints;
-				return totals;
-			}, {
-				snatchPoints: 0,
-				cjPoints: 0,
-				totalPoints: 0,
-				confirmedPoints: 0
-			});
+			const counted = selectCandidates(pointOrder, sectionType, championship).filter((candidate) => candidate.groupDone);
+			const sum = (field) => counted.reduce((total, candidate) => total + candidate.points[field], 0);
+			const confirmedPoints = sum('score');
 
 			rows.push({
 				teamName,
 				flagUrl: candidates[0]?.flagUrl || null,
-				countNumerator: doneSelectedCount,
+				countNumerator: counted.length,
 				countDenominator,
-				isMultiMedals: championship?.snatchCJTotalMedals === true,
-				confirmedPoints: pointTotals.confirmedPoints,
-				snatchPoints: pointTotals.snatchPoints,
-				cjPoints: pointTotals.cjPoints,
-				totalPoints: pointTotals.totalPoints,
-				sortValue: pointTotals.confirmedPoints,
+				confirmedPoints,
+				snatchPoints: sum('snatchPoints'),
+				cjPoints: sum('cjPoints'),
+				totalPoints: sum('totalPoints'),
+				sortValue: confirmedPoints,
+				counted,
 				stableName: teamName
 			});
 			continue;
@@ -540,6 +476,7 @@ function buildTeamRows(sectionCandidates, sectionType, championship, mode, onlyT
 			liveScore,
 			confirmedScore,
 			sortValue: confirmedScore,
+			counted: confirmedSelected,
 			stableName: teamName
 		});
 	}
@@ -558,7 +495,6 @@ function buildTeamRows(sectionCandidates, sectionType, championship, mode, onlyT
 			flagUrl: null,
 			countNumerator: 0,
 			countDenominator: 0,
-			isMultiMedals: championship?.snatchCJTotalMedals === true,
 			confirmedPoints: 0,
 			snatchPoints: 0,
 			cjPoints: 0,
@@ -577,7 +513,7 @@ function buildTeamRows(sectionCandidates, sectionType, championship, mode, onlyT
 	}));
 }
 
-function buildPagesForSection(sectionRows, championshipName, sectionType, locale, options) {
+function buildPagesForSection({ rows: sectionRows, championshipName, sectionType, sectionLabel, mode, pointColumns }, headers, options) {
 	if (sectionRows.length === 0) {
 		return [];
 	}
@@ -587,9 +523,6 @@ function buildPagesForSection(sectionRows, championshipName, sectionType, locale
 	const teamLimit = Math.max(0, parseNumber(options?.teamLimit) || 0);
 	const limitedRows = teamLimit > 0 ? sectionRows.slice(0, teamLimit) : sectionRows;
 	const pageCount = Math.ceil(limitedRows.length / pageSize);
-	const mode = sectionRows[0]?.liveScore != null ? 'score' : 'points';
-	const sectionLabel = `${championshipName} ${sectionInfo.label}`;
-	const headers = buildHeaders(locale);
 
 	return Array.from({ length: pageCount }, (_, pageIndex) => ({
 		pageKey: `${championshipName}-${sectionType}-${pageIndex + 1}`,
@@ -601,32 +534,83 @@ function buildPagesForSection(sectionRows, championshipName, sectionType, locale
 		pageCount,
 		headers,
 		mode,
-		onlyTotalPoints: options?.onlyTotalPoints === true,
-		rows: limitedRows.slice(pageIndex * pageSize, (pageIndex + 1) * pageSize)
+		pointColumns,
+		rows: limitedRows.slice(pageIndex * pageSize, (pageIndex + 1) * pageSize).map(({ counted, ...row }) => row)
 	}));
 }
 
-function hasMixedConfiguration(championship) {
-	return Boolean(
-		championship?.mixedTeamEnabled ||
-		championship?.explicitMixedTeamMembers ||
-		championship?.mixedTeamScoringSystem ||
-		positiveCap(championship?.mixedBestN) != null ||
-		positiveCap(championship?.mixedMensBestN) != null ||
-		positiveCap(championship?.mixedWomensBestN) != null
-	);
+/** The rankings that a championship has: its men's and women's teams, its mixed teams, or both */
+function getSectionTypes(championship) {
+	return [
+		...(championship?.genderedTeamsEnabled !== false ? ['M', 'F'] : []),
+		...(championship?.mixedTeamEnabled === true ? ['MF'] : [])
+	];
+}
+
+function readScoringConfig(options, databaseState) {
+	const competitionSinclairYear = getCompetitionSinclairYear(databaseState);
+	return {
+		sinclairYear: competitionSinclairYear,
+		smhfOverrideSinclairYear: resolveSinclairYearOption(options?.smhfOverrideSinclairYear, competitionSinclairYear, DEFAULT_SMHF_SINCLAIR_YEAR),
+		smhfAgeFactorYear: normalizeMastersAgeFactorYear(options?.smhfAgeFactorYear, DEFAULT_SMHF_AGE_FACTOR_YEAR)
+	};
+}
+
+const readOnlyTotalPoints = (options) => options?.onlyTotalPoints === true || String(options?.onlyTotalPoints).toLowerCase() === 'true';
+
+/**
+ * The active championships that are selected, or all of them when none is. A selection that was saved for another competition,
+ * and has none of the championships of this one, shows no checked box in the settings: it is the same as no selection.
+ */
+function selectChampionships(options, databaseState) {
+	const active = activeChampionshipNames(databaseState);
+	const filter = parseChampionshipFilter(options?.championships);
+	const selected = filter ? active.filter((name) => filter.has(name)) : [];
+	return selected.length > 0 ? selected : active;
+}
+
+/** The rankings of the men's, women's and mixed teams of each championship, with all the teams */
+function buildSections(databaseState, options, scoringConfig, locale) {
+	const categoryCodeToChampionshipName = buildCategoryCodeMap(databaseState);
+	const doneSessions = buildDoneSessionSet(databaseState);
+	const translations = competitionHub.getTranslations({ locale });
+	const imwa = imwaPoints(databaseState);
+	const sections = [];
+
+	for (const championshipName of selectChampionships(options, databaseState)) {
+		const championship = databaseState.championshipMap[championshipName];
+		if (!championship) {
+			continue;
+		}
+
+		const lifts = getPointLifts(championship, databaseState, readOnlyTotalPoints(options));
+		for (const sectionType of getSectionTypes(championship)) {
+			const candidates = buildSectionCandidates(databaseState, championshipName, championship, sectionType, categoryCodeToChampionshipName, doneSessions, scoringConfig, lifts, imwa);
+			if (candidates.length === 0) {
+				continue;
+			}
+
+			const mode = getScoreMode(sectionType, championship);
+			const { label, labelKey } = SECTION_CONFIG[sectionType];
+			sections.push({
+				championshipName,
+				sectionType,
+				sectionLabel: `${championshipName} ${translations?.[labelKey] || label}`,
+				mode,
+				pointColumns: mode === 'points' ? getPointColumns(candidates) : [],
+				rows: buildTeamRows(candidates, sectionType, championship, mode)
+			});
+		}
+	}
+
+	return sections;
 }
 
 export function getScoreboardData(_fopName = '*', options = {}) {
 	const databaseState = competitionHub.getDatabaseState();
 	const locale = options?.lang || options?.language || 'en';
 	const headers = buildHeaders(locale);
-	const competitionSinclairYear = getCompetitionSinclairYear(databaseState);
-	const scoringConfig = {
-		sinclairYear: competitionSinclairYear,
-		smhfOverrideSinclairYear: resolveSinclairYearOption(options?.smhfOverrideSinclairYear, competitionSinclairYear, DEFAULT_SMHF_SINCLAIR_YEAR),
-		smhfAgeFactorYear: normalizeMastersAgeFactorYear(options?.smhfAgeFactorYear, DEFAULT_SMHF_AGE_FACTOR_YEAR)
-	};
+	const scoringConfig = readScoringConfig(options, databaseState);
 
 	if (!databaseState?.athletes || !databaseState?.championshipMap) {
 		return {
@@ -643,7 +627,7 @@ export function getScoreboardData(_fopName = '*', options = {}) {
 				sweepDurationMs: Math.max(200, parseNumber(options?.sweepDurationMs) || 1200),
 				championships: [],
 				teamLimit: Math.max(0, parseNumber(options?.teamLimit) || 0),
-				onlyTotalPoints: options?.onlyTotalPoints === true || String(options?.onlyTotalPoints).toLowerCase() === 'true'
+				onlyTotalPoints: readOnlyTotalPoints(options)
 			},
 			pages: []
 		};
@@ -657,7 +641,7 @@ export function getScoreboardData(_fopName = '*', options = {}) {
 		sweepDurationMs: Math.max(200, parseNumber(options?.sweepDurationMs) || 1200),
 		championships: parseChampionshipFilter(options?.championships),
 		teamLimit: Math.max(0, parseNumber(options?.teamLimit) || 0),
-		onlyTotalPoints: options?.onlyTotalPoints === true || String(options?.onlyTotalPoints).toLowerCase() === 'true'
+		onlyTotalPoints: readOnlyTotalPoints(options)
 	};
 
 	const cacheKey = JSON.stringify({
@@ -681,44 +665,9 @@ export function getScoreboardData(_fopName = '*', options = {}) {
 		return rankingsCache.get(cacheKey);
 	}
 
-	const { categoryCodeToChampionshipName, activeChampionshipNames } = buildCategoryCodeMap(databaseState);
-	const doneSessions = buildDoneSessionSet(databaseState);
-	const selectedChampionshipNames = normalizedOptions.championships
-		? activeChampionshipNames.filter((name) => normalizedOptions.championships.has(name))
-		: activeChampionshipNames;
-
-	const pages = [];
-
-	for (const championshipName of selectedChampionshipNames) {
-		const championship = databaseState.championshipMap[championshipName];
-		if (!championship) {
-			continue;
-		}
-
-		for (const sectionType of ['M', 'F']) {
-			const candidates = buildSectionCandidates(databaseState, championshipName, championship, sectionType, categoryCodeToChampionshipName, doneSessions, scoringConfig);
-			if (candidates.length === 0) {
-				continue;
-			}
-
-			const mode = getScoreMode(sectionType, championship);
-			const rows = buildTeamRows(candidates, sectionType, championship, mode, normalizedOptions.onlyTotalPoints);
-			pages.push(...buildPagesForSection(rows, championshipName, sectionType, locale, normalizedOptions));
-		}
-
-		if (!hasMixedConfiguration(championship)) {
-			continue;
-		}
-
-		const mixedCandidates = buildSectionCandidates(databaseState, championshipName, championship, 'MF', categoryCodeToChampionshipName, doneSessions, scoringConfig);
-		if (mixedCandidates.length === 0) {
-			continue;
-		}
-
-		const mixedMode = getScoreMode('MF', championship);
-		const mixedRows = buildTeamRows(mixedCandidates, 'MF', championship, mixedMode, normalizedOptions.onlyTotalPoints);
-		pages.push(...buildPagesForSection(mixedRows, championshipName, 'MF', locale, normalizedOptions));
-	}
+	const selectedChampionshipNames = selectChampionships(options, databaseState);
+	const pages = buildSections(databaseState, options, scoringConfig, locale)
+		.flatMap((section) => buildPagesForSection(section, headers, normalizedOptions));
 
 	const result = {
 		scoreboardName: 'Team Rankings',
@@ -744,6 +693,97 @@ export function getScoreboardData(_fopName = '*', options = {}) {
 
 	rankingsCache.set(cacheKey, result);
 	return result;
+}
+
+function usesGamx(championship) {
+	return [championship?.teamScoringSystem, championship?.mixedTeamScoringSystem].some((system) => normalizeScoreSystem(system).includes('GAMX'));
+}
+
+/** The columns of the page for a section, as a table for Excel */
+function buildExcelTable({ sectionLabel, mode, pointColumns, rows }, headers) {
+	const columns = [['rank'], ['team', 'teamName'], ['count']];
+	if (mode === 'score') {
+		columns.push(['liveScore'], ['confirmedScore']);
+	} else {
+		columns.push(...pointColumns.map((column) => [column]), ['confirmedPoints']);
+	}
+
+	return {
+		title: sectionLabel,
+		headers: columns.map(([header]) => headers[header]),
+		formats: columns.map((_, index) => (index < 3 ? null : mode === 'score' ? '0.00' : '0')),
+		rows: rows.map((row) => columns.map(([header, field = header]) => (field === 'count' ? `${row.countNumerator} / ${row.countDenominator}` : row[field])))
+	};
+}
+
+/** The teams in winning order, each with the athletes who make up its points or its confirmed score */
+function buildAthleteSection({ sectionLabel, mode, pointColumns, rows }) {
+	const scoresOf = (values, score) => ({ ...Object.fromEntries(pointColumns.map((column) => [column, values[column]])), score });
+
+	return {
+		title: sectionLabel,
+		format: mode === 'score' ? '0.00' : '0',
+		teams: rows.map((row) => ({
+			teamName: row.teamName,
+			scores: scoresOf(row, mode === 'score' ? row.confirmedScore : row.confirmedPoints),
+			athletes: row.counted.map((candidate) => ({
+				...teamAthleteFromDatabase(candidate.athlete),
+				teamName: candidate.teamName,
+				gender: candidate.gender,
+				// an athlete can have another category in another championship
+				category: String(candidate.participation.categoryCode || '').replace(/_/g, ' '),
+				bestSnatch: candidate.bestSnatch,
+				bestCleanJerk: candidate.bestCleanJerk,
+				displayTotal: candidate.total,
+				includedInTeamScore: true,
+				scores: scoresOf(candidate.points, mode === 'score' ? candidate.scoreMetric : candidate.points.score)
+			}))
+		}))
+	};
+}
+
+/** One Excel file with the rankings of all the teams, the athletes who count grouped by team, and one row for each of them */
+async function exportResults(options) {
+	const databaseState = competitionHub.getDatabaseState();
+	const locale = options.lang || options.language || 'en';
+
+	// OWLCMS only sends the GAMX tables when they are asked for. The page asks for them, but it may never have been opened.
+	if (Object.values(databaseState?.championshipMap || {}).some(usesGamx) && !(await competitionHub.ensurePluginPreconditions(['gamx_zip']))) {
+		return { success: false, error: 'no_gamx', message: waitingMessage(locale) };
+	}
+
+	const sections = databaseState?.athletes && databaseState.championshipMap
+		? buildSections(databaseState, options, readScoringConfig(options, databaseState), locale)
+		: [];
+	if (sections.length === 0) {
+		return { success: false, error: 'no_data', message: messageText('NoTeamResults') };
+	}
+
+	const translations = competitionHub.getTranslations({ locale }) || {};
+	const headers = buildHeaders(locale);
+	const athleteHeaders = buildAthleteHeaders(translations, locale);
+	const athleteSections = sections.map(buildAthleteSection);
+	const scoreColumns = [
+		...['snatchPoints', 'cjPoints', 'totalPoints'].filter((key) => sections.some(({ pointColumns }) => pointColumns.includes(key))).map((key) => ({ key, header: headers[key] })),
+		{ key: 'score', header: sections.every(({ mode }) => mode === 'points') ? headers.confirmedPoints : athleteHeaders.score }
+	];
+	const athleteRows = athleteSections.flatMap(({ title, format, teams }) => teams.flatMap(({ athletes }) => athletes.map((athlete) => ({ title, format, athlete }))));
+
+	return excelFile('Team_Rankings', (workbook) => {
+		const addSheet = (key, english = EXPORT_TEXTS[key]) => workbook.addWorksheet(sheetName(translations[key] || english));
+		writeTeamTables(addSheet('Tracker.Card.team-rankings.name', 'Team Rankings'), sections.map((section) => buildExcelTable(section, headers)));
+		writeGroupedSheet(addSheet('Tracker.TeamExport.ScoreboardFormat'), athleteSections, athleteHeaders, scoreColumns);
+		writeAthleteSheet(addSheet('Tracker.TeamExport.FlatFormat'), athleteRows, athleteHeaders, scoreColumns, {
+			sectionHeader: translations.Championship || 'Championship',
+			genderHeader: translations.Gender || 'Gender'
+		});
+	});
+}
+
+/** The actions of the settings dialog */
+export async function handleAction({ action, options = {} }) {
+	if (action === 'exportResults') return exportResults(options);
+	return { success: false, error: 'unknown_action', message: `Unknown action: ${action}` };
 }
 
 export default getScoreboardData;
