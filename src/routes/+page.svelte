@@ -527,44 +527,6 @@
       + `built ${versionInfo.builtAt || 'unknown'}`
     : '';
 
-  /**
-   * Open an export page (e.g., team-export) in a new tab with current options
-   * @param {string} type - The scoreboard type (e.g., 'team-scoreboard')
-   * @param {string} fop - The FOP name
-   */
-  function openExportPage(type, fop) {
-    const options = optionsFor(type, fop);
-    const params = new URLSearchParams();
-    
-    // Find the scoreboard config
-    const scoreboard = data.scoreboards.find(s => s.type === type);
-    
-    // Find the export page key from config.pages
-    const exportPageKey = scoreboard?.config?.pages?.find(p => p.component === 'page-export.svelte')?.key;
-    if (!exportPageKey) {
-      showToast('Export page not configured for this scoreboard', 'error');
-      return;
-    }
-    
-    // Add FOP parameter
-    if (fop && scoreboard?.fopRequired !== false) {
-      params.append('fop', fop);
-    }
-    
-    // Add all configured options to URL, except secrets
-    Object.entries(options).forEach(([key, value]) => {
-      const option = scoreboard?.options?.find((item) => item.key === key);
-      if (option?.type === 'password') return;
-      if (value !== undefined && value !== null && (value !== '' || option?.type === 'select')) {
-        params.append(urlName(key), value);
-      }
-    });
-    
-    const url = `/${type}/${exportPageKey}?${params.toString()}`;
-    window.open(url, '_blank', 'noopener,noreferrer');
-    closeModal();
-  }
-
   onMount(() => {
     if (!browser) return;
     initColorScheme();
@@ -1523,21 +1485,9 @@
                 on:click={() => runModalAction(actionDef)}
                 title={actionDef.title || actionDef.label}
               >
-                {actionDef.label}
+                {getModalText(modalScoreboard, actionDef.action, actionDef.label)}
               </button>
             {/each}
-            {#if modalScoreboard?.config?.pages?.some((page) => page.component === 'page-export.svelte')}
-              {#each dialogPlatforms as fop (fop)}
-                <button
-                  type="button"
-                  class="lumo-btn lumo-btn-secondary"
-                  on:click={() => openExportPage(modalScoreboard.type, fop)}
-                  title={t('Tracker.Home.ExportHelp')}
-                >
-                  {getModalText(modalScoreboard, 'exportResults', t('Tracker.Home.ExportResults'))}{platformSuffix(fop)}
-                </button>
-              {/each}
-            {/if}
           </div>
 
           <div class="lumo-dialog-footer-end">

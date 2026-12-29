@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
 import { inheritCoreConfig, isCore, pageTypes } from '../src/lib/server/plugin-delegation.js';
-import { scoreboardRegistry } from '../src/lib/server/scoreboard-registry.js';
 
 const core = {
 	name: 'Core',
@@ -42,14 +41,7 @@ describe('instance of a core', () => {
 });
 
 describe('additional pages of the other plugins', () => {
-	it('keep the short address, and are also under the name of the plugin', async () => {
-		expect(pageTypes('team-scoreboard', 'team-export')).toEqual(['team-export', 'team-scoreboard/team-export']);
-		await scoreboardRegistry.initialize();
-		for (const type of ['team-export', 'team-scoreboard/team-export']) {
-			const page = scoreboardRegistry.getScoreboard(type);
-			expect(page.type).toBe(type);
-			expect(page.config.pageComponent).toBe('page-export.svelte');
-			expect(page.parentType).toBe('team-scoreboard');
-		}
+	it('keep the short address, and are also under the name of the plugin', () => {
+		expect(pageTypes('board', 'more')).toEqual(['more', 'board/more']);
 	});
 });

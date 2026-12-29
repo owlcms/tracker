@@ -18,6 +18,8 @@
 
 import { competitionHub, logger } from '@owlcms/tracker-core';
 import { waitingMessage } from '$lib/server/home-page-texts.js';
+import { messageText } from '$lib/message-texts.js';
+import { excelFile, numberCell, sheetName, writeAthleteSheet, writeGroupedSheet, writeTeamTables } from '$lib/server/excel-export.js';
 import { 
 	parseFormattedNumber, 
 	getFlagUrl,
@@ -55,7 +57,9 @@ import {
 	Variant
 } from '@owlcms/tracker-core/scoring';
 
-export { TEXTS } from './texts.js';
+import { TEXTS } from './texts.js';
+
+export { TEXTS };
 
 // Re-export utilities and scoring functions for derivative plugins (from tracker-core)
 export { parseFormattedNumber };
@@ -1157,11 +1161,6 @@ function getAthleteMembership(athlete) {
 	return '';
 }
 
-function getAthleteBodyWeight(athlete) {
-	const bodyWeight = parseFormattedNumber(athlete?.bodyWeight);
-	return bodyWeight > 0 ? bodyWeight : '';
-}
-
 /**
  * Apply scoring computation to an array of athletes
  * @param {Array} athletes - Array of TeamAthletes with raw values
@@ -1657,33 +1656,13 @@ export function getScoreboardData(fopName = 'A', options = {}) {
 	const language = options.lang || options.language || 'no';
 	const translations = competitionHub.getTranslations({ locale: language });
 	const learningMode = process.env.LEARNING_MODE === 'true' ? 'enabled' : 'disabled';
-	const competitionSinclairYear = getCompetitionSinclairYear(databaseState);
-	const scoringConfig = {
-		sinclairYear: competitionSinclairYear,
-		smhfOverrideSinclairYear: resolveSinclairYearOption(options.smhfOverrideSinclairYear, competitionSinclairYear, DEFAULT_SMHF_SINCLAIR_YEAR),
-		smhfAgeFactorYear: normalizeMastersAgeFactorYear(options.smhfAgeFactorYear, DEFAULT_SMHF_AGE_FACTOR_YEAR)
-	};
+	const scoringConfig = readScoringConfig(options, databaseState);
 	
 	// enforceBombout: fallback to false if extension doesn't define it
 	const enforceBombout = options.enforceBombout ?? false;
 	
-	// Options are the single source of truth (config defaults + URL overrides, applied by the API layer)
-	const includeAllAthletes = options.allAthletes === true || options.allAthletes === 'true';
+	const { includeAllAthletes, topCounts } = readTeamSizes(options);
 	const exportOnlyScoringAthletes = options.exportOnlyScoringAthletes !== false && options.exportOnlyScoringAthletes !== 'false';
-	
-	// Top score counts (from options, which already have config defaults applied)
-	// When includeAllAthletes is true, use 10 for all counts (effectively includes everyone)
-	const topCounts = includeAllAthletes ? {
-		topM: 10,
-		topF: 10,
-		topMFm: 10,
-		topMFf: 10
-	} : {
-		topM: parseInt(options.topM, 10) || 4,
-		topF: parseInt(options.topF, 10) || 4,
-		topMFm: parseInt(options.topMFm, 10) || 2,
-		topMFf: parseInt(options.topMFf, 10) || 2
-	};
 	logger.debug(`[TeamScoreboard] includeAllAthletes=${includeAllAthletes}, topCounts: M=${topCounts.topM}, F=${topCounts.topF}, MFm=${topCounts.topMFm}, MFf=${topCounts.topMFf}`);
 	const sessionStatus = competitionHub.getSessionStatus({ fopName });
 
@@ -1765,32 +1744,7 @@ export function getScoreboardData(fopName = 'A', options = {}) {
 		return args.reduce((str, arg, i) => str.replace(`{${i}}`, arg), template);
 	};
 
-	// Build headers from translations (all from OWLCMS, using Tracker.* keys for new ones)
-	const headers = {
-		order: translations['Tracker.Order'] || translations.Start || translations.Order || 'Order',
-		membership: translations['Results.Membership'] || translations.Membership || 'Membership',
-		name: translations.Name || 'Name',
-		category: translations.Category || 'Cat.',
-		bodyWeight: translations['Results.BodyWeight'] || translations['Scoreboard.BodyWeight'] || translations.BodyWeight || 'B.W.',
-		birth: translations['Scoreboard.Birth'] || translations.Birth || 'Born',
-		team: translations.Team || 'Team',
-		snatch: translations.Snatch || 'Snatch',
-		cleanJerk: translations.Clean_and_Jerk || 'Clean & Jerk',
-		total: translations['Scoreboard.Total'] || translations.TOTAL || 'Total',
-		score: translations.Score || 'Score',
-		best: translations.Best || '✔',
-		rank: translations.Rank || 'Rank',
-		session: translations['Tracker.Session'] || translations.Session || 'Session',
-		scoringSystem: translations['Tracker.ScoringSystem'] || translations.ScoringSystems || 'Scoring System',
-		// Translation templates for top scores labels
-		topMScores: translations['Tracker.TopNScores'] || 'top {0} scores',
-		topMFScores: translations['Tracker.TopNPlusNScores'] || 'top {0}+{1} scores',
-		totalNextS: translations['Tracker.TotalNextScore'] || 'Total Next S',
-		scoreNextS: translations['Tracker.ScoreNextScore'] || 'Score Next S',
-		waitingForData: waitingMessage(language),
-		noCompetitionData: waitingMessage(language),
-		noAthleteLifting: translations['Tracker.NoAthleteLifting'] || 'No athlete currently lifting'
-	};
+	const headers = buildHeaders(translations, language);
 
 	// Early return for waiting states - but only if we have NO data at all
 	// If we have database data, show it even without an active session
@@ -1980,7 +1934,7 @@ export function getScoreboardData(fopName = 'A', options = {}) {
 	// When true (IWF rule), athletes who fail all 3 attempts in snatch or C&J get total=0
 	
 	// Build session athletes map by key (for merging)
-	const sessionAthletesByKey = new Map();
+	const liveByKey = new Map();
 	
 	// Only use session athletes if we have an active session
 	if (hasActiveSession) {
@@ -1989,96 +1943,26 @@ export function getScoreboardData(fopName = 'A', options = {}) {
 			.forEach(sessionAthlete => {
 				const athleteKey = normalizeKey(sessionAthlete.athleteKey ?? sessionAthlete.key);
 				if (athleteKey) {
-					sessionAthletesByKey.set(athleteKey, sessionAthlete);
+					liveByKey.set(athleteKey, { athlete: sessionAthlete, liftType, liftingOrder: liftingOrderMap.get(athleteKey) ?? null });
 				}
 			});
 		// DEBUG: Log first few session keys to compare with database keys
-		const sessionKeys = Array.from(sessionAthletesByKey.keys()).slice(0, 3);
+		const sessionKeys = Array.from(liveByKey.keys()).slice(0, 3);
 		logger.warn(`[Team DEBUG] Session athlete keys (first 3): ${JSON.stringify(sessionKeys)}`);
 	} else {
 		logger.warn(`[Team DEBUG] hasActiveSession is FALSE, platformState=${platformState}`);
 	}
 	
-	// Process ALL database athletes - use session data if available, else database data
-	const allTeamAthletes = [];
-	
-	logger.debug(`[Team helpers] Database has ${databaseState?.athletes?.length || 0} athletes, session has ${sessionAthletesByKey.size} athletes`);
-	
-	if (databaseState?.athletes && Array.isArray(databaseState.athletes)) {
-		// DEBUG: Log first few database keys
-		const dbKeys = databaseState.athletes.slice(0, 3).map(a => normalizeKey(a.key));
-		logger.warn(`[Team DEBUG] Database athlete keys (first 3): ${JSON.stringify(dbKeys)}`);
-		
-		for (const dbAthlete of databaseState.athletes) {
-			const athleteKey = normalizeKey(dbAthlete.key);
-			if (!athleteKey) {
-				logger.debug(`[Team helpers] Skipping athlete with no key:`, dbAthlete?.lastName);
-				continue;
-			}
-			
-			// Check if this athlete is in the current session
-			const sessionAthlete = sessionAthletesByKey.get(athleteKey);
-			
-			if (sessionAthlete) {
-				// DEBUG: Check if classname is present in session athlete
-				if (sessionAthlete.classname && sessionAthlete.classname !== '') {
-					logger.warn(`[Team DEBUG] Session athlete ${sessionAthlete.fullName} has classname: "${sessionAthlete.classname}", liftingOrder: ${liftingOrderMap.get(athleteKey)}`);
-				}
-				// Athlete is in current session - use session data (has live updates)
-				const wrapped = teamAthleteFromSession(sessionAthlete, {
-					liftType,
-					liftingOrder: liftingOrderMap.get(athleteKey) ?? null,
-					bodyWeight: dbAthlete.bodyWeight || sessionAthlete.bodyWeight || 0,
-					includeCjDeclaration
-					// NOTE: enforceBombout and scoringSystem are applied in Layer 2.5 (applyScoring)
-				});
-				allTeamAthletes.push(wrapped);
-			} else {
-				// Athlete is NOT in current session - use database data
-				const wrapped = teamAthleteFromDatabase(dbAthlete, {
-					liftingOrder: null, // Not in current lifting order
-					includeCjDeclaration
-					// NOTE: enforceBombout and scoringSystem are applied in Layer 2.5 (applyScoring)
-				});
-				if (wrapped) {
-					allTeamAthletes.push(wrapped);
-				} else {
-					logger.debug(`[Team helpers] teamAthleteFromDatabase returned null for:`, dbAthlete?.lastName);
-				}
-			}
-		}
-	}
-	
-	logger.debug(`[Team helpers] Built ${allTeamAthletes.length} team athletes from database`);
-	
+	const allTeamAthletes = mergeTeamAthletes(databaseState, liveByKey, includeCjDeclaration);
+
 	// =========================================================================
 	// LAYER 2.5: Apply scoring (bombout rule + score computation)
 	// This is where enforceBombout is applied to convert raw values to actual/display
 	// =========================================================================
-	const scoringContext = {
-		enforceBombout,
-		scoringSystem,
-		scoringConfig
-	};
-	const scoredAthletes = applyScoring(allTeamAthletes, scoringContext);
-	
-	logger.debug(`[Team helpers] Applied scoring to ${scoredAthletes.length} athletes (enforceBombout=${enforceBombout})`);
-	
-	// Add flag URLs
-	const athletesWithFlags = scoredAthletes.map(athlete => ({
-		...athlete,
-		flagUrl: athlete.flagUrl || athlete.flagURL || getFlagUrl({ teamName: athlete.teamName || athlete.team })
-	}));
-	
-	// Extract competition settings (needed for team points calculation)
-	const competitionSettings = {
-		teamPoints1st: databaseState?.competition?.teamPoints1st || 28,
-		teamPoints2nd: databaseState?.competition?.teamPoints2nd || 25,
-		teamPoints3rd: databaseState?.competition?.teamPoints3rd || 23,
-		snatchCJTotalMedals: databaseState?.competition?.snatchCJTotalMedals || false,
-		enforceBombout // Passed for reference (already applied in scoring)
-	};
-	
+	const athletesWithFlags = scoreTeamAthletes(allTeamAthletes, { enforceBombout, scoringSystem, scoringConfig });
+
+	const competitionSettings = readTeamPointsSettings(databaseState, enforceBombout);
+
 	// =========================================================================
 	// LAYER 3: Group by teams
 	// =========================================================================
@@ -2344,79 +2228,180 @@ export function getTeamRankings() {
 }
 
 // =============================================================================
+// SHARED BY THE SCOREBOARD OF A PLATFORM AND THE EXPORT OF THE COMPETITION
+// =============================================================================
+
+/** The texts of the columns and messages, from the translations of OWLCMS */
+export function buildHeaders(translations, language) {
+	return {
+		order: translations['Tracker.Order'] || translations.Start || translations.Order || 'Order',
+		membership: translations['Results.Membership'] || translations.Membership || 'Membership',
+		name: translations.Name || 'Name',
+		category: translations.Category || 'Cat.',
+		bodyWeight: translations['Results.BodyWeight'] || translations['Scoreboard.BodyWeight'] || translations.BodyWeight || 'B.W.',
+		birth: translations['Scoreboard.Birth'] || translations.Birth || 'Born',
+		team: translations.Team || 'Team',
+		snatch: translations.Snatch || 'Snatch',
+		cleanJerk: translations.Clean_and_Jerk || 'Clean & Jerk',
+		total: translations['Scoreboard.Total'] || translations.TOTAL || 'Total',
+		score: translations.Score || 'Score',
+		best: translations.Best || '✔',
+		rank: translations.Rank || 'Rank',
+		session: translations['Tracker.Session'] || translations.Session || 'Session',
+		scoringSystem: translations['Tracker.ScoringSystem'] || translations.ScoringSystems || 'Scoring System',
+		// Translation templates for top scores labels
+		topMScores: translations['Tracker.TopNScores'] || 'top {0} scores',
+		topMFScores: translations['Tracker.TopNPlusNScores'] || 'top {0}+{1} scores',
+		totalNextS: translations['Tracker.TotalNextScore'] || 'Total Next S',
+		scoreNextS: translations['Tracker.ScoreNextScore'] || 'Score Next S',
+		waitingForData: waitingMessage(language),
+		noCompetitionData: waitingMessage(language),
+		noAthleteLifting: translations['Tracker.NoAthleteLifting'] || 'No athlete currently lifting'
+	};
+}
+
+/** Which athletes count for a team */
+function readTeamSizes(options) {
+	const includeAllAthletes = options.allAthletes === true || options.allAthletes === 'true';
+	const topCounts = includeAllAthletes ? {
+		topM: Infinity,
+		topF: Infinity,
+		topMFm: Infinity,
+		topMFf: Infinity
+	} : {
+		topM: parseInt(options.topM, 10) || 4,
+		topF: parseInt(options.topF, 10) || 4,
+		topMFm: parseInt(options.topMFm, 10) || 2,
+		topMFf: parseInt(options.topMFf, 10) || 2
+	};
+	return { includeAllAthletes, topCounts };
+}
+
+function readScoringConfig(options, databaseState) {
+	const competitionSinclairYear = getCompetitionSinclairYear(databaseState);
+	return {
+		sinclairYear: competitionSinclairYear,
+		smhfOverrideSinclairYear: resolveSinclairYearOption(options.smhfOverrideSinclairYear, competitionSinclairYear, DEFAULT_SMHF_SINCLAIR_YEAR),
+		smhfAgeFactorYear: normalizeMastersAgeFactorYear(options.smhfAgeFactorYear, DEFAULT_SMHF_AGE_FACTOR_YEAR)
+	};
+}
+
+function readTeamPointsSettings(databaseState, enforceBombout) {
+	return {
+		teamPoints1st: databaseState?.competition?.teamPoints1st || 28,
+		teamPoints2nd: databaseState?.competition?.teamPoints2nd || 25,
+		teamPoints3rd: databaseState?.competition?.teamPoints3rd || 23,
+		snatchCJTotalMedals: databaseState?.competition?.snatchCJTotalMedals || false,
+		enforceBombout // Passed for reference (already applied in scoring)
+	};
+}
+
+/**
+ * All the athletes of the competition. Those in `liveByKey` are on a platform, and their data is that of the platform.
+ *
+ * @param {Map} liveByKey - athlete key to { athlete, liftType, liftingOrder }
+ */
+function mergeTeamAthletes(databaseState, liveByKey, includeCjDeclaration) {
+	const allTeamAthletes = [];
+	for (const dbAthlete of databaseState?.athletes || []) {
+		const athleteKey = normalizeKey(dbAthlete.key);
+		if (!athleteKey) {
+			logger.debug(`[Team helpers] Skipping athlete with no key:`, dbAthlete?.lastName);
+			continue;
+		}
+
+		const live = liveByKey.get(athleteKey);
+		const wrapped = live
+			? teamAthleteFromSession(live.athlete, {
+				liftType: live.liftType,
+				liftingOrder: live.liftingOrder,
+				bodyWeight: dbAthlete.bodyWeight || live.athlete.bodyWeight || 0,
+				includeCjDeclaration
+				// NOTE: enforceBombout and scoringSystem are applied in Layer 2.5 (applyScoring)
+			})
+			: teamAthleteFromDatabase(dbAthlete, {
+				liftingOrder: null, // Not in current lifting order
+				includeCjDeclaration
+			});
+		if (wrapped) {
+			allTeamAthletes.push(wrapped);
+		} else {
+			logger.debug(`[Team helpers] teamAthleteFromDatabase returned null for:`, dbAthlete?.lastName);
+		}
+	}
+	return allTeamAthletes;
+}
+
+/** Apply the bombout rule, compute the scores and add the flags */
+function scoreTeamAthletes(allTeamAthletes, { enforceBombout, scoringSystem, scoringConfig }) {
+	return applyScoring(allTeamAthletes, { enforceBombout, scoringSystem, scoringConfig }).map(athlete => ({
+		...athlete,
+		flagUrl: athlete.flagUrl || athlete.flagURL || getFlagUrl({ teamName: athlete.teamName || athlete.team })
+	}));
+}
+
+/**
+ * The teams of the whole competition: all the sessions, with what is being lifted on every platform.
+ * They are the mixed teams when the gender is `MF`. Otherwise they are both the men's and the women's teams, whichever the
+ * scoreboard shows.
+ */
+export function getCompetitionTeams(options = {}) {
+	const databaseState = getDatabaseState();
+	if (!databaseState?.athletes?.length) return null;
+
+	const language = options.lang || options.language || 'no';
+	const translations = competitionHub.getTranslations({ locale: language });
+	const headers = buildHeaders(translations, language);
+	const scoringSystem = options.scoringSystem || 'Sinclair';
+	const includeCjDeclaration = options.cjDecl ?? true;
+	const enforceBombout = options.enforceBombout ?? false;
+	const scoringConfig = readScoringConfig(options, databaseState);
+	const { includeAllAthletes, topCounts } = readTeamSizes(options);
+
+	const liveByKey = new Map();
+	for (const fopName of competitionHub.getAvailableFOPs()) {
+		const fopUpdate = getFopUpdate(fopName);
+		if (!fopUpdate || (fopUpdate.fopState || 'INACTIVE') === 'INACTIVE') continue;
+		const liftType = (fopUpdate.liftTypeKey || 'Snatch') === 'Snatch' ? 'snatch' : 'cleanJerk';
+		for (const athlete of getSessionAthletes(fopName)) {
+			const athleteKey = normalizeKey(athlete.athleteKey ?? athlete.key);
+			if (athlete.isSpacer || !athleteKey) continue;
+			liveByKey.set(athleteKey, { athlete, liftType, liftingOrder: null });
+		}
+	}
+
+	const athletes = scoreTeamAthletes(
+		mergeTeamAthletes(databaseState, liveByKey, includeCjDeclaration),
+		{ enforceBombout, scoringSystem, scoringConfig }
+	);
+	const competitionSettings = readTeamPointsSettings(databaseState, enforceBombout);
+
+	const isMixed = options.gender === true || String(options.gender ?? '').trim().toUpperCase() === 'MF';
+	const sections = (isMixed ? ['MF'] : ['F', 'M'])
+		.map((gender) => ({
+			gender,
+			// a title is only needed to tell the women's teams from the men's
+			title: isMixed ? null : gender === 'F' ? translations['Gender.Women'] || 'Women' : translations['Gender.Men'] || 'Men',
+			teams: groupByTeams(athletes, gender, headers, topCounts, includeAllAthletes, competitionSettings, options)
+		}))
+		.filter((section) => section.teams.length > 0);
+
+	return { headers, sections };
+}
+
+// =============================================================================
 // PLUGIN ACTIONS
 // =============================================================================
 
 /**
  * Handle plugin actions (e.g., Excel export)
  * @param {Object} params - Action parameters
- * @param {string} params.action - Action name ('exportScoreboard' or 'exportFlat')
- * @param {Object} params.options - Options including platform, scoringSystem, gender, etc.
+ * @param {string} params.action - Action name ('exportResults')
+ * @param {Object} params.options - Options including scoringSystem, gender, etc.
  * @returns {Promise<Object>} Result object with success status or binary data
  */
 export async function handleAction({ action, options }) {
-	if (action === 'exportScoreboard' || action === 'exportFlat') {
-		try {
-			// Dynamically import exceljs (externalized dependency)
-			let ExcelJS;
-			try {
-				const module = await import('exceljs');
-				// Handle both ESM default export and direct export
-				ExcelJS = module.default || module;
-			} catch (importErr) {
-				return {
-					success: false,
-					error: 'missing_dependency',
-					message: 'ExcelJS is not installed. Run: npm install exceljs'
-				};
-			}
-
-			// Get the scoreboard data using the same logic as the display
-			const fopName = options.platform || options.fop;
-			if (!fopName) {
-				return {
-					success: false,
-					error: 'missing_fop',
-					message: 'Platform/FOP parameter is required'
-				};
-			}
-
-			logger.warn(
-				`[Team Scoreboard][Excel] action=${action} fop=${fopName} language=${options.lang || options.language || 'no'}`
-			);
-
-			const data = await getScoreboardData(fopName, options);
-			if (!data || !data.teams) {
-				return {
-					success: false,
-					error: 'no_data',
-					message: 'No team data available for this platform'
-				};
-			}
-
-			// Create workbook
-			const workbook = new ExcelJS.Workbook();
-			workbook.creator = 'OWLCMS Tracker';
-			workbook.created = new Date();
-
-			const worksheet = workbook.addWorksheet('Team Results');
-
-			if (action === 'exportScoreboard') {
-				// Scoreboard format: team-grouped with merged headers
-				return await generateScoreboardFormat(workbook, worksheet, data, options);
-			} else {
-				// Flat format: one row per athlete
-				return await generateFlatFormat(workbook, worksheet, data, options);
-			}
-		} catch (error) {
-			logger.error('[Team Scoreboard] Excel export error:', error.message);
-			return {
-				success: false,
-				error: 'export_failed',
-				message: error.message
-			};
-		}
-	}
+	if (action === 'exportResults') return exportResults(options);
 
 	return {
 		success: false,
@@ -2439,414 +2424,87 @@ function getExportTeamAthletes(team, options = {}) {
 }
 
 /**
- * Generate scoreboard format Excel (team-grouped with merged headers)
+ * The score of a team, as shown. With team points, teamScore also has decimals that are only for breaking ties, and that
+ * can add up to a point: they are left out.
  */
-async function generateScoreboardFormat(workbook, worksheet, data, options) {
-	const { teams, headers, competition } = data;
-	const scoringSystem = options.scoringSystem || 'Sinclair';
-
-	// Column widths (no header text — we build the 2-row header manually)
-	// Cols: 1=Membership, 2=Name, 3=Cat, 4=Bodyweight, 5=Born, 6=Team, 7-9=Sn1-3, 10=BestSn, 11-13=CJ1-3, 14=BestCJ, 15=Total, 16=Score
-	const colWidths = [14, 25, 10, 10, 8, 20, 8, 8, 8, 10, 8, 8, 8, 10, 10, 12];
-	colWidths.forEach((w, i) => { worksheet.getColumn(i + 1).width = w; });
-
-	const headerFill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF4472C4' } };
-	const headerFont = { bold: true, color: { argb: 'FFFFFFFF' }, size: 11 };
-	const headerBorder = {
-		top: { style: 'thin' }, bottom: { style: 'thin' },
-		left: { style: 'thin' }, right: { style: 'thin' }
-	};
-	const centerAlign = { vertical: 'middle', horizontal: 'center' };
-
-	// --- Row 1: group headers with merges ---
-	// MEMBERSHIP (merge rows 1-2)
-	worksheet.mergeCells(1, 1, 2, 1);
-	// NAME (merge rows 1-2)
-	worksheet.mergeCells(1, 2, 2, 2);
-	// CATEGORY (merge rows 1-2)
-	worksheet.mergeCells(1, 3, 2, 3);
-	// BODYWEIGHT (merge rows 1-2)
-	worksheet.mergeCells(1, 4, 2, 4);
-	// BORN (merge rows 1-2)
-	worksheet.mergeCells(1, 5, 2, 5);
-	// TEAM (merge rows 1-2)
-	worksheet.mergeCells(1, 6, 2, 6);
-	// SNATCH group (cols 7-10 in row 1)
-	worksheet.mergeCells(1, 7, 1, 10);
-	// CLEAN&JERK group (cols 11-14 in row 1)
-	worksheet.mergeCells(1, 11, 1, 14);
-	// TOTAL (merge rows 1-2)
-	worksheet.mergeCells(1, 15, 2, 15);
-	// SCORE (merge rows 1-2)
-	worksheet.mergeCells(1, 16, 2, 16);
-
-	const row1 = worksheet.getRow(1);
-	row1.getCell(1).value = headers?.membership || 'Membership';
-	row1.getCell(2).value = headers?.name || 'Name';
-	row1.getCell(3).value = headers?.category || 'Cat.';
-	row1.getCell(4).value = headers?.bodyWeight || 'B.W.';
-	row1.getCell(5).value = headers?.birth || 'Born';
-	row1.getCell(6).value = headers?.team || 'Team';
-	row1.getCell(7).value = headers?.snatch || 'Snatch';
-	row1.getCell(11).value = headers?.cleanJerk || 'Clean & Jerk';
-	row1.getCell(15).value = headers?.total || 'Total';
-	row1.getCell(16).value = headers?.score || 'Score';
-
-	// Style row 1
-	for (let col = 1; col <= 16; col++) {
-		const cell = row1.getCell(col);
-		cell.fill = headerFill;
-		cell.font = headerFont;
-		cell.alignment = centerAlign;
-		cell.border = headerBorder;
-	}
-
-	// --- Row 2: sub-headers for attempt columns ---
-	const row2 = worksheet.getRow(2);
-	row2.getCell(7).value = '1';
-	row2.getCell(8).value = '2';
-	row2.getCell(9).value = '3';
-	row2.getCell(10).value = headers?.best || '✔';
-	row2.getCell(11).value = '1';
-	row2.getCell(12).value = '2';
-	row2.getCell(13).value = '3';
-	row2.getCell(14).value = headers?.best || '✔';
-
-	for (let col = 1; col <= 16; col++) {
-		const cell = row2.getCell(col);
-		cell.fill = headerFill;
-		cell.font = headerFont;
-		cell.alignment = centerAlign;
-		cell.border = headerBorder;
-	}
-
-	let currentRow = 3;
-
-	// Add each team
-	for (const team of teams) {
-		const teamAthletes = getExportTeamAthletes(team, options);
-		if (teamAthletes.length === 0) {
-			continue;
-		}
-
-		// Team header row (merged across name columns)
-		const teamRow = worksheet.getRow(currentRow);
-		worksheet.mergeCells(currentRow, 1, currentRow, 6); // Merge Membership through Team columns
-		
-		const teamCell = teamRow.getCell(1);
-		teamCell.value = team.teamName;
-		teamCell.font = { bold: true, size: 12 };
-		teamCell.fill = {
-			type: 'pattern',
-			pattern: 'solid',
-			fgColor: { argb: 'FFE7E6E6' }
-		};
-		teamCell.alignment = { vertical: 'middle', horizontal: 'left' };
-		
-		// Team score in the Score column
-		const scoreCell = teamRow.getCell(16); // Score column
-		scoreCell.value = team.teamScore;
-		scoreCell.font = { bold: true, size: 12 };
-		scoreCell.fill = {
-			type: 'pattern',
-			pattern: 'solid',
-			fgColor: { argb: 'FFE7E6E6' }
-		};
-		scoreCell.alignment = { vertical: 'middle', horizontal: 'right' };
-		scoreCell.numFmt = scoringSystem === 'TeamPoints' ? '0' : '0.00';
-
-		// Apply borders to team header row
-		for (let col = 1; col <= 16; col++) {
-			teamRow.getCell(col).border = {
-				top: { style: 'thin' },
-				bottom: { style: 'thin' },
-				left: { style: 'thin' },
-				right: { style: 'thin' }
-			};
-		}
-
-		currentRow++;
-
-		// Add athlete rows
-		for (const athlete of teamAthletes) {
-			const row = worksheet.getRow(currentRow);
-			
-			row.getCell(1).value = getAthleteMembership(athlete);
-			row.getCell(2).value = athlete.fullName || '';
-			row.getCell(3).value = athlete.category || '';
-			const bodyWeightCell = row.getCell(4);
-			bodyWeightCell.value = getAthleteBodyWeight(athlete);
-			bodyWeightCell.alignment = { horizontal: 'right' };
-			bodyWeightCell.numFmt = '0.00';
-			row.getCell(5).value = athlete.yearOfBirth || '';
-			row.getCell(6).value = athlete.teamName || '';
-			
-			// Attempts - format with strikethrough for failed lifts
-			const sattempts = athlete.sattempts || [];
-			const cattempts = athlete.cattempts || [];
-			
-			for (let i = 0; i < 3; i++) {
-				const snCell = row.getCell(7 + i);
-				const attempt = sattempts[i];
-				snCell.alignment = { horizontal: 'right' };
-				if (attempt && attempt.stringValue && attempt.stringValue !== '\u00A0') {
-					snCell.value = attempt.stringValue;
-					if (attempt.liftStatus === 'bad') {
-						snCell.font = { strike: true, color: { argb: 'FFFF0000' } };
-					}
-				}
-			}
-			
-			const bestSnCell = row.getCell(10);
-			bestSnCell.value = athlete.bestSnatch || '';
-			bestSnCell.alignment = { horizontal: 'right' };
-			bestSnCell.font = { bold: true };
-			
-			for (let i = 0; i < 3; i++) {
-				const cjCell = row.getCell(11 + i);
-				const attempt = cattempts[i];
-				cjCell.alignment = { horizontal: 'right' };
-				if (attempt && attempt.stringValue && attempt.stringValue !== '\u00A0') {
-					cjCell.value = attempt.stringValue;
-					if (attempt.liftStatus === 'bad') {
-						cjCell.font = { strike: true, color: { argb: 'FFFF0000' } };
-					}
-				}
-			}
-			
-			const bestCjCell = row.getCell(14);
-			bestCjCell.value = athlete.bestCleanJerk || '';
-			bestCjCell.alignment = { horizontal: 'right' };
-			bestCjCell.font = { bold: true };
-			const totalCell = row.getCell(15);
-			totalCell.value = athlete.displayTotal || '';
-			totalCell.alignment = { horizontal: 'right' };
-			totalCell.font = { bold: true };
-			
-			const scoreValue = scoringSystem === 'TeamPoints' ? athlete.displayTeamPoints : athlete.displayScore;
-			const scoreCell = row.getCell(16);
-			scoreCell.value = scoreValue || '';
-			scoreCell.numFmt = scoringSystem === 'TeamPoints' ? '0' : '0.00';
-			scoreCell.alignment = { horizontal: 'right' };
-
-			// Highlight score cell if this athlete contributes to the team score
-			if (athlete.includedInTeamScore) {
-				scoreCell.fill = {
-					type: 'pattern',
-					pattern: 'solid',
-					fgColor: { argb: 'FFFFF2CC' }  // Light gold
-				};
-				scoreCell.font = { bold: true };
-			}
-
-			// Apply borders
-			for (let col = 1; col <= 16; col++) {
-				row.getCell(col).border = {
-					top: { style: 'thin' },
-					bottom: { style: 'thin' },
-					left: { style: 'thin' },
-					right: { style: 'thin' }
-				};
-			}
-
-			currentRow++;
-		}
-
-		// Add spacing row after team
-		currentRow++;
-	}
-
-	// Generate buffer
-	const buffer = await workbook.xlsx.writeBuffer();
-	const base64 = buffer.toString('base64');
-
-	const timestamp = new Date().toISOString().slice(0, 10);
-	const filename = `Team_Results_Scoreboard_${competition?.fop || 'Platform'}_${timestamp}.xlsx`;
-
-	return {
-		success: true,
-		binary: true,
-		contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-		filename,
-		buffer: base64
-	};
+function shownTeamScore(team, options) {
+	if (options.scoringSystem !== 'TeamPoints') return team.teamScore;
+	return team.athletes.filter((athlete) => athlete.includedInTeamScore).reduce((sum, athlete) => sum + (athlete.teamPoints || 0), 0);
 }
 
-/**
- * Generate flat format Excel (one row per athlete)
- */
-async function generateFlatFormat(workbook, worksheet, data, options) {
-	const { teams, headers, competition } = data;
-	const scoringSystem = options.scoringSystem || 'Sinclair';
+/** The teams in winning order, one section after the other: rank, team and score. A team without a score has no rank. */
+function writeSummarySheet(worksheet, sections, headers, options) {
+	writeTeamTables(worksheet, sections.map((section) => {
+		const teams = section.teams
+			.map((team) => ({ name: team.teamName, score: shownTeamScore(team, options), withTiebreak: team.teamScore }))
+			.sort((a, b) => b.score - a.score || b.withTiebreak - a.withTiebreak || a.name.localeCompare(b.name));
+		let rank = 0;
+		return {
+			title: section.title,
+			headers: [headers.rank, headers.team, headers.score],
+			formats: [null, null, options.scoringSystem === 'TeamPoints' ? '0' : '0.00'],
+			rows: teams.map((team, index) => {
+				const previous = teams[index - 1];
+				if (!previous || previous.score !== team.score || previous.withTiebreak !== team.withTiebreak) rank = index + 1;
+				return [team.score > 0 ? rank : '', team.name, numberCell(team.score)];
+			})
+		};
+	}));
+}
 
-	// Flatten team-grouped athletes (same processed data as scoreboard format)
-	const flatAthletes = [];
-	if (teams) {
-		for (const team of teams) {
-			for (const athlete of getExportTeamAthletes(team, options)) {
-				flatAthletes.push(athlete);
-			}
+/** The teams and athletes to export, as the sheets with athletes expect them */
+function getExportSections(sections, options) {
+	const useTeamPoints = options.scoringSystem === 'TeamPoints';
+	return sections.map((section) => ({
+		title: section.title,
+		format: useTeamPoints ? '0' : '0.00',
+		teams: section.teams.map((team) => ({
+			teamName: team.teamName,
+			scores: { score: shownTeamScore(team, options) },
+			athletes: getExportTeamAthletes(team, options).map((athlete) => ({
+				...athlete,
+				membership: getAthleteMembership(athlete),
+				gender: normalizeGender(athlete.gender),
+				scores: { score: useTeamPoints ? athlete.displayTeamPoints : athlete.displayScore }
+			}))
+		}))
+	}));
+}
+
+/** One row per athlete, sorted by team, then section, then score */
+function getExportRows(exportSections) {
+	return exportSections
+		.flatMap(({ title, format, teams }, sectionIndex) => teams.flatMap((team) => team.athletes.map((athlete) => ({ title, format, athlete, sectionIndex }))))
+		.sort((a, b) => (a.athlete.teamName || '').localeCompare(b.athlete.teamName || '')
+			|| a.sectionIndex - b.sectionIndex
+			|| (parseFloat(b.athlete.displayScore) || 0) - (parseFloat(a.athlete.displayScore) || 0));
+}
+
+/** One file with the whole competition: the teams in winning order, the athletes grouped by team, and one row per athlete */
+async function exportResults(options) {
+	// OWLCMS only sends the GAMX tables when they are asked for. The page asks for them, but it may never have been opened.
+	const usesGamx = String(options.scoringSystem ?? '').startsWith('GAMX');
+	if (usesGamx || _customCalculateScore) {
+		const received = await competitionHub.ensurePluginPreconditions(['gamx_zip']);
+		if (!received && usesGamx) {
+			return { success: false, error: 'no_gamx', message: waitingMessage(options.lang || options.language) };
 		}
 	}
 
-	// Sort by team name, then by score descending
-	flatAthletes.sort((a, b) => {
-		const teamCompare = (a.teamName || '').localeCompare(b.teamName || '');
-		if (teamCompare !== 0) return teamCompare;
-		const scoreA = parseFloat(a.displayScore) || 0;
-		const scoreB = parseFloat(b.displayScore) || 0;
-		return scoreB - scoreA;
+	const data = getCompetitionTeams(options);
+	if (!data?.sections.length) {
+		return { success: false, error: 'no_data', message: messageText('NoTeamResults') };
+	}
+
+	const translations = competitionHub.getTranslations({ locale: options.lang || options.language || 'no' });
+	return excelFile('Team_Results', (workbook) => {
+		const addSheet = (key, english = TEXTS[key]) => workbook.addWorksheet(sheetName(translations[key] || english));
+		writeSummarySheet(addSheet('Tracker.Card.team-rankings.name', 'Team Rankings'), data.sections, data.headers, options);
+		const exportSections = getExportSections(data.sections, options);
+		const scoreColumns = [{ key: 'score', header: data.headers.score }];
+		writeGroupedSheet(addSheet('Tracker.TeamExport.ScoreboardFormat'), exportSections, data.headers, scoreColumns);
+		writeAthleteSheet(addSheet('Tracker.TeamExport.FlatFormat'), getExportRows(exportSections), data.headers, scoreColumns, { genderHeader: data.headers.team });
 	});
-
-	// Column definitions
-	const columns = [
-		{ header: headers?.membership || 'Membership', key: 'membership', width: 14 },
-		{ header: headers?.team || 'Team', key: 'team', width: 20 },
-		{ header: headers?.name || 'Name', key: 'name', width: 25 },
-		{ header: headers?.category || 'Category', key: 'category', width: 10 },
-		{ header: headers?.bodyWeight || 'B.W.', key: 'bodyWeight', width: 10 },
-		{ header: headers?.birth || 'Born', key: 'born', width: 8 },
-		{ header: 'Sn1', key: 'sn1', width: 8 },
-		{ header: 'Sn2', key: 'sn2', width: 8 },
-		{ header: 'Sn3', key: 'sn3', width: 8 },
-		{ header: headers?.best || 'Best Snatch', key: 'bestSnatch', width: 12 },
-		{ header: 'CJ1', key: 'cj1', width: 8 },
-		{ header: 'CJ2', key: 'cj2', width: 8 },
-		{ header: 'CJ3', key: 'cj3', width: 8 },
-		{ header: headers?.best || 'Best CJ', key: 'bestCj', width: 12 },
-		{ header: headers?.total || 'Total', key: 'total', width: 10 },
-		{ header: headers?.score || 'Score', key: 'score', width: 12 },
-		{ header: headers?.team || 'Team', key: 'teamGender', width: 8 }
-	];
-
-	worksheet.columns = columns;
-
-	// Header row styling
-	const headerRow = worksheet.getRow(1);
-	headerRow.font = { bold: true, size: 11 };
-	headerRow.fill = {
-		type: 'pattern',
-		pattern: 'solid',
-		fgColor: { argb: 'FF4472C4' }
-	};
-	headerRow.font = { bold: true, color: { argb: 'FFFFFFFF' } };
-	headerRow.alignment = { vertical: 'middle', horizontal: 'center' };
-	headerRow.border = {
-		top: { style: 'thin' },
-		bottom: { style: 'thin' },
-		left: { style: 'thin' },
-		right: { style: 'thin' }
-	};
-
-	// Add athlete rows
-	let currentRow = 2;
-	for (const athlete of flatAthletes) {
-		const row = worksheet.getRow(currentRow);
-		
-		row.getCell(1).value = getAthleteMembership(athlete);
-		row.getCell(2).value = athlete.teamName || '';
-		row.getCell(3).value = athlete.fullName || '';
-		row.getCell(4).value = athlete.category || '';
-		const bodyWeightCell = row.getCell(5);
-		bodyWeightCell.value = getAthleteBodyWeight(athlete);
-		bodyWeightCell.alignment = { horizontal: 'right' };
-		bodyWeightCell.numFmt = '0.00';
-		row.getCell(6).value = athlete.yearOfBirth || '';
-		
-		// Attempts
-		const sattempts = athlete.sattempts || [];
-		const cattempts = athlete.cattempts || [];
-		
-		for (let i = 0; i < 3; i++) {
-			const snCell = row.getCell(7 + i);
-			const attempt = sattempts[i];
-			snCell.alignment = { horizontal: 'right' };
-			if (attempt && attempt.stringValue && attempt.stringValue !== '\u00A0') {
-				snCell.value = attempt.stringValue;
-				if (attempt.liftStatus === 'bad') {
-					snCell.font = { strike: true, color: { argb: 'FFFF0000' } };
-				}
-			}
-		}
-		
-		const bestSnCell = row.getCell(10);
-		bestSnCell.value = athlete.bestSnatch || '';
-		bestSnCell.alignment = { horizontal: 'right' };
-		bestSnCell.font = { bold: true };
-		
-		for (let i = 0; i < 3; i++) {
-			const cjCell = row.getCell(11 + i);
-			const attempt = cattempts[i];
-			cjCell.alignment = { horizontal: 'right' };
-			if (attempt && attempt.stringValue && attempt.stringValue !== '\u00A0') {
-				cjCell.value = attempt.stringValue;
-				if (attempt.liftStatus === 'bad') {
-					cjCell.font = { strike: true, color: { argb: 'FFFF0000' } };
-				}
-			}
-		}
-		
-		const bestCjCell = row.getCell(14);
-		bestCjCell.value = athlete.bestCleanJerk || '';
-		bestCjCell.alignment = { horizontal: 'right' };
-		bestCjCell.font = { bold: true };
-		const totalCell = row.getCell(15);
-		totalCell.value = athlete.displayTotal || '';
-		totalCell.alignment = { horizontal: 'right' };
-		totalCell.font = { bold: true };
-		
-		const scoreValue = scoringSystem === 'TeamPoints' ? athlete.displayTeamPoints : athlete.displayScore;
-		const scoreCell = row.getCell(16);
-		scoreCell.value = scoreValue || '';
-		scoreCell.numFmt = scoringSystem === 'TeamPoints' ? '0' : '0.00';
-		scoreCell.alignment = { horizontal: 'right' };
-
-		// Highlight score cell if this athlete contributes to the team score
-		const contributes = athlete.includedInTeamScore;
-		if (contributes) {
-			scoreCell.fill = {
-				type: 'pattern',
-				pattern: 'solid',
-				fgColor: { argb: 'FFFFF2CC' }  // Light gold
-			};
-			scoreCell.font = { bold: true };
-		}
-
-		// Team gender column - show M/F only for scoring athletes
-		const teamGenderCell = row.getCell(17);
-		if (contributes) {
-			const normalizedGender = normalizeGender(athlete.gender);
-			teamGenderCell.value = normalizedGender || '';
-			teamGenderCell.alignment = { horizontal: 'center' };
-		}
-
-		// Apply borders
-		for (let col = 1; col <= 17; col++) {
-			row.getCell(col).border = {
-				top: { style: 'thin' },
-				bottom: { style: 'thin' },
-				left: { style: 'thin' },
-				right: { style: 'thin' }
-			};
-		}
-
-		currentRow++;
-	}
-
-	// Generate buffer
-	const buffer = await workbook.xlsx.writeBuffer();
-	const base64 = buffer.toString('base64');
-
-	const timestamp = new Date().toISOString().slice(0, 10);
-	const filename = `Team_Results_Flat_${competition?.fop || 'Platform'}_${timestamp}.xlsx`;
-
-	return {
-		success: true,
-		binary: true,
-		contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-		filename,
-		buffer: base64
-	};
 }
 
 // =============================================================================

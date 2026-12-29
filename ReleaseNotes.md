@@ -30,10 +30,12 @@
   - Until OWLCMS connects, the page only shows that it is waiting. If OWLCMS is disconnected later, what is on the page stays there.
   - The language can be selected in the options of the Standard Scoreboard, Lifting Order, Rankings and Attempt Board.
 - 4.0.0: Home page: each card has a single **Settings** button, under its description, instead of the **Options** buttons. The buttons next to the platforms were for the same settings: saving them for a platform changed the others.
-  - The dialog has an **Open** button for each platform, which uses what is on the screen, saved or not. The team scoreboard also has an **Export Results** button for each platform.
+  - The dialog has an **Open** button for each platform, which uses what is on the screen, saved or not.
   - A platform has a cogwheel only when it has settings of its own, as in Stream Control.
 - 4.0.0: The language in the address of a page is always `lang`, as in `?lang=fr`. Addresses that have `language` still work. Fix: `?lang=` was ignored by the credentials.
 - 4.0.0: The standard scoreboards and documents show the same translated message while they wait for OWLCMS.
+- 4.0.0: Team scoreboard: **Export Results**, in the settings, gives a single Excel file with the results of the whole competition: all the sessions and all the platforms, women and men, or the mixed teams if the gender is `MF`. The file has three sheets: the teams in winning order, the athletes grouped by team, and a row for each athlete. There was one file for each platform, format and gender.
+- 4.0.0: Fix: Team scoreboard: with **Include All Athletes**, the score of a team only had its 10 best men and 10 best women.
 - 4.0.0: Fix: The page of the lower third has a transparent background, as the attempt bar does. Video software that does not add its own CSS, as OBS does, showed a light background over the camera.
 - 4.0.0: Fix: After loading another competition in OWLCMS, or replacing a flag, a picture or a logo, the browser could show the previous one for up to an hour. It now checks each time that its copy is still good, and downloads only the images that are different.
 - **Migration Notes**, if you ran Tracker 3.x:

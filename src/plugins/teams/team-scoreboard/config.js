@@ -28,13 +28,13 @@ export default {
 	// Runtime dependencies that are not bundled (externalized)
 	additionalDependencies: ['exceljs'],
 
-	// Additional pages this plugin provides (for export, configuration, etc.)
-	pages: [
+	// The results of the whole competition, whatever the platform
+	modalActions: [
 		{
-			key: 'team-export',
-			name: 'Export Results',
-			icon: '📊',
-			component: 'page-export.svelte'
+			action: 'exportResults',
+			label: 'Export Results',
+			title: 'Export the team results to Excel',
+			download: true
 		}
 	],
 

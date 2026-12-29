@@ -364,6 +364,25 @@ describe('extensions in the plugins folder', () => {
 		expect(registry.getDropinPages(registry.getScoreboard('club'))).toBeNull();
 	});
 
+	it('have the additional pages of their base under their own name, and the last one has the short address', async () => {
+		put('plugins/results/config.js', "export default { name: 'Results', pages: [{ key: 'details', component: 'page-details.svelte' }], options: [] };");
+		put('plugins/results/helpers.data.js', 'export const createHelpers = () => ({ getScoreboardData: () => ({}) }); export const getScoreboardData = () => ({});');
+		put('plugins/z-results/config.js', "export default { name: 'Our results', delegateTo: 'results', options: [] };");
+		await registry.refreshDropins();
+		for (const type of ['results', 'z-results']) {
+			expect(registry.getScoreboard(`${type}/details`)).toMatchObject({ parentType: type, isSubPage: true, config: { pageComponent: 'page-details.svelte' } });
+		}
+		expect(registry.getScoreboard('details').parentType).toBe('z-results');
+	});
+
+	it('have the button that exports the team results, with their own scores', async () => {
+		put('plugins/club/config.js', 'export default { name: "Our teams", delegateTo: "teams/team-scoreboard", options: [] };');
+		await registry.refreshDropins();
+		const { config, handleAction } = registry.getScoreboard('club');
+		expect(config.modalActions).toEqual([expect.objectContaining({ action: 'exportResults', download: true })]);
+		expect(handleAction).toBeTypeOf('function');
+	});
+
 	it('can extend another drop-in, and have its pages', async () => {
 		put('plugins/meet/book/helpers.data.js', 'export const createHelpers = (_, { instance }) => ({ getScoreboardData: () => instance.address }); export default () => "book";');
 		put('plugins/a-variant/config.js', 'export default { name: "Variant", delegateTo: "meet/book", options: [] };');

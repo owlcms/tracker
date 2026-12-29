@@ -1,7 +1,11 @@
 # Team Scoreboard
 
 The athletes of the session grouped by team, with the current and predicted scores of the teams. **Export Results**, in the settings,
-produces Excel files.
+produces an Excel file.
+
+The file has the whole competition: all the sessions and all the platforms. It has the women's teams and the men's teams, whichever the scoreboard
+shows, or the mixed teams if the gender is `MF`. The first sheet has the teams in winning order, the second has the athletes
+grouped by team, and the third has one row for each athlete. The other settings, such as the scoring system, are used as they are on the screen.
 
 ## Rules for Gendered Team Competitions
 
