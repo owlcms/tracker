@@ -208,6 +208,13 @@ export function shouldRenderFlag(url) {
 </div>
 
 <style>
+	:global(body) {
+		margin: 0;
+		padding: 0;
+		background: transparent;
+		overflow: hidden;
+	}
+
 	/* Transparent overlay container */
 	.lower-third-overlay {
 		position: fixed;
