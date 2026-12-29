@@ -1,0 +1,85 @@
+# The Home Page and Its Settings
+
+Each plugin has a card on the home page. The cards are grouped in sections, such as **Standard Scoreboards** or **Documents**. Click a section
+to open it.
+
+## Opening a page
+
+- A card for a platform has one button for each platform. The page opens in a new tab.
+- A card for the whole competition has one **Open** button, or **Generate** for a document.
+
+The address of the page can be copied, for example to a browser source in OBS or vMix.
+
+## Settings
+
+The **Settings** button, under the description of a card, opens the settings of the plugin. They apply to all the platforms.
+
+In the dialog:
+
+- **Open** shows the page with what is on the screen, saved or not. When there are several platforms, there is one button for each, such as
+  **Open A** and **Open B**.
+- **Save as Defaults** keeps the values for the next times.
+
+## Cards with a list: several sets of settings
+
+Some plugins can be set up several times, each time with its own settings and files. With **Credentials**, for example, you can set up the badges of
+several competitions in advance. A set does not have to be a competition: it can also be another visual style, language or paper size. Each set is an
+*instance* of the plugin. The card then has, under its description, a list with two buttons:
+
+```
+[ Junior Championships  v ]  [⚙]  [+]
+```
+
+- The **list** selects the instance. The buttons of the card open that one.
+- The **cogwheel** opens its settings. The dialog also has **Save**, **Copy As New**, **Download** and **Delete**.
+- **+** creates a new instance, from the standard files and settings.
+
+## Settings of a platform
+
+Some settings differ from one platform to the other, such as the cameras of **Stream Control**. Such a plugin also has a cogwheel next to the
+button of each platform:
+
+```
+[ Canadian Junior Championships  v ]  [⚙]  [+]      settings for all the platforms
+
+SELECT PLATFORM
+[ Platform A                                ]  [⚙]      settings of platform A only
+[ Platform B                                ]  [⚙]      settings of platform B only
+```
+
+A card without a cogwheel next to its platforms has nothing to set for each platform.
+
+## Language
+
+The list at the top of the page selects the language. It is the one of OWLCMS when the page is opened with the **Plug-ins** menu entry.
+`?lang=fr` can be added to the address of a page.
+
+## Where your settings are
+
+What you save or upload is in the `settings` folder of Tracker, in a folder for each plugin and instance. The control panel copies it when it
+updates OWLCMS. Passwords are encrypted, and can only be read on the computer that saved them.
+
+## Sections of the home page
+
+The sections depend on how Tracker is started:
+
+| Tracker | Sections, in order |
+|---|---|
+| built-in, started with OWLCMS | Documents, Video, Jury, Team Scoreboards, Standard Scoreboards, Attempt Information, Checkpoints |
+| separate or remote | Standard Scoreboards, Team Scoreboards, Attempt Information, Documents, Video |
+
+A separate Tracker does not list Jury and Checkpoints. To choose the sections, create `plugins/categories.json`:
+
+```json
+{
+  "categories": [
+    "standard",
+    "jury",
+    { "category": "documents", "title": "Paperwork" },
+    { "category": "attempt-information", "hidden": true }
+  ]
+}
+```
+
+A text is a section with its usual title. An object can give another title, or hide the section. The `plugins` folder is kept when Tracker is
+updated. Restart Tracker after you change the file.

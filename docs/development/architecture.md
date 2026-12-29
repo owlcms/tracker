@@ -1,4 +1,4 @@
-f<!-- markdownlint-disable -->
+<!-- markdownlint-disable -->
 # Scoreboard Architecture - Multi-FOP, Multi-Scoreboard System
 
 ## System Architecture Overview
@@ -113,7 +113,7 @@ Timer Event: Tracker Core emits 'timer' event (StartTime)
 
 ### Competition Hub State Stores
 
-The **Competition Hub** (part of `tracker-core`) maintains the state of the competition. For details on how it stores `databaseState` and `fopUpdates`, see **[CORE_ARCHITECTURE.md](../../../tracker-core/docs/CORE_ARCHITECTURE.md)**.
+The **Competition Hub** (part of `tracker-core`) maintains the state of the competition. For details on how it stores `databaseState` and `fopUpdates`, see **[CORE_ARCHITECTURE.md](https://github.com/owlcms/tracker-core/blob/master/docs/CORE_ARCHITECTURE.md)**.
 
 ### Update Event Flow (Standard Path)
 
@@ -205,8 +205,6 @@ return {
 - ✅ **Client-side countdown** - No server load during 60-second timer
 - ✅ **Fresh timer state** - Extracted separately from cached data
 - ✅ **40× faster** than recomputing for every browser
-
-**See also:** [Implementation Details → Timer Event Flow](#timer-event-flow-client-side-countdown) for client-side countdown implementation.
 
 ### Decision Event Flow
 
@@ -314,18 +312,20 @@ An extension plugin can inherit all logic from a base plugin by using the `deleg
 
 **Example: Custom Team Scoreboard**
 ```javascript
-// src/plugins/extensions/france-teams/config.js
+// plugins/france-teams/config.js
 export default {
     name: 'France Team Scoreboard',
     description: 'Standard team scoreboard with French formatting',
     delegateTo: 'teams/team-scoreboard', // Inherit from base plugin
     
-    // Override specific options or add new ones
+    // The options of the extension: those of the base plugin are not added
     options: [
-        { key: 'showRegion', default: true }
+        { key: 'showRegion', label: 'Show Region', type: 'boolean', default: true }
     ]
 };
 ```
+
+How to write one is described in [Extending a plugin](../plugins/extensions.md).
 
 **What is inherited?**
 - **Data Processing:** The extension uses `helpers.data.js` from the base plugin.
@@ -337,7 +337,7 @@ export default {
 
 Base plugins (like `team-scoreboard`) export a factory function `createHelpers(customScoreFn)` instead of a static object. This allows extensions to inject their own logic.
 
-Tracker calls it as `createHelpers(customScoreFn, { instance, exports })`. `instance` tells where the saved settings and the uploaded files of the extension are (see [CREATE_YOUR_OWN.md](../CREATE_YOUR_OWN.md)), and `exports` is everything that its `config.js` exports.
+Tracker calls it as `createHelpers(customScoreFn, { instance, exports })`. `instance` tells where the saved settings and the uploaded files of the extension are (see [Instances and settings](../plugins/instances.md)), and `exports` is everything that its `config.js` exports.
 
 ```javascript
 // Base Plugin (helpers.data.js)
@@ -486,147 +486,40 @@ With `fullRefresh=true`, the response also includes `refreshed` (resources recei
 ## Directory Structure
 
 ```
-extensions/                 # User-created extensions (Runtime discovery)
-├── my-custom-board/
-│   ├── config.js           # delegateTo: 'teams/team-scoreboard'
-│   └── (optional override files)
-
-# Note: extensions are typically small config-only plugins that delegate to `teams/team-scoreboard` in this repo.
 src/
 ├── lib/server/
 │   ├── competition-hub.js          # Stores per-FOP data from OWLCMS
-│   ├── scoreboard-registry.js      # Auto-discovers scoreboard plugins
+│   ├── scoreboard-registry.js      # Finds the standard plugins and those of plugins/
+│   ├── plugin-loader.js            # Prepares the plugins of plugins/ when they are used
 │   ├── cache-epoch.js              # Global cache epoch and registry
 │   └── cache-utils.js              # Shim for buildCacheKey + registerCache
 ├── routes/
-│   ├── [scoreboard]/
+│   ├── +page.svelte                # Home page
+│   ├── [...plugin=plugin]/
 │   │   ├── +page.server.js         # Dynamic route handler
-│   │   └── +page.svelte            # Generic scoreboard wrapper
+│   │   └── +page.svelte            # Wrapper page of all the plugins
 │   └── api/
 │       ├── scoreboard/+server.js   # Unified API endpoint
+│       ├── plugin-action/+server.js  # Buttons, saved settings, instances
 │       └── refresh/+server.js      # Manual cache flush endpoint
-└── plugins/
-    ├── lifting-order/   # Scoreboard type (display-only)
-    │   ├── config.js               # Metadata, options
-    │   ├── helpers.data.js         # Server-side data processing
-    │   ├── page.svelte             # Display component
-    │   └── README.md               # AI prompts
-    ├── team-scoreboard/  # Base plugin (extension-capable)
-    │   ├── config.js               # Metadata, options (supports delegateTo)
-    │   ├── helpers.data.js         # Server-side data processing (exports createHelpers)
-    │   ├── page.svelte             # Display component
-    │   └── README.md               # AI prompts
-    ├── extensions/      # Bundled Extensions
-    │   └── france-teams/
-    │       ├── config.js           # delegateTo: 'teams/team-scoreboard'
-    │       └── helpers.data.js     # (optional) custom scoring logic
-    ├── results/         # Scoreboard type 2
-    │   └── ...
-    └── team-rankings/   # Scoreboard type 3
-        └── ...
+└── plugins/                        # Standard plugins, part of the build
+    ├── attemptboards/              # attempt-bar, attempt-board
+    ├── documents/                  # credentials, medal-count, referee-assignments
+    ├── scoreboards/                # lifting-order, rankings, start-order
+    ├── teams/                      # team-rankings, team-scoreboard (can be extended)
+    └── …
+
+plugins/                            # Plugins added by the user, not built (ignored by Git)
+settings/                           # Saved settings and uploaded files, by plugin and instance
+cache/                              # Belongs to Tracker, can be deleted
+docs/examples/                      # Sample plugins, not included in the packages
 ```
 
 ---
 
 ## Packaging & Deployment
 
-The tracker supports two packaging formats: **Release** (public distribution) and **Zip** (custom builds with optional plugins).
-
-### Release Package (`npm run release`)
-
-**Purpose:** Production-ready distribution for general users.
-
-**What's included:**
-- ✅ All core bundled plugins from `src/plugins/` (compiled into build)
-- ✅ Empty `extensions/` directory with README.md (for user-added plugins)
-- ✅ Production dependencies only
-
-**What's excluded:**
-- ❌ Git submodules (`src/plugins/books`, `extensions/France`, `src/plugins/OBS`)
-- ❌ Experimental plugins (`src/plugins/experiments`)
-- ❌ Development dependencies
-
-**Command:**
-```bash
-npm run release -- 2.9.0
-```
-
-**GitHub Actions workflow:**
-- Checks out code **without submodules** (`submodules: false`)
-- Runs `build-zip.js` with `--standard`
-- Creates Docker image
-- Publishes GitHub release with ZIP file
-
-**Why exclude submodules?**
-- Submodules may contain proprietary/federation-specific code (e.g., France scoring)
-- IWF protocol books may have licensing restrictions
-- Keeps release package minimal and universally applicable
-
-### Zip Package (`npm run zip`)
-
-**Purpose:** Custom builds for specific use cases (testing, specialized deployments).
-
-**Command form:**
-
-```bash
-npm run zip -- <tracker-version> [tracker-core-version] [selectors]
-```
-
-The first `--` is the npm argument separator. It is required when passing the version or selector options through to the zip script.
-
-The tracker version becomes the output ZIP filename, for example:
-
-```bash
-npm run zip -- 2.18.0 --include-category documents
-# creates dist/owlcms-tracker_2.18.0.zip
-```
-
-Use `--timestamp` to append timestamp metadata:
-
-```bash
-npm run zip -- 2.18.0 --timestamp --include-category documents
-# creates dist/owlcms-tracker_2.18.0+2026-05-12.14h37.zip
-```
-
-Selectors do not add package-name metadata automatically. Use `--name` when the control panel install should keep a custom package name:
-
-```bash
-npm run zip -- 2.18.0 --name documents --include-category documents
-# creates dist/owlcms-tracker_2.18.0+documents.zip
-```
-
-**Adding plugins:** put them in `plugins/`, for example by cloning their repository there, and name the folders. They are not built: their files are put in the `plugins/` folder of the package.
-
-```bash
-# Standard plugins, OBS and books
-npm run zip -- 4.0.0 --standard --checkout OBS,books
-```
-
-**Flags:**
-- `--standard` - Include only the built-in plugins present in the default checkout
-- `--name <metadata>` - Add package metadata in the ZIP filename version for control-panel installs
-- `--timestamp` - Add timestamp metadata after any package metadata
-- `--checkout <list>` - Add whole folders of `plugins/` or `extensions/`, such as `books`, `OBS`, or `France`
-- `--include <list>` - Add plugins by display name
-- `--include-categories <list>` - Build in the standard plugins that have these categories in their `config.js`
-
-**Examples:**
-```bash
-# Public release equivalent (no submodules, no extensions)
-npm run zip -- 2.9.0 --standard
-
-# Only the standard plugins of these categories
-npm run zip -- 4.0.0 --include-categories documents,jury
-
-# With the France extension, and the plugin it extends
-npm run zip -- 4.0.0 --include "France - Équipes"
-```
-
-**Key Difference:**
-- **Release**: only the standard plugins
-- **Zip**: the developer selects what is added
-
-See *Custom Zip Plugin Selection* in `BUILD.md` for the details.
+See [Building and Releasing](https://github.com/owlcms/tracker/blob/main/docs-extra/development/building.md).
 
 ---
 
@@ -648,7 +541,7 @@ The **only** place where data processing occurs.
     - `competitionHub.getFopUpdate(fop)` for basic session state.
     - `competitionHub.getDatabaseState()` for full competition data (athletes, teams, records).
     - `competitionHub.getSessionAthletes(fop)` for flattened session athlete list.
-  - **Translation:** The words of OWLCMS are obtained here with `competitionHub.getTranslations()`. For the texts that the plugin adds, see "Translating a plugin" in `CREATE_YOUR_OWN.md`.
+  - **Translation:** The words of OWLCMS are obtained here with `competitionHub.getTranslations()`. For the texts that the plugin adds, see [Translating a plugin](../plugins/translations.md).
   - **Caching:** Must implement a local cache (Map) keyed by FOP version and options to avoid recomputing on every request. **Register the cache** using `registerCache()` from `$lib/server/cache-utils.js` so it gets cleared on manual refresh.
   - **Transformation:** Sorts, filters, and formats data for display.
 
@@ -869,50 +762,3 @@ curl -X POST http://localhost:8096/api/refresh?fullRefresh=true
 | `/api/refresh` | POST | Flush caches + notify browsers | Developers, CI/CD |
 | `/api/health` | GET | Detailed health metrics | Monitoring systems |
 | `/api/status` | GET | Simple readiness check | Healthcheck probes |
-
----
-
-# Appendix: Packaging & Release (detailed)
-
-This appendix contains the full, actionable packaging instructions that were previously embedded earlier in the document. Keep these steps when you need to produce a ZIP with federation-specific plugins or to understand what the public release contains.
-
-## Quick summary
-- Release (`npm run release`) — public distribution. **Never** includes submodules or runtime `extensions/`; built with `--standard` in CI.
-- Zip (`npm run zip`) — custom package. The developer selects the folders of `plugins/` or `extensions/` to add.
-
-## Release (public) — mechanics
-- Command: `npm run release -- <version>`
-- Scripts involved: `scripts/release.js` → triggers GitHub Actions `release.yaml`.
-- CI behavior:
-  - Checkout does **not** fetch submodules by default (workflow input `includeSubmodules=false`).
-  - Build uses `build-zip.js` with `--standard` to include only default-checkout built-ins.
-  - Result: a minimal, redistributable ZIP and Docker images.
-
-**Why:** submodules may contain federation-specific or licensed content that cannot be bundled into the public release.
-
-## Zip (developer/custom) — mechanics
-- Command: `npm run zip -- <version> [--name <metadata>] [--timestamp] [--standard] [--include ...] [--include-category(ies) ...] [--checkout(s) ...]`
-- The first `--` is required by npm. It separates `npm run zip` from the arguments passed to `scripts/build-zip.js`.
-- The first positional argument is the tracker version and is used in the ZIP filename: `npm run zip -- 2.18.0 --include-category documents` creates `dist/owlcms-tracker_2.18.0.zip`.
-- `--timestamp` appends timestamp metadata: `npm run zip -- 2.18.0 --timestamp --include-category documents` creates `dist/owlcms-tracker_2.18.0+2026-05-12.14h37.zip`.
-- `--name <metadata>` adds install-preserved package metadata: `npm run zip -- 2.18.0 --name documents --include-category documents` creates `dist/owlcms-tracker_2.18.0+documents.zip`, which the control panel installs as `2.18.0+documents`.
-- The optional second positional argument pins the tracker-core version: `npm run zip -- 2.18.0 1.5.5 --include-category documents`.
-- The selectors are additive. Use `--standard` when you want the built-in plugins from the default checkout, then add extras explicitly.
-- `--checkout OBS,books` adds these folders of `plugins/`. Nothing in `plugins/` or `extensions/` is added unless it is selected.
-
-## Files of interest
-- `scripts/build-zip.js` and `scripts/package-shared.js` — make the package.
-
-## Examples
-- Public release (no submodules):
-  - `npm run release -- 2.9.0`
-- ZIP including the books plugin:
-  - `npm run zip -- 4.0.0 --standard --checkout books`
-- ZIP including the France extension:
-  - `npm run zip -- 4.0.0 --standard --checkout France`
-
-## TL;DR
-- Use **Release** for public distributions (CI will never include submodules/extensions).
-- Use **Zip** with `--checkout` when you need federation-specific plugins.
-
-

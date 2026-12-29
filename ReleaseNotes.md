@@ -39,7 +39,7 @@
   - **Plugins and extensions delivered separately**, as add-ons to OWLCMS: put the sources for Tracker 4.0 in `plugins/<name>/`. The `src/plugins/` and `extensions/` folders are no longer used for this.
   - Restart the Tracker after installing or updating a plugin that keeps connections open. The others are used when the page is next opened.
 
-- For those who run Tracker from its sources: `npm run zip -- --standard --checkout <folder>` adds a folder of `plugins/` to the package, as files in its `plugins` folder. See `BUILD.md`.
+- For those who run Tracker from its sources: `npm run zip -- --standard --checkout <folder>` adds a folder of `plugins/` to the package, as files in its `plugins` folder. See `docs-extra/development/building.md`.
 - For plugin authors (see `CREATE_YOUR_OWN.md`):
   - Tracker does not write in the folder of a plugin. The saved settings and the uploaded files are in `settings/<plugin name>/`.
   - A plugin with `instances: true` can have several copies of its settings and files, such as one per competition. The card has a list of them, a cogwheel for the settings of the one that is selected, and **+** to make a new one. If some options are `perPlatform`, each platform also has a cogwheel for its own settings.

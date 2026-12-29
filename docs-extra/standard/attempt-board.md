@@ -59,25 +59,16 @@ Plates are calculated from the platform configuration stored in the OWLCMS datab
 
 Bar weight is automatically determined by gender (20kg men, 15kg women) or platform configuration.
 
-## URL Parameters
+## Settings
 
-```
-/attempt-board?fop=A&showPlates=true&showTimer=true&showDecisions=true&showFlag=false
-```
+| Setting | In the address | Default | |
+|---|---|---|---|
+| Show Plates | `showPlates` | yes | the plates on the bar |
+| 3D Plates | `threeDPlates` | yes | |
+| Plates Gallery | `platesGallery` | no | the loading for any weight, to check the plates and the colors of the bars |
+| Show Timer | `showTimer` | yes | |
+| Show Decisions | `showDecisions` | yes | the lights of the referees |
+| Show Jury Votes | `showJuryVotes` | `auto` | `auto` follows the OWLCMS setting "jury decisions on attempt board" |
+| Jury Card Duration (seconds) | `juryCardSeconds` | 5 | 0: the decision of the jury is not shown |
 
-| Parameter | Default | Description |
-|-----------|---------|-------------|
-| `fop` | `A` | Field of Play name |
-| `showPlates` | `true` | Show barbell plate visualization |
-| `showTimer` | `true` | Show countdown timer |
-| `showDecisions` | `true` | Show referee decision lights |
-| `showJuryVotes` | `auto` | `true`/`false` show or hide the jury circles; `auto` follows the OWLCMS "jury decisions on attempt board" setting (`juryDecisionsOnAttemptBoard`) |
-| `juryCardSeconds` | `5` | Seconds the jury Good Lift / No Lift card stays on screen, `0` turns it off |
-| `showFlag` | `false` | Show team/country flag |
-
-## Data Source
-
-Uses session athlete data from OWLCMS WebSocket updates:
-- Current athlete identified by `classname: "current"`
-- Weight from `fopUpdate.weight`
-- Platform plate configuration from `database.platforms`
+The page is at `/attempt-board?fop=A`.

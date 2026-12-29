@@ -7,8 +7,8 @@ You are helping build a **SvelteKit application** that displays the state of an 
 **READ THESE FIRST** when working on this project:
 
 1. **[README.md](README.md)** - Project overview & setup
-2. **[CREATE_YOUR_OWN.md](CREATE_YOUR_OWN.md)** - Create custom scoreboards
-3. **[docs/SCOREBOARD_ARCHITECTURE.md](docs/SCOREBOARD_ARCHITECTURE.md)** - Complete system architecture
+2. **[docs/plugins/index.md](docs/plugins/index.md)** - Create a plugin. Before writing one, read [docs/plugins/architecture.md](docs/plugins/architecture.md) and [docs/plugins/config.md](docs/plugins/config.md), and start from [docs/examples](docs/examples/). A new plugin goes in `plugins/`, not in `src/plugins/`
+3. **[docs/development/architecture.md](docs/development/architecture.md)** - Complete system architecture
 4. **WEBSOCKET_MESSAGE_SPEC.md** (in `@owlcms/tracker-core`) - WebSocket message format & responses
 
 
@@ -152,9 +152,9 @@ src/
 │   │   └── SystemStatus.svelte        # Connection status
 │   └── stores.js                      # Client-side reactive stores
 ├── routes/
-│   ├── [...scoreboard=scoreboard]/    # Dynamic scoreboard routes
+│   ├── [...plugin=plugin]/            # The address of each plugin
 │   │   ├── +page.server.js            # Route handler
-│   │   └── +page.svelte               # Generic wrapper
+│   │   └── +page.svelte               # Wrapper page of all the plugins
 │   ├── ws/+server.js                  # WebSocket endpoint for OWLCMS
 │   └── api/
 │       ├── scoreboard/+server.js      # Unified scoreboard API
@@ -257,7 +257,7 @@ The WebSocket message handling itself lives in `@owlcms/tracker-core`.
 - Run scripts from project root: `node tests/test-name.js`; run the Vitest suite with `npm test`
 
 **When to use each:**
-- ✅ Permanent reference → `/docs` (e.g., SCOREBOARD_ARCHITECTURE.md)
+- ✅ Permanent reference → `/docs` (e.g., development/architecture.md). It is a docsify site: add new pages to `docs/_sidebar.md`
 - ✅ Temporary change log → `/compliance` (e.g., TERMINOLOGY_UPDATE.md)
 - ✅ Shared test scripts → `/tests` (e.g., test-428-response.js)
 

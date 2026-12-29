@@ -44,40 +44,9 @@ way.  A sample page follows:
 
 ## Documentation
 
-- **For installation, running, and OWLCMS configuration, see [ReleaseNotes.md](./ReleaseNotes.md).**
+The documentation is in the [`docs`](docs/index.md) folder.
 
-- **[CREATE_YOUR_OWN.md](./CREATE_YOUR_OWN.md)** - Create custom scoreboards (step-by-step guide)
-- **[docs/README.md](./docs/README.md)** - Documentation index and navigation
-
-## Landing Page Categories
-
-The tracker entry page ships with a built-in default category order. You can override it with external JSON without modifying source code.
-
-Put the file at `plugins/categories.json`. The `plugins/` folder is yours: it is kept when the tracker is updated.
-
-Without this file, the sections depend on how the tracker is started:
-
-- built-in tracker, started with owlcms: Documents, Video, Jury, Team Scoreboards, Standard Scoreboards, Attempt Information, Checkpoints
-- separate or remote tracker: Standard Scoreboards, Team Scoreboards, Attempt Information, Documents, Video. Jury and Checkpoints are not listed; add them in the file if you need them.
-
-Supported JSON shape (example):
-
-```json
-{
-	"categories": [
-		"standard",
-		"jury",
-		{ "category": "documents", "title": "Documents" },
-		{ "category": "attempt-information", "hidden": true }
-	]
-}
-```
-
-String entries use the built-in title for known categories. Object entries let you override the section title and set `hidden: true` to suppress a category.
-
-If a plugin declares a category that is not part of the built-in set and not listed in your override, tracker appends it automatically after the configured categories using a title-cased label.
-
-Restart the tracker process after changing the file.
-
-
-
+- [Starting and connecting](docs/using/connecting.md) and [the home page and its settings](docs/using/home-page.md)
+- [Creating plugins](docs/plugins/index.md): scoreboards, overlays, documents. [A clock, made with Claude](docs/plugins/clock.md) shows each step.
+- [Architecture](docs/development/architecture.md) and [building and releasing](docs-extra/development/building.md), to work on Tracker itself
+- [Release notes](ReleaseNotes.md)

@@ -68,7 +68,7 @@ Files that users have today are moved once. The release notes give this table:
 
 | Today | New place |
 |---|---|
-| `local/credentials/*.xlsx` | `settings/credentials/<competition>/files/`, once the competition is created with **New** |
+| `local/credentials/*.xlsx` | `settings/credentials/<competition>/files/`, once the competition is created with **+** |
 | `local/obs/Obs.json` | `settings/OBS/<competition>/files/` |
 | `extensions/<name>/` | `plugins/<name>/`, as released again |
 | `src/plugins/<path>/config-override.json5` | `settings/<name>/default/config-override.json5`, such as `medal-count/` |
@@ -95,7 +95,7 @@ What changes a standard plugin is in a folder with the name of that plugin, whic
 | change the name, options or scoring of a standard plugin | `<name>/config.js`, such as `medal-count/config.js` |
 
 The settings and the files of the user, such as the graphics of OBS or the credential card templates for a meet, are not there: they are made
-with **New** or saved from the pages, and are in `settings/`.
+with **+** or saved from the pages, and are in `settings/`.
 
 How a folder is understood:
 
@@ -168,15 +168,15 @@ The user does not see the template on the home page.
 - An instance has no code, only settings and files. The folders are read again when the home page or a page is opened, so an
   instance can be unpacked or deleted while Tracker runs.
 - The functions of a plugin receive `instance`, with the name, the folders and the settings of the instance that they work for, and pass it on
-  to those that need it. `CREATE_YOUR_OWN.md` describes it.
+  to those that need it. `docs/plugins/instances.md` describes it.
 - The name typed by the user is `name` in `config-override.json5`. Without it, the name of the folder is used.
-- **New** creates an instance from the template, selects it and opens its options. It never replaces one.
-- **Options** always starts from what is saved. **Open**, in the options, uses what is on the screen. **Save** saves it.
+- **+** creates an instance from the template, selects it and opens its settings. It never replaces one.
+- The settings (the cogwheel) always start from what is saved. **Open**, in the settings, uses what is on the screen. **Save** saves it.
   **Close** only closes. Files are uploaded immediately. **Open**, on the card, uses what is saved.
 - **Copy As New** saves what is on the screen under a new name, with the files. The dialog stays on the original, whose saved
   settings do not change.
 - **Download** gives an instance as a zip, for the `settings/` folder of another Tracker, without the passwords.
-- **Delete**, in the options, deletes the folder of the instance after a confirmation. There is no undo.
+- **Delete**, in the settings, deletes the folder of the instance after a confirmation. There is no undo.
 - Corrections to the template come with updates, and are for new instances only.
 - An update of OBS replaces `plugins/OBS/`. The competitions are in `settings/OBS/`, and stay.
 

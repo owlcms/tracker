@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html>
+<head>
+	<meta charset="UTF-8">
+	<title>OWLCMS Tracker</title>
+	<meta property="og:title" content="OWLCMS Tracker">
+	<meta property="og:description" content="Scoreboards, video overlays and documents for OWLCMS">
+	<meta name="viewport" content="width=device-width,initial-scale=1">
+	<meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate, max-age=0">
+	<meta http-equiv="Pragma" content="no-cache">
+	<meta http-equiv="Expires" content="0">
+	<!-- Theme: Simple -->
+	<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/docsify-themeable@0/dist/css/theme-simple.css">
+</head>
+<body>
+	<div id="app"></div>
+	<script src="https://cdn.jsdelivr.net/npm/mermaid@9/dist/mermaid.min.js"></script>
+	<script>
+		mermaid.initialize({ startOnLoad: false });
+		window.$docsify = {
+			homepage: 'index.md',
+			notFoundPage: 'index.md',
+			loadNavbar: false,
+			loadSidebar: true,
+			relativePath: true,
+			alias: { '/.*/_sidebar.md': '/_sidebar.md' },
+			plugins: [function (hook, vm) {
+				hook.afterEach(function (html) {
+					const pageUrl = new URL(vm.route.path.replace(/^\//, ''), document.baseURI);
+					return html.replace(/<img\b[^>]*>/gi, function (tag) {
+						return tag.replace(/(\bsrc\s*=\s*)(["'])(.*?)\2/gi, function (whole, lead, quote, source) {
+							if (/^(?:[a-z][a-z\d+.-]*:|\/|#)/i.test(source)) return whole;
+							return lead + quote + new URL(source, pageUrl).href + quote;
+						});
+					});
+				});
+				hook.doneEach(function () {
+					document.querySelectorAll('pre[data-lang="mermaid"]').forEach(function (block) {
+						const diagram = document.createElement('div');
+						diagram.className = 'mermaid';
+						diagram.textContent = block.textContent;
+						block.replaceWith(diagram);
+					});
+					mermaid.init(undefined, '.mermaid');
+				});
+			}],
+			subMaxLevel: 2,
+			name: 'OWLCMS Tracker',
+			autoHeader: true,
+			mergeNavbar: true,
+			auto2top: true
+		};
+	</script>
+	<script src="https://cdn.jsdelivr.net/npm/docsify@4.9.4/lib/docsify.min.js"></script>
+	<script src="https://cdn.jsdelivr.net/npm/docsify@4.9.4/lib/plugins/zoom-image.min.js"></script>
+	<script src="https://cdn.jsdelivr.net/npm/docsify-copy-code"></script>
+	<script src="https://cdn.jsdelivr.net/npm/@sy-records/docsify-footnotes/lib/index.min.js"></script>
+	<script src="https://cdn.jsdelivr.net/npm/prismjs@1/components/prism-bash.min.js"></script>
+	<script src="https://cdn.jsdelivr.net/npm/prismjs@1/components/prism-json.min.js"></script>
+</body>
+</html>

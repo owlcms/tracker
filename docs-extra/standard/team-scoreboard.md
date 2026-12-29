@@ -1,8 +1,7 @@
-# Team Competition Scoreboard Plugin
+# Team Scoreboard
 
-This plugin implements a team competition scoreboard that groups athletes by team and shows current scores and predicted scores for team scoring.
-
-The display name and default options are configured in `config.js`.
+The athletes of the session grouped by team, with the current and predicted scores of the teams. **Export Results**, in the settings,
+produces Excel files.
 
 ## Rules for Gendered Team Competitions
 
@@ -26,7 +25,7 @@ Normal team competitions are gendered, with separate men and women scores.
 
 ## Rules for Mixed Team Competitions
 
-Mixed competitions are selected by adding `gender=MF` on the URL
+Mixed competitions are selected with the **Gender** setting `MF`.
 
 1. **Sessions include a single gender, to avoid barbell loading issues**
 2. **In a mixed competition, the scoreboard is opened in "MF" mode, and will not change according to the gender of the current session**
@@ -34,16 +33,22 @@ Mixed competitions are selected by adding `gender=MF` on the URL
    - Highlights show which athletes of each gender have been selected.
    - The number of top athletes per gender is configurable.
 
-## URL and Options
+## Settings
 
-- Options can be selected on the entry page
-- Route: `/team-scoreboard?fop={FOP_NAME}&gender={M|F|MF|Current}&currentAttemptInfo={true|false}`
-  - `fop` - Field of play / platform name (if multiple platforms)
-  - `gender` - Filter by gender:
-    - `M` - Show men only
-    - `F` - Show women only
-    - `MF` - Mixed mode with configurable top M + F calculation
-    - `Current` - Follow the current session gender (default)
-  - `currentAttemptInfo` - Display current lifter information at the top
-   - `smhfOverrideSinclairYear` - `2020`, `2024`, or `2028` for the SMHF base Sinclair coefficients
-   - `smhfAgeFactorYear` - `2020` for the Standard SMHF age factors, or `2025` for the alternate published masters age factors
+| Setting | In the address | Default | |
+|---|---|---|---|
+| Scoring System | `scoringSystem` | `Sinclair` | `Sinclair`, `SMHF`, `Q-Points`, `Q-Masters`, `GAMX`, `GAMX-M`, `GAMX-A`, `GAMX-U`, `TeamPoints` |
+| Gender | `gender` | `Current` | `M`, `F`, `MF`, or `Current` to follow the current athlete |
+| Show Current Attempt Info | `currentAttemptInfo` | yes | the current athlete at the top |
+| Keep Teams in Fixed Order | `fixedTeamOrder` | yes | alphabetical order, instead of by score |
+| Show Predicted Totals | `showPredicted` | no | see [Predicted totals](predicted-totals.md) |
+| Include Clean & Jerk Declaration | `cjDecl` | yes | |
+| No Total After Three Failed Attempts | `enforceBombout` | no | |
+| Include All Athletes | `allAthletes` | yes | all the athletes count, instead of the best ones |
+| Best Scores, Men's Team / Women's Team | `topM`, `topF` | 4 | |
+| Best Men's / Women's Scores, Mixed Team | `topMFm`, `topMFf` | 2 | |
+| Sinclair Year, Age Factor Year for SMHF | `smhfOverrideSinclairYear`, `smhfAgeFactorYear` | `2020` | |
+| Export Only the Athletes Included in the Team Score | `exportOnlyScoringAthletes` | yes | |
+
+The page is at `/team-scoreboard?fop=A`. A setting can be given in the address, such as `&gender=MF`. See
+[Extending a plugin](../../docs/plugins/extensions.md) to make a variant with other scoring rules.
