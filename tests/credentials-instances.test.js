@@ -330,7 +330,7 @@ describe('the address of a file of a plugin', () => {
 	it('goes to its route in production, after the files of the cache and of the pages folder', async () => {
 		const { handle } = await import('../src/hooks.server.js');
 		const answer = async (address) => (await handle({
-			event: { url: new URL(address, 'http://localhost') }, resolve: () => new Response('route')
+			event: { url: new URL(address, 'http://localhost'), request: new Request(new URL(address, 'http://localhost')) }, resolve: () => new Response('route')
 		})).text();
 		mkdirSync(join(tracker, 'plugins/pages/cup/files'), { recursive: true });
 		writeFileSync(join(tracker, 'plugins/pages/cup/files/a.html'), 'page');

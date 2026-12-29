@@ -35,6 +35,7 @@
 - 4.0.0: The language in the address of a page is always `lang`, as in `?lang=fr`. Addresses that have `language` still work. Fix: `?lang=` was ignored by the credentials.
 - 4.0.0: The standard scoreboards and documents show the same translated message while they wait for OWLCMS.
 - 4.0.0: Fix: The page of the lower third has a transparent background, as the attempt bar does. Video software that does not add its own CSS, as OBS does, showed a light background over the camera.
+- 4.0.0: Fix: After loading another competition in OWLCMS, or replacing a flag, a picture or a logo, the browser could show the previous one for up to an hour. It now checks each time that its copy is still good, and downloads only the images that are different.
 - **Migration Notes**, if you ran Tracker 3.x:
   - **Saved settings:** save your defaults again, or move your `.json5` settings files yourself, from `src/plugins/...` to `settings/<plugin name>/default/`.
   - **Plugins and extensions delivered separately**, as add-ons to OWLCMS: put the sources for Tracker 4.0 in `plugins/<name>/`. The `src/plugins/` and `extensions/` folders are no longer used for this.

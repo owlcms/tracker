@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -6,7 +6,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 const registry = vi.hoisted(() => ({ initialize: vi.fn(), getScoreboard: vi.fn(), getBaseScoreboard: vi.fn() }));
 vi.mock('$lib/server/scoreboard-registry.js', () => ({ scoreboardRegistry: registry }));
 
-import { fileResponse } from '../src/lib/server/file-response.js';
+import { fileResponse, revalidatedFileResponse } from '../src/lib/server/file-response.js';
 import { GET } from '../src/routes/api/plugin-asset/+server.js';
 
 let directory;
@@ -34,6 +34,55 @@ describe('a streamed file', () => {
 	it('refuses a part that does not exist, and a missing file', async () => {
 		for (const range of ['bytes=10-', 'bytes=5-2', 'bytes=-', 'other']) expect((await answer(range)).status, range).toBe(416);
 		expect(await fileResponse(join(directory, 'none'), { request: request(), headers: {} })).toBeNull();
+	});
+});
+
+describe('a file that can be replaced under the same address', () => {
+	let flag;
+	const ask = (etag, path = flag) => revalidatedFileResponse(path, {
+		request: new Request('http://tracker.test/', { headers: etag ? { 'if-none-match': etag } : {} }),
+		headers: { 'Content-Type': 'image/svg+xml' }
+	});
+	// as when owlcms sends the flags: the file is written again, at another time
+	let seconds = 1000;
+	const write = async (content) => {
+		await writeFile(flag, content);
+		await utimes(flag, seconds, seconds++);
+	};
+	beforeAll(async () => {
+		flag = join(directory, 'CAN.svg');
+		await write('<svg>one</svg>');
+	});
+
+	it('is sent once, then only when it is different', async () => {
+		const first = await ask();
+		const etag = first.headers.get('ETag');
+		expect([first.status, first.headers.get('Cache-Control'), first.headers.get('Content-Type'), await first.text()])
+			.toEqual([200, 'no-cache', 'image/svg+xml', '<svg>one</svg>']);
+
+		const again = await ask(etag);
+		expect([again.status, again.headers.get('ETag'), await again.text()]).toEqual([304, etag, '']);
+
+		// same contents, sent again by owlcms
+		await write('<svg>one</svg>');
+		expect((await ask(etag)).status).toBe(304);
+
+		// another flag, of the same size
+		await write('<svg>two</svg>');
+		const changed = await ask(etag);
+		expect([changed.status, await changed.text()]).toEqual([200, '<svg>two</svg>']);
+		expect(changed.headers.get('ETag')).not.toBe(etag);
+	});
+
+	it('accepts the fingerprint as a proxy can change it', async () => {
+		const etag = (await ask()).headers.get('ETag');
+		expect((await ask(`"other", W/${etag}`)).status).toBe(304);
+		expect((await ask('"other"')).status).toBe(200);
+	});
+
+	it('is not found when it is missing, or a folder', async () => {
+		expect(await ask(null, join(directory, 'none.svg'))).toBeNull();
+		expect(await ask(null, directory)).toBeNull();
 	});
 });
 

@@ -6,6 +6,7 @@
 import { competitionHub } from '$lib/server/competition-hub.js';
 import { scoreboardRegistry } from '$lib/server/scoreboard-registry.js';
 import { resolveLocalAssetAction } from '$lib/server/owlcms-proxy.js';
+import { revalidatedFileResponse } from '$lib/server/file-response.js';
 import { isPluginFileAddress, localAssetFolders } from '$lib/server/folders.js';
 
 const LEARNING_MODE = process.env.LEARNING_MODE === 'true';
@@ -121,7 +122,6 @@ export async function handle({ event, resolve }) {
   // Serve the /local/ addresses (flags, pictures, the user's pages) in production
   // Dev mode uses Vite middleware, production uses this hook
   if (event.url.pathname.startsWith('/local/')) {
-    const fs = await import('fs');
     const path = await import('path');
     
     const { action, filePath } = resolveLocalAssetAction(event.url.pathname, null, localAssetFolders());
@@ -130,34 +130,24 @@ export async function handle({ event, resolve }) {
     }
     
     // Try to serve the file
-    try {
-      if (action === 'local') {
-        const fileBuffer = fs.readFileSync(filePath);
-        const ext = path.extname(filePath).toLowerCase();
-        const mimeTypes = {
-          '.html': 'text/html; charset=utf-8',
-          '.htm': 'text/html; charset=utf-8',
-          '.svg': 'image/svg+xml',
-          '.png': 'image/png',
-          '.jpg': 'image/jpeg',
-          '.jpeg': 'image/jpeg',
-          '.gif': 'image/gif',
-          '.webp': 'image/webp',
-          '.css': 'text/css',
-          '.js': 'application/javascript'
-        };
-        const contentType = mimeTypes[ext] || 'application/octet-stream';
-        
-        return new Response(fileBuffer, {
-          status: 200,
-          headers: {
-            'Content-Type': contentType,
-            'Cache-Control': 'public, max-age=3600'
-          }
-        });
-      }
-    } catch (error) {
-      // Fall through to 404
+    if (action === 'local') {
+      const ext = path.extname(filePath).toLowerCase();
+      const mimeTypes = {
+        '.html': 'text/html; charset=utf-8',
+        '.htm': 'text/html; charset=utf-8',
+        '.svg': 'image/svg+xml',
+        '.png': 'image/png',
+        '.jpg': 'image/jpeg',
+        '.jpeg': 'image/jpeg',
+        '.gif': 'image/gif',
+        '.webp': 'image/webp',
+        '.css': 'text/css',
+        '.js': 'application/javascript'
+      };
+      const contentType = mimeTypes[ext] || 'application/octet-stream';
+      
+      const response = await revalidatedFileResponse(filePath, { request: event.request, headers: { 'Content-Type': contentType } });
+      if (response) return response;
     }
     if (action === 'not_found' && isPluginFileAddress(event.url.pathname)) return resolve(event);
     

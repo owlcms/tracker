@@ -5,6 +5,7 @@
 
 import fs from 'fs';
 import path from 'path';
+import { revalidatedFileResponse } from '$lib/server/file-response.js';
 import { cacheFolder } from '$lib/server/folders.js';
 
 const MIME_TYPES = {
@@ -16,7 +17,7 @@ const MIME_TYPES = {
 	'.webp': 'image/webp'
 };
 
-export async function GET({ params }) {
+export async function GET({ params, request }) {
 	try {
 		const filename = params.filename;
 		console.log(`[Flag Route] Requested: ${filename}`);
@@ -44,23 +45,10 @@ export async function GET({ params }) {
 			return new Response('Not Found', { status: 404 });
 		}
 
-		// Read file
-		const fileBuffer = fs.readFileSync(filePath);
-		
-		// Determine MIME type
 		const ext = path.extname(filename).toLowerCase();
 		const mimeType = MIME_TYPES[ext] || 'application/octet-stream';
-
-		console.log(`[Flag Route] Serving ${filename} (${fileBuffer.length} bytes, ${mimeType})`);
-
-		// Return file with proper headers
-		return new Response(fileBuffer, {
-			status: 200,
-			headers: {
-				'Content-Type': mimeType,
-				'Cache-Control': 'public, max-age=3600'
-			}
-		});
+		return await revalidatedFileResponse(filePath, { request, headers: { 'Content-Type': mimeType } })
+			|| new Response('Not Found', { status: 404 });
 	} catch (error) {
 		console.error('[Flag Route] Error serving flag:', error.message);
 		return new Response('Server Error', { status: 500 });
