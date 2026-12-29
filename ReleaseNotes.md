@@ -12,9 +12,9 @@
   - A plugin with the same name as a standard one, such as `tracker/plugins/medal-count`, is used instead of the standard one. If it has only a `config.js`, it changes the options of the standard one.
   - The control panel (version 4.0 or later) keeps both when it updates OWLCMS. If the new version has a different copy of one of your plugins, it asks which one to keep; your settings and files are always copied.
 - 4.0.0: **Saved settings have moved** to `settings/<plugin name>/default/`, from `src/plugins/...`. Your own web pages now go in `plugins/pages/`.
-  - **If you used an earlier 4.0.0 alpha or beta, you need to redo your settings.** There is a new settings mechanism: everything that you save or upload is now in the `settings` folder. Save the options of your plugins again, and create your credentials competitions again with **New**.
-- 4.0.0: **Credentials: each competition has its own templates, background and settings.** The Credentials card has a list of competitions. **Open** and **Options** are for the one that is selected.
-  - **New** asks for a name, creates the competition from the standard files, and opens its options.
+  - **If you used an earlier 4.0.0 alpha or beta, you need to redo your settings.** There is a new settings mechanism: everything that you save or upload is now in the `settings` folder. Save the options of your plugins again, and create your credentials competitions again with **+**.
+- 4.0.0: **Credentials: each competition has its own templates, background and settings.** The Credentials card has a list of competitions. **Open** and the cogwheel, for its options, are for the one that is selected.
+  - **+** asks for a name, creates the competition from the standard files, and opens its options.
   - In the options, **Open** uses what is on the screen, saved or not. **Save** saves it. **Close** forgets the options that were not saved. An uploaded file is used right away, without **Save**.
   - **Copy As New** saves what is on the screen, and the files, under a new name. You stay on the competition you were editing.
   - **Download** gives a competition as a zip file, to unpack in the `settings` folder of another Tracker. Passwords are not included.
@@ -29,6 +29,9 @@
   - Your own plugins can have their translations in a `translations.xlsx` file. See "Translating a plugin" in `CREATE_YOUR_OWN.md`.
   - Until OWLCMS connects, the page only shows that it is waiting. If OWLCMS is disconnected later, what is on the page stays there.
   - The language can be selected in the options of the Standard Scoreboard, Lifting Order, Rankings and Attempt Board.
+- 4.0.0: Home page: each card has a single **Settings** button, under its description, instead of the **Options** buttons. The buttons next to the platforms were for the same settings: saving them for a platform changed the others.
+  - The dialog has an **Open** button for each platform, which uses what is on the screen, saved or not. The team scoreboard also has an **Export Results** button for each platform.
+  - A platform has a cogwheel only when it has settings of its own, as in Stream Control.
 - 4.0.0: The language in the address of a page is always `lang`, as in `?lang=fr`. Addresses that have `language` still work. Fix: `?lang=` was ignored by the credentials.
 - 4.0.0: The standard scoreboards and documents show the same translated message while they wait for OWLCMS.
 - **Migration Notes**, if you ran Tracker 3.x:
@@ -39,7 +42,7 @@
 - For those who run Tracker from its sources: `npm run zip -- --standard --checkout <folder>` adds a folder of `plugins/` to the package, as files in its `plugins` folder. See `BUILD.md`.
 - For plugin authors (see `CREATE_YOUR_OWN.md`):
   - Tracker does not write in the folder of a plugin. The saved settings and the uploaded files are in `settings/<plugin name>/`.
-  - A plugin with `instances: true` can have several copies of its settings and files, such as one per competition. The user makes them with **New**.
+  - A plugin with `instances: true` can have several copies of its settings and files, such as one per competition. The card has a list of them, a cogwheel for the settings of the one that is selected, and **+** to make a new one. If some options are `perPlatform`, each platform also has a cogwheel for its own settings.
   - An option can let the user choose or upload a file (`upload: { accept, maxFileBytes, saveAs }`). Tracker checks and saves the file; no other code is needed.
   - The functions of a plugin receive `instance`, which has the name, the folders, the addresses and the settings of the copy that they work for.
   - An option can be a list whose entries can be added, removed and reordered (`type: 'ordered-list'`).

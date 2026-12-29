@@ -10,7 +10,9 @@
   import { confirmReplace, returnedOptionValues, runUploadAction } from '$lib/plugin-upload.js';
   import UploadList from '$lib/components/UploadList.svelte';
   import OrderedList from '$lib/components/OrderedList.svelte';
-  import { chosenInstance, hasUnsavedChanges, instancesOf, isSent } from '$lib/plugin-instances.js';
+  import {
+    chosenInstance, hasPlatformSettings, hasUnsavedChanges, instancesOf, isSent, optionsInDialog, platformsToOpen, usesPlatforms
+  } from '$lib/plugin-instances.js';
   import { fillText } from '$lib/home-texts.js';
   import { keepWhileWaiting } from '$lib/home-page-data.js';
 
@@ -245,63 +247,20 @@
     return fop ?? '';
   }
 
-  // A plugin with options saved per platform has two dialogs: the event settings, for all platforms, and the
-  // settings of each platform. Other plugins have one dialog with all their options.
-  function hasPlatformSettings(scoreboard) {
-    return !isCompetitionWideScoreboard(scoreboard) && !scoreboard?.standalone
-      && (scoreboard?.options || []).some((option) => option.perPlatform);
-  }
-
-  function optionsInDialog(scoreboard, fop = '') {
-    const options = scoreboard?.options || [];
-    if (!hasPlatformSettings(scoreboard)) return options;
-    return options.filter((option) => (fop ? option.perPlatform : !option.perPlatform));
-  }
-
-  // what a page or action of a platform gets: its own settings, and the event settings shared by all platforms
+  // what a page or action of a platform gets: its own settings, and those shared by all platforms
   function optionsFor(type, fop = '') {
     const own = scoreboardOptions[type]?.[getOptionContextKey(fop)] || {};
     const scoreboard = data.scoreboards.find((candidate) => candidate.type === type);
-    if (!fop || !hasPlatformSettings(scoreboard)) return own;
+    if (!fop || !usesPlatforms(scoreboard)) return own;
     const event = scoreboardOptions[type]?.[''] || {};
     const eventKeys = (scoreboard.options || []).filter((option) => !option.perPlatform).map((option) => option.key);
     return { ...own, ...Object.fromEntries(eventKeys.filter((key) => key in event).map((key) => [key, event[key]])) };
   }
 
-  function isCompetitionWideScoreboard(scoreboard) {
-    return scoreboard?.fopRequired === false;
-  }
-
   function getModalTitle(scoreboard, fop = '') {
-    const contextLabel = getModalContextLabel(scoreboard, fop);
-    return contextLabel ? `${scoreboard.name} — ${contextLabel}` : scoreboard.name;
+    return `${scoreboard.name} — ${fop ? `${t('Platform')} ${fop}` : t('Tracker.Home.Settings')}`;
   }
 
-  function getModalContextLabel(scoreboard, fop = '') {
-    if (hasPlatformSettings(scoreboard)) {
-      return fop ? `${t('Platform')} ${fop}` : t('Tracker.Home.EventSettings');
-    }
-
-    if (scoreboard?.type === 'iwf-results') {
-      return t('Tracker.Home.Options');
-    }
-
-    if (scoreboard?.standalone) {
-      return t('Tracker.Home.Options');
-    }
-
-    // Competition-wide plugins do not depend on a platform: no label
-    if (scoreboard?.fopRequired === false) {
-      return '';
-    }
-
-    if (!fop) {
-      return t('Access.Grant.AllPlatforms');
-    }
-
-    return `${t('Platform')} ${fop}`;
-  }
-  
   // Initialize default options for each scoreboard once the data is available
   let defaultsInitialized = false;
   $: if (!defaultsInitialized && data.scoreboards?.length) {
@@ -310,9 +269,7 @@
     data.scoreboards.forEach((scoreboard) => {
       initialOptions[scoreboard.type] = {};
 
-      if (isCompetitionWideScoreboard(scoreboard) || scoreboard.standalone || hasPlatformSettings(scoreboard)) {
-        initialOptions[scoreboard.type][''] = getOptionDefaults(scoreboard);
-      }
+      initialOptions[scoreboard.type][''] = getOptionDefaults(scoreboard);
 
       data.fops?.forEach((fop) => {
         initialOptions[scoreboard.type][fop] = getOptionDefaults(scoreboard, fop);
@@ -430,9 +387,9 @@
     await invalidateAll();
   }
 
-  /** the files that can be replaced are the same for all platforms: with the event settings when there are two dialogs */
+  /** the files that can be replaced are the same for all platforms: with the shared settings when there are two dialogs */
   function uploadsInDialog(scoreboard, fop = '') {
-    return fop && hasPlatformSettings(scoreboard) ? [] : scoreboard?.config?.uploads || [];
+    return fop ? [] : scoreboard?.config?.uploads || [];
   }
 
   function getOptionTabs(scoreboard, values, fop = '') {
@@ -576,8 +533,7 @@
    * @param {string} fop - The FOP name
    */
   function openExportPage(type, fop) {
-    const optionKey = getOptionContextKey(fop);
-    const options = scoreboardOptions[type]?.[optionKey] || {};
+    const options = optionsFor(type, fop);
     const params = new URLSearchParams();
     
     // Find the scoreboard config
@@ -763,7 +719,7 @@
   async function saveOptionDefaults() {
     if (!modalScoreboard) return;
     const values = scoreboardOptions[modalScoreboard.type]?.[modalFop] || {};
-    // a dialog saves what it shows: the event settings for all platforms, or the settings of its platform
+    // a dialog saves what it shows: the shared settings, or the settings of its platform
     const shownKeys = optionsInDialog(modalScoreboard, modalFop).map((option) => option.key);
     const optionSnapshot = Object.fromEntries(Object.entries(values).filter(([key]) => shownKeys.includes(key)));
     const result = await callPluginAction(modalScoreboard.type, 'saveOptions', modalFop, {
@@ -776,6 +732,10 @@
       if (modalScoreboard) modalScoreboard = data.scoreboards.find((scoreboard) => scoreboard.type === modalScoreboard.type) || modalScoreboard;
     }
   }
+
+  // the settings of a plugin are for all its platforms: its dialog has a button to open the page of each one
+  $: dialogPlatforms = showModal && modalScoreboard ? platformsToOpen(modalScoreboard, modalFop, data.fops) : [];
+  $: platformSuffix = (fop) => (dialogPlatforms.length > 1 ? ` ${fop || t('Access.Grant.AllPlatforms')}` : '');
 
   // Save stands out when what is on the screen is not what is saved
   $: unsavedChanges = Boolean(showModal && modalScoreboard?.instanceOf) && hasUnsavedChanges(
@@ -912,35 +872,72 @@
   }
 </script>
 
-{#snippet settingsChoice(card, scoreboard)}
-  {#if scoreboard && card.hasInstances}
-    <div class="lumo-field instance-choice">
-      <select
-        aria-label={t('Tracker.Home.Settings')}
-        value={scoreboard.type}
-        on:change={(event) => chooseInstance(card, event.currentTarget.value)}
-      >
-        {#each instancesOf(data.scoreboards, card) as instance (instance.type)}
-          <option value={instance.type}>{instance.instanceName}</option>
-        {/each}
-      </select>
+{#snippet cogIcon()}
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <circle cx="12" cy="12" r="3" />
+    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+  </svg>
+{/snippet}
+
+<!-- Under the introduction of a card: the settings of the plugin. With instances: the one in use, the cog for its settings, and + for a new one -->
+{#snippet cardSettings(card, scoreboard)}
+  {#if card.hasInstances}
+    <div class="lumo-field">
+      <div class="select-row">
+        {#if scoreboard}
+          <select
+            aria-label={t('Tracker.Home.Settings')}
+            value={scoreboard.type}
+            on:change={(event) => chooseInstance(card, event.currentTarget.value)}
+          >
+            {#each instancesOf(data.scoreboards, card) as instance (instance.type)}
+              <option value={instance.type}>{instance.instanceName}</option>
+            {/each}
+          </select>
+          {@render settingsButton(scoreboard, '', t('Tracker.Home.Settings'))}
+        {:else}
+          <div class="instance-none">{t('Tracker.Home.NoSettings')}</div>
+        {/if}
+        <button
+          type="button"
+          class="lumo-btn lumo-btn-secondary lumo-btn-icon"
+          title={t('Tracker.Home.NewHelp')}
+          aria-label={t('Tracker.Home.New')}
+          on:click={() => newInstance(card)}
+        >+</button>
+      </div>
     </div>
-  {:else if card.hasInstances}
-    <div class="instance-none">{t('Tracker.Home.NoSettings')}</div>
+  {:else if optionsInDialog(scoreboard).length > 0 || uploadsInDialog(scoreboard).length > 0}
+    <div class="fop-row">
+      <button
+        type="button"
+        class="lumo-btn lumo-btn-secondary plugin-settings-btn"
+        title={usesPlatforms(scoreboard) ? t('Tracker.Home.EventSettingsHelp') : undefined}
+        on:click={() => openOptionsModal(scoreboard, '')}
+      >
+        {@render cogIcon()}
+        {t('Tracker.Home.Settings')}
+      </button>
+    </div>
   {/if}
 {/snippet}
 
-<!-- After the Options button, or alone at the bottom of the card when there is none -->
-{#snippet newInstanceButton(card)}
-  {#if card.hasInstances}
-    <button
-      type="button"
-      class="lumo-btn lumo-btn-secondary"
-      title={t('Tracker.Home.NewHelp')}
-      on:click={() => newInstance(card)}
-    >
-      {t('Tracker.Home.New')}
-    </button>
+{#snippet settingsButton(scoreboard, fop, label)}
+  <button
+    type="button"
+    class="lumo-btn lumo-btn-secondary lumo-btn-icon"
+    title={label}
+    aria-label={label}
+    on:click={() => openOptionsModal(scoreboard, fop)}
+  >
+    {@render cogIcon()}
+  </button>
+{/snippet}
+
+<!-- Next to the button of a platform: the settings that are its own -->
+{#snippet platformSettingsButton(scoreboard, fop)}
+  {#if hasPlatformSettings(scoreboard)}
+    {@render settingsButton(scoreboard, fop, `${t('Platform')} ${fop} — ${t('Tracker.Home.Settings')}`)}
   {/if}
 {/snippet}
 
@@ -1079,7 +1076,7 @@
                   <article class="lumo-card scoreboard-card document-card">
                     <h3 class="card-title">{card.name}</h3>
                     <p class="card-description">{@html card.description}</p>
-                    {@render settingsChoice(card, scoreboard)}
+                    {@render cardSettings(card, scoreboard)}
                     {#if scoreboard}
                     <div class="fop-links">
                         {#if scoreboard.fopRequired === false}
@@ -1110,20 +1107,6 @@
                                   </a>
                                 </div>
                               {/if}
-                              {#if scoreboard.options && scoreboard.options.length > 0}
-                                <button
-                                  type="button"
-                                  class="lumo-btn lumo-btn-secondary options-btn"
-                                  on:click={() => openOptionsModal(scoreboard, '')}
-                                >
-                                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                    <circle cx="12" cy="12" r="3" />
-                                    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
-                                  </svg>
-                                  {t('Tracker.Home.Options')}
-                                </button>
-                              {/if}
-                              {@render newInstanceButton(card)}
                             </div>
                           </div>
                         {:else if scoreboard.fopRequired === 'optional'}
@@ -1139,19 +1122,7 @@
                                 >
                                   {t('Platform')} {fop}
                                 </a>
-                                {#if scoreboard.options && scoreboard.options.length > 0}
-                                  <button
-                                    type="button"
-                                    class="lumo-btn lumo-btn-secondary options-btn"
-                                    on:click={() => openOptionsModal(scoreboard, fop)}
-                                  >
-                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                      <circle cx="12" cy="12" r="3" />
-                                      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
-                                    </svg>
-                                    {t('Tracker.Home.Options')}
-                                  </button>
-                                {/if}
+                                {@render platformSettingsButton(scoreboard, fop)}
                               </div>
                             {/each}
                             <div class="fop-row">
@@ -1178,38 +1149,23 @@
                                 >
                                   {t('Platform')} {fop}
                                 </a>
-                                {#if scoreboard.options && scoreboard.options.length > 0}
-                                  <button
-                                    type="button"
-                                    class="lumo-btn lumo-btn-secondary options-btn"
-                                    on:click={() => openOptionsModal(scoreboard, fop)}
-                                  >
-                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                      <circle cx="12" cy="12" r="3" />
-                                      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
-                                    </svg>
-                                    {t('Tracker.Home.Options')}
-                                  </button>
-                                {/if}
+                                {@render platformSettingsButton(scoreboard, fop)}
                               </div>
                             {/each}
                           </div>
                         {/if}
                     </div>
                     {/if}
-                    {#if card.hasInstances && !(scoreboard && scoreboard.fopRequired === false)}
-                      <div class="fop-row instance-new">{@render newInstanceButton(card)}</div>
-                    {/if}
                   </article>
                 {:else}
                   <article class="lumo-card scoreboard-card">
                     <h3 class="card-title">{card.name}</h3>
                     <p class="card-description">{@html card.description}</p>
-                    {@render settingsChoice(card, scoreboard)}
+                    {@render cardSettings(card, scoreboard)}
 
                     {#if scoreboard}
                     <div class="fop-links">
-                      {#if scoreboard.standalone || isCompetitionWideScoreboard(scoreboard)}
+                      {#if !usesPlatforms(scoreboard)}
                         <div class="fop-list">
                           <div class="fop-row">
                             <a
@@ -1226,38 +1182,9 @@
                             >
                               {t('Tracker.Home.Open')}
                             </a>
-                            {#if scoreboard.options && scoreboard.options.length > 0}
-                              <button
-                                type="button"
-                                class="lumo-btn lumo-btn-secondary options-btn"
-                                on:click={() => openOptionsModal(scoreboard, '')}
-                              >
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                  <circle cx="12" cy="12" r="3" />
-                                  <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
-                                </svg>
-                                {t('Tracker.Home.Options')}
-                              </button>
-                            {/if}
-                            {@render newInstanceButton(card)}
                           </div>
                         </div>
                       {:else}
-                        {#if hasPlatformSettings(scoreboard)}
-                          <div class="fop-list event-settings">
-                            <div class="fop-row">
-                              <button
-                                type="button"
-                                class="lumo-btn lumo-btn-secondary event-settings-btn"
-                                on:click={() => openOptionsModal(scoreboard, '')}
-                                title={t('Tracker.Home.EventSettingsHelp')}
-                              >
-                                {t('Tracker.Home.EventSettings')}
-                              </button>
-                              {@render newInstanceButton(card)}
-                            </div>
-                          </div>
-                        {/if}
                         <div class="fop-subheading">{t('SelectPlatform')}</div>
                         <div class="fop-list">
                           {#each data.fops as fop}
@@ -1270,27 +1197,12 @@
                               >
                                 {t('Platform')} {fop}
                               </a>
-                              {#if scoreboard.options && scoreboard.options.length > 0}
-                                <button
-                                  type="button"
-                                  class="lumo-btn lumo-btn-secondary options-btn"
-                                  on:click={() => openOptionsModal(scoreboard, fop)}
-                                >
-                                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                    <circle cx="12" cy="12" r="3" />
-                                    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
-                                  </svg>
-                                  {t('Tracker.Home.Options')}
-                                </button>
-                              {/if}
+                              {@render platformSettingsButton(scoreboard, fop)}
                             </div>
                           {/each}
                         </div>
                       {/if}
                     </div>
-                    {/if}
-                    {#if card.hasInstances && !(scoreboard && (scoreboard.standalone || isCompetitionWideScoreboard(scoreboard) || hasPlatformSettings(scoreboard)))}
-                      <div class="fop-row instance-new">{@render newInstanceButton(card)}</div>
                     {/if}
                   </article>
                 {/if}
@@ -1570,15 +1482,15 @@
                 type="button"
                 class="lumo-btn {unsavedChanges ? 'lumo-btn-primary' : 'lumo-btn-secondary'}"
                 on:click={saveOptionDefaults}
-                title={modalScoreboard.instanceOf && !modalFop ? t('Tracker.Home.SaveHelp', modalScoreboard.instanceName) : hasPlatformSettings(modalScoreboard)
-                  ? (modalFop ? t('Tracker.Home.SaveHelp', `${t('Platform')} ${modalFop}`) : t('Tracker.Home.SaveAllHelp'))
+                title={modalScoreboard.instanceOf && !modalFop ? t('Tracker.Home.SaveHelp', modalScoreboard.instanceName) : modalFop
+                  ? t('Tracker.Home.SaveHelp', `${t('Platform')} ${modalFop}`)
                   : getModalText(modalScoreboard, 'saveDefaultsTitle', t('Tracker.Home.SaveDefaultsHelp'))}
               >
                 {getModalText(modalScoreboard, 'saveDefaults', modalScoreboard.instanceOf ? t('Save') : t('Tracker.Home.SaveDefaults'))}
               </button>
             {/if}
-            <!-- the whole instance is copied: with the event settings when there is a dialog for each platform -->
-            {#if modalScoreboard.instanceOf && !(modalFop && hasPlatformSettings(modalScoreboard))}
+            <!-- the whole instance is copied: with the shared settings when there is a dialog for each platform -->
+            {#if modalScoreboard.instanceOf && !modalFop}
               <button
                 type="button"
                 class="lumo-btn lumo-btn-secondary"
@@ -1615,14 +1527,16 @@
               </button>
             {/each}
             {#if modalScoreboard?.config?.pages?.some((page) => page.component === 'page-export.svelte')}
-              <button
-                type="button"
-                class="lumo-btn lumo-btn-secondary"
-                on:click={() => openExportPage(modalScoreboard.type, modalFop)}
-                title={t('Tracker.Home.ExportHelp')}
-              >
-                {getModalText(modalScoreboard, 'exportResults', t('Tracker.Home.ExportResults'))}
-              </button>
+              {#each dialogPlatforms as fop (fop)}
+                <button
+                  type="button"
+                  class="lumo-btn lumo-btn-secondary"
+                  on:click={() => openExportPage(modalScoreboard.type, fop)}
+                  title={t('Tracker.Home.ExportHelp')}
+                >
+                  {getModalText(modalScoreboard, 'exportResults', t('Tracker.Home.ExportResults'))}{platformSuffix(fop)}
+                </button>
+              {/each}
             {/if}
           </div>
 
@@ -1630,11 +1544,11 @@
             <button type="button" class="lumo-btn lumo-btn-tertiary" on:click={closeModal}>
               {getModalText(modalScoreboard, 'cancel', modalScoreboard.instanceOf ? t('Close') : t('Cancel'))}
             </button>
-            {#if !(hasPlatformSettings(modalScoreboard) && !modalFop)}
-              <button type="button" class="lumo-btn lumo-btn-primary" on:click={() => openScoreboard(modalScoreboard.type, modalFop, true)}>
-                {getModalText(modalScoreboard, 'openScoreboard', t('Tracker.Home.Open'))}
+            {#each dialogPlatforms as fop (fop)}
+              <button type="button" class="lumo-btn lumo-btn-primary" on:click={() => openScoreboard(modalScoreboard.type, fop, true)}>
+                {getModalText(modalScoreboard, 'openScoreboard', t('Tracker.Home.Open'))}{platformSuffix(fop)}
               </button>
-            {/if}
+            {/each}
           </div>
         </div>
       </div>
@@ -1661,17 +1575,10 @@
 </div>
 
 <style>
-  .instance-choice,
   .instance-none {
-    margin-bottom: var(--lumo-space-s);
-  }
-
-  .instance-none {
+    flex: 1;
+    align-self: center;
     color: var(--lumo-secondary-text-color);
-  }
-
-  .instance-new {
-    margin-top: var(--lumo-space-xs);
   }
 
   .navbar-logo {
@@ -1749,15 +1656,15 @@
     font-size: var(--lumo-font-size-s);
     color: var(--lumo-secondary-text-color);
     line-height: var(--lumo-line-height-s);
-    flex: 1;
   }
 
   .document-card .card-description {
     max-width: 300px;
   }
 
+  /* at the bottom of the card; the settings stay under the description */
   .fop-links {
-    margin-top: var(--lumo-space-xs);
+    margin-top: auto;
   }
 
   .fop-subheading {
@@ -1787,20 +1694,10 @@
     min-width: 0;
   }
 
-  .document-card .fop-link {
-    flex: 0 0 auto;
-  }
-
-  /* the settings shared by all platforms, above the platform list */
-  .event-settings {
-    margin-bottom: var(--lumo-space-s);
-  }
-
-  .event-settings-btn {
+  .plugin-settings-btn {
     flex: 1;
   }
 
-  .options-btn,
   .pdf-btn {
     flex: 0 0 auto;
   }
