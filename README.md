@@ -1,11 +1,12 @@
 <!-- markdownlint-disable -->
+
 # OWLCMS Tracker
 
 Tracker lets anyone add the features they wish OWLCMS had: customized displays and documents, automatic screen switches, or even remote control of a streaming program.
 
 Tracker is included with OWLCMS 70, and opens with the **Plug-ins** menu entry. It receives the whole competition from OWLCMS as it happens: the athletes, the lifting order, the clock and the referee decisions. Each feature is a plugin that uses this information, and you can add your own.
 
-<!-- screenshot of OWLCMS 70 goes here -->
+![The Tracker home page, opened from OWLCMS 70](docs/img/README/image-20261229120145502.png)
 
 A number of standard plugins are included:
 
@@ -15,7 +16,7 @@ A number of standard plugins are included:
 - **Documents:** credentials, referee assignments and medal count
 - **Safety copies:** checkpoints of the competition and its logs
 
-Here are three typical examples.
+Here are three typical examples of plugins.
 
 ## Team scoreboard
 
