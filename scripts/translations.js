@@ -158,7 +158,7 @@ async function trackerTexts(known) {
 }
 
 /** Add the texts that are missing to the translations.xlsx of a folder of plugins. `sheet` can have translations for them. */
-async function updatePluginFile(folder, languages, sheet) {
+async function updatePluginFile(folder, languages, sheet, usedByTracker) {
 	const file = join(folder, TRANSLATIONS_FILE);
 	const workbook = new ExcelJS.Workbook();
 	if (existsSync(file)) await workbook.xlsx.readFile(file);
@@ -216,7 +216,7 @@ async function updatePluginFile(folder, languages, sheet) {
 	const filled = [...columns.keys()].filter((language) => language !== 'key' && !NOT_FILLED.includes(language));
 	const empty = [...texts.keys()].reduce((count, key) => count + filled.filter((language) => !rows.get(key).getCell(columns.get(language)).text).length, 0);
 	console.log(`${name}: ${texts.size} texts, ${added} added, ${changed} changed, ${empty} translations to be written`);
-	const moved = [...texts.keys()].filter((key) => sheet.has(key));
+	const moved = [...texts.keys()].filter((key) => sheet.has(key) && !usedByTracker.has(key));
 	if (moved.length > 0) console.log(`These are in ${name} and can be deleted from the sheet of OWLCMS:\n    ${moved.join('\n    ')}`);
 }
 
@@ -234,12 +234,13 @@ async function main() {
 	const languages = header.slice(1).filter((locale) => locale && !NOT_LANGUAGES.includes(locale));
 
 	const own = readdirSync(join(TRACKER, 'plugins')).map((name) => join(TRACKER, 'plugins', name)).filter((path) => existsSync(join(path, TRANSLATIONS_FILE)));
-	for (const path of chosen.length > 0 ? chosen : own) await updatePluginFile(path, languages, sheet);
-	if (chosen.length > 0) return;
-
 	const tsv = join(folder, 'tracker-home.tsv');
 	const drafts = existsSync(tsv) ? byKey(readFileSync(tsv, 'utf8').trimEnd().split('\n').map((line) => line.split('\t'))) : new Map();
 	const { texts, existing } = await trackerTexts(new Map([...englishOf(sheet), ...englishOf(drafts)]));
+
+	const usedByTracker = new Set([...texts.keys(), ...existing.keys()]);
+	for (const path of chosen.length > 0 ? chosen : own) await updatePluginFile(path, languages, sheet, usedByTracker);
+	if (chosen.length > 0) return;
 
 	for (const [key, english] of existing) {
 		if (!sheet.has(key)) throw new Error(`${key} is not in translation4.csv`);
