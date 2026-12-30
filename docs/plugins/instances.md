@@ -68,11 +68,25 @@ With `instances: true`, the list of the instances, a cogwheel and **+** are in t
   dialogs of the platforms instead, and receive the platform.
 - **Uploads** are in the shared dialog: the files are the same for all the platforms.
 
-In the settings folder, `config-override.json5` has one value for each platform:
+In the settings folder, `config-override.json5` has the default of each option, and a section for each platform of OWLCMS with **only what is different there**:
 
 ```json
-{ "key": "backgroundColor", "default": "#000000", "platforms": { "A": "#1e3a8a", "B": "#7f1d1d" } }
+{
+  "options": [
+    { "key": "fontSize", "default": 50 },
+    { "key": "backgroundColor", "default": "#000000", "perPlatform": true }
+  ],
+  "platforms": {
+    "A": { "backgroundColor": "#1e3a8a" },
+    "B": {}
+  }
+}
 ```
+
+Here, platform B uses the defaults. In this file, `perPlatform` only shows which options can be in a section: it is `config.js` that decides.
+
+The sections are not the list of the platforms, only what there was at the last save. A plugin gets the platforms from OWLCMS, with
+`competitionHub.getAvailableFOPs()`.
 
 Two instances never share a setting. If two of them need the same value, use **Copy As New**, or put the value in `default` in `config.js`.
 

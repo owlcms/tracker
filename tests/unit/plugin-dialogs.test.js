@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { emptyDialogReason, hasPlatformSettings, optionsInDialog, platformsToOpen } from '../../src/lib/plugin-instances.js';
+import { defaultOf, emptyDialogReason, hasPlatformSettings, optionsInDialog, platformsToOpen } from '../../src/lib/plugin-instances.js';
 
 const logo = { key: 'logo' };
 const camera = { key: 'camera', perPlatform: true };
@@ -42,6 +42,10 @@ describe('the settings dialogs of a plugin', () => {
 		const scoreboard = { options: [logo, { ...camera, hidden: true }] };
 		expect(emptyDialogReason(scoreboard, 'A')).toBe('managedByPlugin');
 		expect(emptyDialogReason(scoreboard)).toBe('');
+	});
+
+	it('Reset gives the default of each type of option', () => {
+		expect([{ default: 'operator' }, { type: 'boolean' }, { type: 'text' }].map(defaultOf)).toEqual(['operator', false, '']);
 	});
 
 	it('the dialog of a plugin opens the page of each platform, and that of a platform only its own', () => {

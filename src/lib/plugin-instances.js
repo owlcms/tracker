@@ -22,6 +22,9 @@ export function hasPlatformSettings(scoreboard) {
 	return usesPlatforms(scoreboard) && (scoreboard?.options || []).some((option) => option.perPlatform);
 }
 
+/** The value of an option when nothing is saved for a platform. */
+export const defaultOf = (option) => option.default ?? (option.type === 'boolean' ? false : '');
+
 /** The options in the dialog of the platform `fop`: its own. Without `fop`, those of the plugin, or of one of its instances. */
 export function optionsInDialog(scoreboard, fop = '') {
 	const options = scoreboard?.options || [];

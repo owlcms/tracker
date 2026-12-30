@@ -1,6 +1,7 @@
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import JSON5 from 'json5';
 import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest';
 
 // The sample plugins of docs/examples work as they are, once copied to plugins/.
@@ -86,4 +87,27 @@ it('clock is shown as it is in docs/plugins/clock-folder.md', () => {
 	const files = ['config.js', 'helpers.data.js', 'page.svelte'].map((name) => withoutComments(read(`examples/clock/${name}`)));
 	expect(blocks[0]).toBe(read('examples/clock/config.js').trimEnd());
 	for (const block of blocks) expect(files.some((file) => file.includes(withoutComments(block))), block).toBe(true);
+});
+
+it('the settings of the clock are saved as they are shown in docs/plugins/clock-folder.md', async () => {
+	const file = join(tracker, 'settings/clock/default/config-override.json5');
+	const page = readFileSync(join(before, 'docs/plugins/clock-folder.md'), 'utf8');
+	const shown = JSON.parse(page.match(/```json\n([\s\S]*?)\n```/)[1]);
+	const save = (values, fop) => expect(registry.saveOptionDefaults('clock', values, fop).success).toBe(true);
+	save({ fontName: 'Consolas', digitSize: 45 });
+	save({ digitColor: '#ffff00', backgroundColor: '#1e3a8a' }, 'A');
+	save({ digitColor: '#ffffff', backgroundColor: '#7f1d1d' }, 'B');
+	expect(JSON5.parse(readFileSync(file, 'utf8'))).toEqual(shown);
+
+	// after a restart, each platform has its own colors
+	await registry.reloadScoreboard('clock');
+	const { buildOptions } = await import('../src/lib/server/build-options.js');
+	const optionsOf = (fop) => buildOptions({ scoreboard: registry.getScoreboard('clock'), url: new URL(`http://tracker.test/clock?fop=${fop}`), registry });
+	expect(optionsOf('A')).toMatchObject({ digitColor: '#ffff00', backgroundColor: '#1e3a8a', fontName: 'Consolas' });
+	expect(optionsOf('B')).toMatchObject({ digitColor: '#ffffff', backgroundColor: '#7f1d1d', fontName: 'Consolas' });
+	expect(optionsOf('C')).toMatchObject({ digitColor: '#ffff00', backgroundColor: '#000000' });
+
+	// back to the default color: the section of that platform is empty
+	save({ digitColor: '#ffff00', backgroundColor: '#000000' }, 'B');
+	expect(JSON5.parse(readFileSync(file, 'utf8')).platforms).toEqual({ A: shown.platforms.A, B: {} });
 });

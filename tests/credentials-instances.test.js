@@ -173,8 +173,8 @@ describe('Download', () => {
 
 	it('leaves the passwords out', async () => {
 		const { instanceZip } = await import('../src/lib/server/plugin-instances.js');
-		writeFileSync(settings, '{ name: "Summer Cup", options: [{ key: "secret", default: "x1", platforms: { A: "x2" } }, { key: "cutMarks", default: true }] }');
-		const zip = new AdmZip(instanceZip({ address: CUP, folder, name: 'Summer Cup' }, ['secret']));
+		writeFileSync(settings, '{ name: "Summer Cup", options: [{ key: "secret", default: "x1", platforms: { A: "x2" } }, { key: "cutMarks", default: true }], platforms: { B: { secret: "x3" } } }');
+		const zip = new AdmZip(instanceZip({ address: CUP, folder, name: 'Summer Cup' }, [{ key: 'secret', type: 'password', perPlatform: true }]));
 		expect(JSON5.parse(zip.readAsText('credentials/summer-cup/config-override.json5'))).toEqual({ name: 'Summer Cup', options: [{ key: 'cutMarks', default: true }] });
 	});
 });

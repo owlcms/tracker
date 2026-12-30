@@ -274,6 +274,20 @@ describe('a plugin with instances', () => {
 		expect(contentsOf('plugins')).toEqual(before);
 	});
 
+	it('copies the settings of the platforms with Copy As New, and the copy does not change with the original', async () => {
+		put('plugins/vMix/config.js', `export default { name: 'vMix titles', instances: true, options: [
+			{ key: 'title', type: 'text', default: 'None' }, { key: 'host', type: 'text', default: '', perPlatform: true }] };`);
+		await registry.refreshDropins();
+		const hosts = (type) => registry.getScoreboard(type).config.options.find(({ key }) => key === 'host').platforms;
+		registry.saveOptionDefaults('vMix/vwf1-meet', { host: '10.0.0.1' }, 'A');
+		registry.saveOptionDefaults('vMix/vwf1-meet', { host: '10.0.0.2' }, 'B');
+		await send('vMix/vwf1-meet', 'copyInstance', { instanceName: 'VWF3 Meet' });
+		registry.saveOptionDefaults('vMix/vwf1-meet', { host: '10.0.0.9' }, 'A');
+		await registry.refreshDropins();
+		expect(hosts('vMix/vwf3-meet')).toEqual({ A: '10.0.0.1', B: '10.0.0.2' });
+		expect(hosts('vMix/vwf1-meet')).toEqual({ A: '10.0.0.9', B: '10.0.0.2' });
+	});
+
 	it('can refuse a file for what is in it', async () => {
 		expect(await upload('vMix/vwf2-meet', { fileContent: btoa('bad') })).toEqual({ success: false, message: 'Our logo.png refused by logo of VWF2 Meet' });
 		// the rules of config.js come first

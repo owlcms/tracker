@@ -45,21 +45,31 @@ tracker/
         config-override.json5  written by Tracker, when you save
 ```
 
-It has the value of each setting. For the settings of the platforms, here the colors, it has one value for each platform:
+It has the value of each setting. For the settings of the platforms, here the colors, there is a section for each platform, with what is different from the
+default: it is empty, `{}`, when nothing is. Here, the digits of platform A have the default color, so only its background is there:
 
 ```json
 {
   "options": [
-    { "key": "digitColor", "platforms": { "A": "#ffff00", "B": "#ffffff" } },
-    { "key": "backgroundColor", "platforms": { "A": "#1e3a8a", "B": "#7f1d1d" } },
+    { "key": "digitColor", "default": "#ffff00", "perPlatform": true },
+    { "key": "backgroundColor", "default": "#000000", "perPlatform": true },
     { "key": "fontName", "default": "Consolas" },
     { "key": "digitSize", "default": 45 }
-  ]
+  ],
+  "platforms": {
+    "A": {
+      "backgroundColor": "#1e3a8a"
+    },
+    "B": {
+      "digitColor": "#ffffff",
+      "backgroundColor": "#7f1d1d"
+    }
+  }
 }
 ```
 
-So Claude can change the plugin, and your settings stay. For the same reason, changing `default` in `config.js` has no effect on a setting that you already
-saved: change it on the **Plug-ins** page.
+So Claude can change the plugin, and your settings stay. For the same reason, changing `default` in `config.js` has no effect on a setting that is already
+in this file: change it on the **Plug-ins** page.
 
 ## `config.js`
 
