@@ -11,7 +11,8 @@
   import UploadList from '$lib/components/UploadList.svelte';
   import OrderedList from '$lib/components/OrderedList.svelte';
   import {
-    chosenInstance, emptyDialogReason, hasPlatformSettings, hasUnsavedChanges, instancesOf, isSent, optionsInDialog, platformsToOpen, usesPlatforms
+    chosenInstance, defaultOf, emptyDialogReason, hasPlatformSettings, hasUnsavedChanges, instancesOf, isSent, optionsInDialog, platformsToOpen,
+    removedPlatforms, usesPlatforms
   } from '$lib/plugin-instances.js';
   import { fillText } from '$lib/home-texts.js';
   import { keepWhileWaiting } from '$lib/home-page-data.js';
@@ -387,6 +388,44 @@
     await invalidateAll();
   }
 
+  /** Reset: the fields of the platform show the default values. They are used once they are saved. What a plugin hides stays. */
+  function resetPlatform() {
+    const { type } = modalScoreboard;
+    const defaults = Object.fromEntries(optionsInDialog(modalScoreboard, modalFop).filter((option) => !option.hidden)
+      .map((option) => [option.key, defaultOf(option)]));
+    scoreboardOptions[type][modalFop] = { ...scoreboardOptions[type][modalFop], ...defaults };
+  }
+
+  /** Copy As New, for a platform: what is on the screen is saved for one that OWLCMS does not have yet. The dialog stays on this one. */
+  async function copyPlatform() {
+    const { type } = modalScoreboard;
+    const fop = modalFop;
+    const platformName = window.prompt(t('Tracker.Home.CopyPlatformPrompt'), '');
+    if (platformName === null) return;
+    const result = await callPluginAction(type, 'copyPlatform', fop, {
+      optionValues: { ...(scoreboardOptions[type]?.[fop] || {}), platformName }, silent: true
+    });
+    if (!result?.success) {
+      showToast(result?.message || t('Tracker.Home.ActionFailed'), 'error', 8000);
+      return;
+    }
+    showToast(t('Tracker.Home.Copied', `${t('Platform')} ${platformName.trim()}`, `${t('Platform')} ${fop}`), 'success', 8000);
+    await invalidateAll();
+  }
+
+  /** Delete, for a platform that is no longer in OWLCMS: its settings are removed from the file, and it leaves the card. */
+  async function deletePlatform() {
+    const { type } = modalScoreboard;
+    const fop = modalFop;
+    if (!window.confirm(t('Tracker.Home.DeletePlatformConfirm', fop))) return;
+    const result = await callPluginAction(type, 'deletePlatform', fop, { optionValues: {} });
+    if (!result?.success) return;
+    closeModal();
+    const { [fop]: _deleted, ...others } = scoreboardOptions[type] || {};
+    scoreboardOptions = { ...scoreboardOptions, [type]: others };
+    await invalidateAll();
+  }
+
   /** the files that can be replaced are the same for all platforms: with the shared settings when there are two dialogs */
   function uploadsInDialog(scoreboard, fop = '') {
     return fop ? [] : scoreboard?.config?.uploads || [];
@@ -696,7 +735,8 @@
   }
 
   // the settings of a plugin are for all its platforms: its dialog has a button to open the page of each one
-  $: dialogPlatforms = showModal && modalScoreboard ? platformsToOpen(modalScoreboard, modalFop, data.fops) : [];
+  $: modalPlatformRemoved = Boolean(showModal && modalFop) && removedPlatforms(modalScoreboard, data.owlcmsFops).includes(modalFop);
+  $: dialogPlatforms = showModal && modalScoreboard && !modalPlatformRemoved ? platformsToOpen(modalScoreboard, modalFop, data.fops) : [];
   $: platformSuffix = (fop) => (dialogPlatforms.length > 1 ? ` ${fop || t('Access.Grant.AllPlatforms')}` : '');
 
   // Save stands out when what is on the screen is not what is saved
@@ -903,6 +943,18 @@
   {/if}
 {/snippet}
 
+<!-- After the platforms: those that only the settings have. They have no page, and can be changed, copied or deleted. -->
+{#snippet removedPlatformRows(scoreboard)}
+  {#each removedPlatforms(scoreboard, data.owlcmsFops) as fop (fop)}
+    <div class="fop-row">
+      <span class="lumo-btn fop-link fop-removed" title={t('Tracker.Home.PlatformRemoved', fop)}>
+        {t('Platform')} {fop}
+      </span>
+      {@render platformSettingsButton(scoreboard, fop)}
+    </div>
+  {/each}
+{/snippet}
+
 <svelte:head>
   <title>{pageTitle}</title>
 </svelte:head>
@@ -1087,6 +1139,7 @@
                                 {@render platformSettingsButton(scoreboard, fop)}
                               </div>
                             {/each}
+                            {@render removedPlatformRows(scoreboard)}
                             <div class="fop-row">
                               <a
                                 href={getCardUrl(scoreboard, null)}
@@ -1114,6 +1167,7 @@
                                 {@render platformSettingsButton(scoreboard, fop)}
                               </div>
                             {/each}
+                            {@render removedPlatformRows(scoreboard)}
                           </div>
                         {/if}
                     </div>
@@ -1162,6 +1216,7 @@
                               {@render platformSettingsButton(scoreboard, fop)}
                             </div>
                           {/each}
+                          {@render removedPlatformRows(scoreboard)}
                         </div>
                       {/if}
                     </div>
@@ -1208,6 +1263,11 @@
         </div>
 
         <div class="lumo-dialog-body">
+          {#if modalPlatformRemoved}
+            <div class="lumo-banner lumo-banner-warning removed-banner" role="status">
+              <div class="lumo-banner-title">{t('Tracker.Home.PlatformRemoved', modalFop)}</div>
+            </div>
+          {/if}
           {#if emptyDialogReason(modalScoreboard, modalFop)}
             <p class="dialog-empty">
               {emptyDialogReason(modalScoreboard, modalFop) === 'managedByPlugin' ? t('Tracker.Home.ManagedByPlugin') : t('Tracker.Home.PluginNoSettings')}
@@ -1455,6 +1515,34 @@
                 {getModalText(modalScoreboard, 'saveDefaults', modalScoreboard.instanceOf ? t('Save') : t('Tracker.Home.SaveDefaults'))}
               </button>
             {/if}
+            {#if modalFop && canPersistOptions(modalScoreboard) && !emptyDialogReason(modalScoreboard, modalFop)}
+              <button
+                type="button"
+                class="lumo-btn lumo-btn-secondary"
+                on:click={resetPlatform}
+                title={t('Tracker.Home.ResetHelp', getModalText(modalScoreboard, 'saveDefaults', modalScoreboard.instanceOf ? t('Save') : t('Tracker.Home.SaveDefaults')))}
+              >
+                {t('Tracker.Home.Reset')}
+              </button>
+              <button
+                type="button"
+                class="lumo-btn lumo-btn-secondary"
+                on:click={copyPlatform}
+                title={t('Tracker.Home.CopyPlatformHelp', modalFop)}
+              >
+                {t('Tracker.Home.CopyAsNew')}
+              </button>
+            {/if}
+            {#if modalPlatformRemoved}
+              <button
+                type="button"
+                class="lumo-btn lumo-btn-error"
+                on:click={deletePlatform}
+                title={t('Tracker.Home.DeletePlatformHelp', modalFop)}
+              >
+                {t('Delete')}
+              </button>
+            {/if}
             <!-- the whole instance is copied: with the shared settings when there is a dialog for each platform -->
             {#if modalScoreboard.instanceOf && !modalFop}
               <button
@@ -1482,7 +1570,7 @@
                 {t('Delete')}
               </button>
             {/if}
-            {#each (hasPlatformSettings(modalScoreboard) && !modalFop ? [] : getModalActions(modalScoreboard)) as actionDef}
+            {#each (modalPlatformRemoved || (hasPlatformSettings(modalScoreboard) && !modalFop) ? [] : getModalActions(modalScoreboard)) as actionDef}
               <button
                 type="button"
                 class="lumo-btn lumo-btn-secondary"
@@ -1651,6 +1739,18 @@
   .fop-link {
     flex: 1;
     min-width: 0;
+  }
+
+  .removed-banner {
+    margin-bottom: var(--lumo-space-m);
+  }
+
+  /* grey, and not a button: there is no page to open */
+  .fop-row .fop-removed {
+    border: 1px dashed currentColor;
+    background: none;
+    color: var(--lumo-secondary-text-color);
+    cursor: default;
   }
 
   .plugin-settings-btn {

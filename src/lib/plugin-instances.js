@@ -22,6 +22,12 @@ export function hasPlatformSettings(scoreboard) {
 	return usesPlatforms(scoreboard) && (scoreboard?.options || []).some((option) => option.perPlatform);
 }
 
+/** The platforms that have saved settings and are no longer in OWLCMS. `fops` is null when OWLCMS has not sent its platforms. */
+export function removedPlatforms(scoreboard, fops) {
+	if (!fops || !hasPlatformSettings(scoreboard)) return [];
+	return (scoreboard.config?.savedPlatforms || []).filter((fop) => !fops.includes(fop));
+}
+
 /** The value of an option when nothing is saved for a platform. */
 export const defaultOf = (option) => option.default ?? (option.type === 'boolean' ? false : '');
 

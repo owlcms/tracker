@@ -5,6 +5,8 @@ const registry = vi.hoisted(() => ({
 	getScoreboard: vi.fn(),
 	getBaseScoreboard: vi.fn(),
 	saveOptionDefaults: vi.fn(),
+	copyPlatform: vi.fn(),
+	deletePlatform: vi.fn(),
 	reloadScoreboard: vi.fn()
 }));
 
@@ -40,6 +42,24 @@ describe('saving plugin options', () => {
 		const url = new URL('http://tracker.test/api/plugin-action?plugin=replays&action=saveOptions&replayToken=legacy');
 		expect((await GET({ url })).status).toBe(200);
 		expect(registry.saveOptionDefaults).toHaveBeenCalledWith('replays', { replayToken: 'legacy' }, '');
+	});
+
+	it('deletes a platform with POST only', async () => {
+		registry.deletePlatform.mockReturnValue({ success: true });
+		const url = new URL('http://tracker.test/api/plugin-action?plugin=replays&action=deletePlatform&fop=C');
+		expect((await GET({ url })).status).toBe(405);
+		expect(registry.deletePlatform).not.toHaveBeenCalled();
+		expect((await POST({ url, request: jsonRequest(url, {}) })).status).toBe(200);
+		expect(registry.deletePlatform).toHaveBeenCalledWith('replays', 'C');
+		expect(registry.reloadScoreboard).toHaveBeenCalledWith('replays');
+	});
+
+	it('copies the values on the screen to a new platform, with POST only', async () => {
+		registry.copyPlatform.mockReturnValue({ success: true });
+		const url = new URL('http://tracker.test/api/plugin-action?plugin=replays&action=copyPlatform&fop=A');
+		expect((await GET({ url })).status).toBe(405);
+		await POST({ url, request: jsonRequest(url, { replayToken: 'typed', platformName: 'B' }) });
+		expect(registry.copyPlatform).toHaveBeenCalledWith('replays', 'B', expect.objectContaining({ replayToken: 'typed' }));
 	});
 
 	it('passes body options to any action and keeps them out of the URL', async () => {

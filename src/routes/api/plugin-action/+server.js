@@ -8,7 +8,9 @@
  * POST may carry the options as a JSON object body instead, which keeps secrets out of URLs.
  *
  * Handled here for every plugin: saveOptions, and for those that have instances, createInstance, copyInstance,
- * downloadInstance and deleteInstance (POST only). The new name is in instanceName. For the options that have `upload`,
+ * downloadInstance and deleteInstance (POST only). The new name is in instanceName. copyPlatform (POST only) saves
+ * the values for a new platform, named platformName. deletePlatform (POST only) removes the settings of the platform `fop`,
+ * when it is not in OWLCMS. For the options that have `upload`,
  * listOptionFiles gives the files to choose from, and saveOptionFile (POST only) saves an uploaded one. All of these write
  * in the folder of the instance, never in that of the plugin.
  */
@@ -22,12 +24,14 @@ import { LANGUAGE_HEADER, translatedResult } from '$lib/server/plugin-texts.js';
 import { LIST_FILES, SAVE_FILE } from '$lib/plugin-upload.js';
 
 const FILE_ACTIONS = [LIST_FILES, SAVE_FILE];
+const COPY_PLATFORM = 'copyPlatform';
+const DELETE_PLATFORM = 'deletePlatform';
 const INSTANCE_ACTIONS = ['createInstance', 'copyInstance', 'downloadInstance', 'deleteInstance'];
 
 export async function GET({ url }) {
   // opening a link must not delete or replace anything
   const action = url.searchParams.get('action');
-  if (['deleteInstance', SAVE_FILE].includes(action)) {
+  if (['deleteInstance', COPY_PLATFORM, DELETE_PLATFORM, SAVE_FILE].includes(action)) {
     return json({ success: false, error: 'post_required', message: `${action} requires POST` }, { status: 405 });
   }
   return handleRequest(url);
@@ -87,7 +91,7 @@ async function handleRequest(url, optionParams = url.searchParams, language = nu
   }
 
   // Check if plugin has an action handler
-  const isGeneric = action === 'saveOptions' || INSTANCE_ACTIONS.includes(action) || FILE_ACTIONS.includes(action);
+  const isGeneric = ['saveOptions', COPY_PLATFORM, DELETE_PLATFORM].includes(action) || INSTANCE_ACTIONS.includes(action) || FILE_ACTIONS.includes(action);
   if (typeof scoreboard.handleAction !== 'function' && !isGeneric) {
     return json({
       success: false,
@@ -131,6 +135,12 @@ async function handleRequest(url, optionParams = url.searchParams, language = nu
           message: result.message || messageText('DefaultsNotSaved', result.error)
         };
       }
+    } else if (action === COPY_PLATFORM) {
+      result = scoreboardRegistry.copyPlatform(pluginName, options.platformName, options);
+      if (result.success) result = { ...result, refreshRegistry: true };
+    } else if (action === DELETE_PLATFORM) {
+      result = scoreboardRegistry.deletePlatform(pluginName, options.fop);
+      if (result.success) result = { ...result, refreshRegistry: true };
     } else if (action === LIST_FILES) {
       result = { success: true, optionChoices: optionFileChoices(scoreboard) };
     } else if (action === SAVE_FILE) {

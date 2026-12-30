@@ -20,6 +20,7 @@
  * `instance`, which is given to all the functions of the plugin.
  */
 
+import { messageText } from '../message-texts.js';
 import { bumpCacheEpoch } from './cache-epoch.js';
 import { competitionHub } from './competition-hub.js';
 import { userPluginPath } from './folders.js';
@@ -139,14 +140,16 @@ function baseConfigOf(config) {
 const helpersAt = (pluginPath) => (providerAt(pluginPath) || { helpersModule: helperModules[`../../plugins/${pluginPath}/helpers.data.js`] }).helpersModule;
 
 /** The names of the platforms of OWLCMS, or null when it has not sent them: getAvailableFOPs would then be a guess. */
-function owlcmsPlatforms() {
+export function owlcmsPlatforms() {
 	const fops = competitionHub.getDatabaseState()?.fops;
 	return Array.isArray(fops) && fops.length > 0 ? competitionHub.getAvailableFOPs() : null;
 }
 
 function applyConfigOverrideDefaults(config, overrideConfig) {
 	const merged = clonePluginConfig(config);
-	const { options: savedOptions } = readSettings(overrideConfig);
+	const { options: savedOptions, platforms: savedPlatforms } = readSettings(overrideConfig);
+	// for the home page, which also shows those that are no longer in OWLCMS
+	if (merged?.options?.some?.((option) => option?.perPlatform)) merged.savedPlatforms = savedPlatforms;
 	if (!Array.isArray(merged?.options) || savedOptions.length === 0) {
 		return { config: merged, overriddenKeys: [] };
 	}
@@ -818,6 +821,53 @@ class ScoreboardRegistry {
 		}
 
 		return { success: true, path: writePath, savedKeys };
+	}
+
+	/**
+	 * Copy As New, for a platform: `values` are saved for a platform that neither OWLCMS nor the settings have. It is then ready
+	 * when OWLCMS gets it.
+	 */
+	copyPlatform(type, name, values = {}) {
+		const scoreboard = this.scoreboards.get(type);
+		const declared = (scoreboard?.config?.options || []).filter((option) => option?.perPlatform);
+		if (!scoreboard?.instance || declared.length === 0) return { success: false, error: 'no_platform_options' };
+		const fop = String(name ?? '').trim();
+		if (!fop) return { success: false, message: messageText('NameNeeded') };
+		const { settingsFile } = scoreboard.instance;
+		try {
+			const { settings, entries, platforms } = this.storedOptions(scoreboard.instance);
+			const fops = owlcmsPlatforms();
+			if ([...platforms, ...(fops || [])].includes(fop)) return { success: false, message: messageText('NameUsed', fop) };
+			// the shared settings are not in the dialog of a platform
+			const own = Object.fromEntries(declared.filter(({ key }) => key in values).map(({ key }) => [key, values[key]]));
+			const { payload } = savedOptionEntries(scoreboard.config.options, entries, own, fop);
+			writeOverrideFile(settingsFile, settingsContent({ settings, ...payload }, scoreboard.config.options, [...(fops || platforms), fop]));
+		} catch (err) {
+			return { success: false, error: 'write_failed', message: `${settingsFile}: ${err.message}` };
+		}
+		return { success: true };
+	}
+
+	/**
+	 * Remove a platform that is no longer in OWLCMS from the settings of `type`. One that is in OWLCMS stays: its values can
+	 * only be reset.
+	 */
+	deletePlatform(type, fop) {
+		const scoreboard = this.scoreboards.get(type);
+		const fops = owlcmsPlatforms();
+		if (!scoreboard?.instance || !fops || fops.includes(fop)) return { success: false, error: 'platform_in_use' };
+		const { settingsFile } = scoreboard.instance;
+		try {
+			const { settings, entries, platforms } = this.storedOptions(scoreboard.instance);
+			if (!platforms.includes(fop)) return { success: false, error: 'platform_not_found' };
+			const options = [...entries.values()].map(({ platforms: values, ...entry }) => ({
+				...entry, platforms: Object.fromEntries(Object.entries(values || {}).filter(([name]) => name !== fop))
+			}));
+			writeOverrideFile(settingsFile, settingsContent({ settings, options }, scoreboard.config.options, fops));
+		} catch (err) {
+			return { success: false, error: 'write_failed', message: `${settingsFile}: ${err.message}` };
+		}
+		return { success: true, message: messageText('Deleted', fop) };
 	}
 
 	/**

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { defaultOf, emptyDialogReason, hasPlatformSettings, optionsInDialog, platformsToOpen } from '../../src/lib/plugin-instances.js';
+import { defaultOf, emptyDialogReason, hasPlatformSettings, optionsInDialog, platformsToOpen, removedPlatforms } from '../../src/lib/plugin-instances.js';
 
 const logo = { key: 'logo' };
 const camera = { key: 'camera', perPlatform: true };
@@ -42,6 +42,14 @@ describe('the settings dialogs of a plugin', () => {
 		const scoreboard = { options: [logo, { ...camera, hidden: true }] };
 		expect(emptyDialogReason(scoreboard, 'A')).toBe('managedByPlugin');
 		expect(emptyDialogReason(scoreboard)).toBe('');
+	});
+
+	it('the platforms that only the settings have are shown, once those of OWLCMS are known', () => {
+		const scoreboard = { options: [logo, camera], config: { savedPlatforms: ['A', 'C'] } };
+		expect(removedPlatforms(scoreboard, fops)).toEqual(['C']);
+		expect(removedPlatforms(scoreboard, null)).toEqual([]);
+		expect(removedPlatforms({ ...scoreboard, fopRequired: false }, fops)).toEqual([]);
+		expect(removedPlatforms({ options: [camera], config: {} }, fops)).toEqual([]);
 	});
 
 	it('Reset gives the default of each type of option', () => {

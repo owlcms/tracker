@@ -49,6 +49,14 @@ SELECT PLATFORM
 
 A card without a cogwheel next to its platforms has nothing to set for each platform.
 
+In the dialog of a platform, **Reset** shows the default values again. They are used once you click **Save**, or **Save as Defaults**.
+
+**Copy As New** saves the settings on the screen for a new platform, before you add it in OWLCMS. Give it exactly the name that it will have there.
+
+A platform that has saved settings, but is not in OWLCMS, is grey. You prepared it with **Copy As New**, it was removed or renamed in OWLCMS, or the
+settings are from another competition. Its page cannot be opened, but its cogwheel still works: change the settings, or click **Delete** to remove them.
+If you rename a platform in OWLCMS, open the old one, use **Copy As New** with the new name before you rename it, then delete the old one.
+
 ## Language
 
 The list at the top of the page selects the language. It is the one of OWLCMS when the page is opened with the **Plug-ins** menu entry.

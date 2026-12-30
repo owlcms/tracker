@@ -111,3 +111,60 @@ it('the settings of the clock are saved as they are shown in docs/plugins/clock-
 	save({ digitColor: '#ffff00', backgroundColor: '#000000' }, 'B');
 	expect(JSON5.parse(readFileSync(file, 'utf8')).platforms).toEqual({ A: shown.platforms.A, B: {} });
 });
+
+it('a platform can be prepared before it is in OWLCMS', async () => {
+	const file = join(tracker, 'settings/clock/default/config-override.json5');
+	const saved = () => JSON5.parse(readFileSync(file, 'utf8'));
+	vi.spyOn(hub, 'getDatabaseState').mockReturnValue({ fops: [{ name: 'A' }, { name: 'B' }] });
+	vi.spyOn(hub, 'getAvailableFOPs').mockReturnValue(['A', 'B']);
+	const { options, platforms } = saved();
+
+	for (const used of ['A', 'B', ' ', undefined]) expect(registry.copyPlatform('clock', used, {}).success).toBe(false);
+	expect(saved()).toEqual({ options, platforms });
+
+	// the font is a shared setting: it is not changed
+	expect(registry.copyPlatform('clock', ' New ', { digitColor: '#00ff00', backgroundColor: '#000000', fontName: 'Menlo' }).success).toBe(true);
+	expect(saved()).toEqual({ options, platforms: { ...platforms, New: { digitColor: '#00ff00' } } });
+	expect(registry.copyPlatform('clock', 'New', {}).message).toContain('New');
+
+	// one with only the defaults is there too
+	expect(registry.copyPlatform('clock', 'Plain', { digitColor: '#ffff00', backgroundColor: '#000000' }).success).toBe(true);
+	expect(saved().platforms.Plain).toEqual({});
+	for (const fop of ['New', 'Plain']) registry.deletePlatform('clock', fop);
+	expect(saved()).toEqual({ options, platforms });
+});
+
+it('a platform that is no longer in OWLCMS keeps its settings until it is deleted', async () => {
+	const file = join(tracker, 'settings/clock/default/config-override.json5');
+	const sections = () => JSON5.parse(readFileSync(file, 'utf8')).platforms;
+	const database = vi.spyOn(hub, 'getDatabaseState').mockReturnValue(null);
+	const platforms = vi.spyOn(hub, 'getAvailableFOPs').mockReturnValue(['A']);
+	const owlcmsHas = (...names) => {
+		database.mockReturnValue({ fops: names.map((name) => ({ name })) });
+		platforms.mockReturnValue(names);
+	};
+	const save = (values, fop) => expect(registry.saveOptionDefaults('clock', values, fop).success).toBe(true);
+	const A = { backgroundColor: '#1e3a8a' };
+	const C = { digitColor: '#ffffff' };
+
+	owlcmsHas('A', 'B', 'C');
+	save(C, 'C');
+	expect(sections()).toEqual({ A, B: {}, C });
+	expect(registry.deletePlatform('clock', 'C')).toMatchObject({ success: false, error: 'platform_in_use' });
+
+	// B and C are removed in OWLCMS
+	owlcmsHas('A');
+	save({ digitSize: 40 });
+	expect(sections()).toEqual({ A, C });
+	await registry.reloadScoreboard('clock');
+	expect(registry.getScoreboard('clock').config.savedPlatforms).toEqual(['A', 'C']);
+
+	// the platforms are not known: nothing can be deleted
+	database.mockReturnValue(null);
+	expect(registry.deletePlatform('clock', 'C').success).toBe(false);
+
+	owlcmsHas('A');
+	expect(registry.deletePlatform('clock', 'C').success).toBe(true);
+	expect(sections()).toEqual({ A });
+	expect(registry.deletePlatform('clock', 'C')).toMatchObject({ success: false, error: 'platform_not_found' });
+});

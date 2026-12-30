@@ -1,4 +1,4 @@
-import { scoreboardRegistry } from '$lib/server/scoreboard-registry.js';
+import { owlcmsPlatforms, scoreboardRegistry } from '$lib/server/scoreboard-registry.js';
 import { competitionHub } from '$lib/server/competition-hub.js';
 import { withUploadButton } from '$lib/plugin-upload.js';
 import { activeChampionshipNames } from '$lib/server/championships.js';
@@ -156,6 +156,7 @@ export async function load({ url, cookies, request }) {
 		dropinProblems: scoreboardRegistry.getDropinProblems(),
 		landingPageCategories,
 		fops: availableFOPs,
+		owlcmsFops: owlcmsPlatforms(), // null until OWLCMS has sent its platforms
 		competitionName,
 			competitionSettings,
 		hasData: availableFOPs.length > 0,

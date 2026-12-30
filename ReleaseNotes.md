@@ -32,6 +32,7 @@
 - 4.0.0: Home page: each card has a single **Settings** button, under its description, instead of the **Options** buttons. The buttons next to the platforms were for the same settings: saving them for a platform changed the others.
   - The dialog has an **Open** button for each platform, which uses what is on the screen, saved or not.
   - A platform has a cogwheel only when it has settings of its own, as in Stream Control.
+  - In the settings of a platform, **Reset** goes back to the default values, and **Copy As New** prepares a platform before it is added in OWLCMS. A platform that has settings but is no longer in OWLCMS is shown in grey, and its settings can be changed or deleted.
   - In `config-override.json5`, the settings of each platform are together, in a section with the name of the platform. A file from an earlier version is read as it is, and is converted the next time that you save.
 - 4.0.0: The language in the address of a page is always `lang`, as in `?lang=fr`. Addresses that have `language` still work. Fix: `?lang=` was ignored by the credentials.
 - 4.0.0: The standard scoreboards and documents show the same translated message while they wait for OWLCMS.

@@ -86,7 +86,8 @@ In the settings folder, `config-override.json5` has the default of each option, 
 Here, platform B uses the defaults. In this file, `perPlatform` only shows which options can be in a section: it is `config.js` that decides.
 
 The sections are not the list of the platforms, only what there was at the last save. A plugin gets the platforms from OWLCMS, with
-`competitionHub.getAvailableFOPs()`.
+`competitionHub.getAvailableFOPs()`. When a platform is removed from OWLCMS, its section stays if it has values, until the user clicks **Delete** in
+[the dialog of that platform](../using/home-page.md#settings-of-a-platform).
 
 Two instances never share a setting. If two of them need the same value, use **Copy As New**, or put the value in `default` in `config.js`.
 
