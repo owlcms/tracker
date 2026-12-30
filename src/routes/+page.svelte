@@ -11,7 +11,7 @@
   import UploadList from '$lib/components/UploadList.svelte';
   import OrderedList from '$lib/components/OrderedList.svelte';
   import {
-    chosenInstance, hasPlatformSettings, hasUnsavedChanges, instancesOf, isSent, optionsInDialog, platformsToOpen, usesPlatforms
+    chosenInstance, emptyDialogReason, hasPlatformSettings, hasUnsavedChanges, instancesOf, isSent, optionsInDialog, platformsToOpen, usesPlatforms
   } from '$lib/plugin-instances.js';
   import { fillText } from '$lib/home-texts.js';
   import { keepWhileWaiting } from '$lib/home-page-data.js';
@@ -1208,7 +1208,11 @@
         </div>
 
         <div class="lumo-dialog-body">
-          {#if modalScoreboard.options && modalScoreboard.options.length > 0}
+          {#if emptyDialogReason(modalScoreboard, modalFop)}
+            <p class="dialog-empty">
+              {emptyDialogReason(modalScoreboard, modalFop) === 'managedByPlugin' ? t('Tracker.Home.ManagedByPlugin') : t('Tracker.Home.PluginNoSettings')}
+            </p>
+          {:else if modalScoreboard.options && modalScoreboard.options.length > 0}
             {@const optionTabs = getOptionTabs(modalScoreboard, scoreboardOptions[modalScoreboard.type][modalFop], modalFop)}
             {@const activeTab = optionTabs.find((tab) => tab.groupName === activeOptionTab) || optionTabs[0]}
             {#if optionTabs.length > 1}
@@ -1528,6 +1532,11 @@
   .instance-none {
     flex: 1;
     align-self: center;
+    color: var(--lumo-secondary-text-color);
+  }
+
+  .dialog-empty {
+    margin: 0;
     color: var(--lumo-secondary-text-color);
   }
 

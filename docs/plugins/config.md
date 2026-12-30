@@ -87,10 +87,31 @@ Each option is a field of the dialog that the **Settings** button opens. Its val
 | `choiceLabels` | what is shown for the choices of a select: `{ left: 'Left', right: 'Right' }` |
 | `options: 'dynamic:locales'` | for a select: the languages of OWLCMS. Name this option `language`. |
 | `visibleWhen` | shows the option only for some values of the others: `visibleWhen: { design: 'angled' }`. All of them must match. A hidden option keeps its value. |
+| `hidden` | `true` for an option that is not in the dialog, because the plugin has it on its own page. See [below](#settings-on-the-page-of-the-plugin). |
 | `disabledBy` | the key of a checkbox: the option is disabled when it is not checked |
 | `group`, `groupLabel` | puts the options that have the same `group` in a tab of their own |
 | `perPlatform` | `true` to save a value for each platform. Each platform then has a cogwheel of its own on the card. See [Settings of each platform](instances.md#settings-of-each-platform). |
 | `upload` | lets the user upload the file to choose: see [uploads](uploads.md) |
+
+### Settings on the page of the plugin
+
+A plugin can have its settings on its own page instead of in the dialog. **Declare them in `options` all the same**, with `hidden: true`:
+
+```javascript
+options: [
+  { key: 'mySettings', type: 'text', hidden: true, default: '{}' }
+]
+```
+
+`config.js` says which options exist, and `config-override.json5`, in the settings folder, only has their saved values. When Tracker starts, it looks for
+the saved value of each option of `config.js`. **A saved value that is not declared in `config.js` is ignored**, and is removed from the file by the next save.
+If the plugin writes the file itself, everything works until Tracker is restarted, and the settings then seem to be lost.
+
+- To save from the page, call the `saveOptions` action: see [Creating an instance from code](instances.md#creating-an-instance-from-code). It is refused
+  when `config.js` has `persistOptions: false`.
+- A value can be a text with JSON in it, as in this example. The plugin reads it with `JSON.parse`.
+- When all the options are hidden, the dialog says that the settings are managed by the plugin itself. With `instances: true`, it still has **Copy As New**,
+  **Download** and **Delete**.
 
 ## Changing or extending a plugin
 

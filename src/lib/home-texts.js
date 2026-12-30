@@ -21,6 +21,8 @@ export const HOME_TEXTS = {
 	'Tracker.Home.NewPrompt': 'Name of the new settings for {0}:',
 	'Tracker.Home.Settings': 'Settings',
 	'Tracker.Home.NoSettings': 'No settings yet',
+	'Tracker.Home.ManagedByPlugin': 'Settings are managed by the plugin itself.',
+	'Tracker.Home.PluginNoSettings': 'This plugin has no settings.',
 	'Tracker.Home.PdfDelay': 'Creating the PDF can take more than a minute.',
 	'Tracker.Home.ReplaysFailed': 'Unable to open Replays: {0}',
 	'Tracker.Home.SettingsMissing': 'These settings are no longer in the settings folder',

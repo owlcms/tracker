@@ -205,7 +205,7 @@ export function checkUpload({ key, fileName, content, instance }) { … }
 | `name` | `Senior Open`, as the user typed it; empty for the only instance of a plugin such as `medal-count` |
 | `address` | `credentials/senior-open`; for an only instance, the name of the plugin, such as `medal-count` |
 | `folder` | the full path of its settings folder, `settings/credentials/senior-open`; for an only instance, `settings/medal-count/default`, which may not exist yet |
-| `settingsFile` | the full path of its `config-override.json5`, which exists once something was saved |
+| `settingsFile` | the full path of its `config-override.json5`, which exists once something was saved. If the plugin writes in it, the options must also be [declared in `config.js`](config.md#settings-on-the-page-of-the-plugin). |
 | `filesFolder` | the full path of its `files`, which may not exist yet |
 | `filesUrl` | `/local/credentials/senior-open/files`: the address of the same folder, for the browser |
 | `pluginFolder` | the full path of the plugin in `plugins/`, only to read from it; empty for a plugin that is built in Tracker |

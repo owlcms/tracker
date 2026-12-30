@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hasPlatformSettings, optionsInDialog, platformsToOpen } from '../../src/lib/plugin-instances.js';
+import { emptyDialogReason, hasPlatformSettings, optionsInDialog, platformsToOpen } from '../../src/lib/plugin-instances.js';
 
 const logo = { key: 'logo' };
 const camera = { key: 'camera', perPlatform: true };
@@ -24,6 +24,24 @@ describe('the settings dialogs of a plugin', () => {
 		expect(hasPlatformSettings(scoreboard)).toBe(false);
 		expect(optionsInDialog(scoreboard)).toEqual([logo, camera]);
 		expect(platformsToOpen(scoreboard, '', fops)).toEqual(['']);
+	});
+
+	it.each([
+		['only hidden options', { options: [{ key: 'own', hidden: true }] }, 'managedByPlugin'],
+		['no options', { options: [] }, 'noSettings'],
+		['options not declared', {}, 'noSettings'],
+		['an option to show', { options: [{ key: 'own', hidden: true }, logo] }, ''],
+		['files to upload', { options: [], config: { uploads: [{ key: 'logo' }] } }, ''],
+		['hidden options and files to upload', { options: [{ key: 'own', hidden: true }], config: { uploads: [{ key: 'logo' }] } }, ''],
+		['options that are all perPlatform', { options: [camera] }, '']
+	])('what the dialog says without any field: %s', (_, scoreboard, reason) => {
+		expect(emptyDialogReason(scoreboard)).toBe(reason);
+	});
+
+	it('the dialog of a platform says when its own options are all hidden', () => {
+		const scoreboard = { options: [logo, { ...camera, hidden: true }] };
+		expect(emptyDialogReason(scoreboard, 'A')).toBe('managedByPlugin');
+		expect(emptyDialogReason(scoreboard)).toBe('');
 	});
 
 	it('the dialog of a plugin opens the page of each platform, and that of a platform only its own', () => {

@@ -29,6 +29,17 @@ export function optionsInDialog(scoreboard, fop = '') {
 	return options.filter((option) => (fop ? option.perPlatform : !option.perPlatform));
 }
 
+/**
+ * What a dialog without any field says instead: 'managedByPlugin' when all its options are hidden, 'noSettings' when the plugin
+ * declares none. '' when the dialog has something to show, or when the options are in the dialogs of the platforms.
+ */
+export function emptyDialogReason(scoreboard, fop = '') {
+	if (!fop && scoreboard?.config?.uploads?.length > 0) return '';
+	if (!scoreboard?.options?.length) return 'noSettings';
+	const options = optionsInDialog(scoreboard, fop);
+	return options.length > 0 && options.every((option) => option.hidden) ? 'managedByPlugin' : '';
+}
+
 /** The platforms that a dialog can open the page for; '' is for a page without a platform. */
 export function platformsToOpen(scoreboard, fop, fops = []) {
 	if (fop || !usesPlatforms(scoreboard)) return [fop || ''];
