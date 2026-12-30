@@ -11,8 +11,11 @@
   - `tracker/settings` has the settings that you save and the files that you upload, for all the plugins.
   - A plugin with the same name as a standard one, such as `tracker/plugins/medal-count`, is used instead of the standard one. If it has only a `config.js`, it changes the options of the standard one.
   - The control panel (version 4.0 or later) keeps both when it updates OWLCMS. If the new version has a different copy of one of your plugins, it asks which one to keep; your settings and files are always copied.
-- 4.0.0: **Saved settings have moved** to `settings/<plugin name>/default/`, from `src/plugins/...`. Your own web pages now go in `plugins/pages/`.
+- 4.0.0: **Saved settings have moved** to `settings/<plugin name>/default/`, from `src/plugins/...`.
   - **If you used an earlier 4.0.0 alpha or beta, you need to redo your settings.** There is a new settings mechanism: everything that you save or upload is now in the `settings` folder. Save the options of your plugins again, and create your credentials competitions again with **+**.
+- 4.0.0: You can add your own static pages, with their pictures. They are shown as they are, and have no card on the home page.
+  - A page that is not part of a plugin goes in `plugins/pages/`. For example, `plugins/pages/sponsors.html` is at `/local/sponsors.html`.
+  - A page for a plugin goes in the `files` folder of its settings. For example, `settings/medal-count/default/files/help.html` is at `/local/medal-count/files/help.html`.
 - 4.0.0: **Credentials: each competition has its own templates, background and settings.** The Credentials card has a list of competitions. **Open** and the cogwheel, for its options, are for the one that is selected.
   - **+** asks for a name, creates the competition from the standard files, and opens its options.
   - In the options, **Open** uses what is on the screen, saved or not. **Save** saves it. **Close** forgets the options that were not saved. An uploaded file is used right away, without **Save**.
