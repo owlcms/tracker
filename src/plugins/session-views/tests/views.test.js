@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { currentView, frameAddress, viewAddresses } from '../views.js';
+import config from '../config.js';
+import { currentView, frameAddress, inSelectedTheme, viewAddresses } from '../views.js';
 
 const during = (fields) => currentView({ fopState: 'BREAK', sessionName: '1', ...fields }, fields.breakTimer);
 
@@ -38,6 +39,13 @@ describe('the address of a view', () => {
 	it('keeps the parameters that it has', () => {
 		expect(frameAddress('/rankings/public?fop=B&lang=es&showLeaders=true', 'A', 'fr')).toBe('/rankings/public?fop=B&lang=es&showLeaders=true');
 		expect(frameAddress(' /displays/publicStartList?token=x ', 'Platform 1')).toBe('/proxy/displays/publicStartList?token=x&fop=Platform+1');
+	});
+
+	it('has the theme for all the scoreboards, when there is one and the user did not change the address', () => {
+		const defaults = Object.fromEntries(config.options.map((option) => [option.key, option.default]));
+		expect(inSelectedTheme({ ...defaults, medalsUrl: '/medals/grid' }, config.options)).toEqual({
+			...defaults, scoreboardUrl: '/start-order', startListUrl: '/start-list', medalsUrl: '/medals/grid'
+		});
 	});
 
 	it('is not there for a view that is not used', () => {

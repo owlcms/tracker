@@ -1,6 +1,6 @@
 import { owlcmsPlatforms, scoreboardRegistry } from '$lib/server/scoreboard-registry.js';
 import { competitionHub } from '$lib/server/competition-hub.js';
-import { customThemes, withCustomThemes } from '$lib/server/board-themes.js';
+import { customThemes, selectedTheme, withCustomThemes } from '$lib/server/board-themes.js';
 import { isFromThisComputer } from '$lib/server/open-file.js';
 import { OWLCMS_THEME_OPTION } from '$lib/scoreboard-themes.js';
 import { withUploadButton } from '$lib/plugin-upload.js';
@@ -58,6 +58,7 @@ export async function load({ url, cookies, request, getClientAddress }) {
 				options,
 				category: sb.config.category || 'standard',
 				hasInstances: Boolean(sb.config.instances), // One card, with a choice of settings
+				mainInstance: sb.config.standardInstances ? scoreboardRegistry.pageType(sb.type) : null, // The one at the address of the plugin
 				instanceOf: sb.config.instanceOf || null, // The type of the card that this instance is on
 				instanceName,
 				standardInstance, // 1, 2... for those that come with the plugin or with a theme: they are first, and cannot be deleted
@@ -169,6 +170,7 @@ export async function load({ url, cookies, request, getClientAddress }) {
 	return {
 		scoreboards,
 		themes,
+		selectedTheme: selectedTheme(),
 		canOpenFolders: isFromThisComputer({ request, getClientAddress }),
 		dropinProblems: scoreboardRegistry.getDropinProblems(),
 		landingPageCategories,

@@ -6,11 +6,16 @@ export function instancesOf(scoreboards, card) {
 		.sort((a, b) => (a.standardInstance || Number.MAX_VALUE) - (b.standardInstance || Number.MAX_VALUE) || a.instanceName.localeCompare(b.instanceName, undefined, { numeric: true }));
 }
 
-/** the one chosen on the card, or else the first one; null when there is none */
+/** the one chosen on the card, or else the one at the address of the plugin, or the first one; null when there is none */
 export function chosenInstance(scoreboards, card, chosen) {
 	const instances = instancesOf(scoreboards, card);
-	return instances.find((instance) => instance.type === chosen[card.type]) || instances[0] || null;
+	const find = (type) => instances.find((instance) => instance.type === type);
+	return find(chosen[card.type]) || find(card.mainInstance) || instances[0] || null;
 }
+
+/** what was chosen on the cards, without the scoreboards: another theme was selected for all of them */
+export const withoutScoreboards = (scoreboards, chosen) => Object.fromEntries(Object.entries(chosen)
+	.filter(([type]) => !scoreboards.find((card) => card.type === type)?.mainInstance));
 
 /**
  * The name suggested for a copy of an instance: Copy of Grid, then Copy (2) of Grid when there is already one. The copy of a

@@ -213,6 +213,8 @@ owlcms stays as delivered: the customization is done in Tracker. What owlcms has
 - **In the lists.** Each folder of `settings/themes/` that has a `css` folder is listed for the seven scoreboards, such as `/rankings/blue` for *Blue*. An instance that the user made
   with the name of the theme is used for it; if it has another theme, it stays as it is, and the theme is not listed for that scoreboard.
 - **Copy As New** copies the settings of a scoreboard. The copy has the same theme.
+- **Theme for all the scoreboards** is in `settings/themes/settings.json5`. The address of a scoreboard without a theme, such as `/rankings`, is then that of its instance for this theme,
+  with its saved settings (`pageType` in the registry). Without it, this address is that of the first instance. The addresses with a theme do not change.
 - **New Theme**, at the bottom of the Standard Scoreboards section, makes a theme. **Open Themes Directory** opens `settings/themes/`. It is only shown when the browser is on the computer of Tracker:
   elsewhere the folder cannot be opened.
 - Since they are in `settings/`, the themes are kept on updates and included in zips. **Download** of an instance includes its theme.
@@ -461,7 +463,8 @@ in `extensions/` are also read, until they are all moved to `plugins/`.
 2. **Import from owlcms.** The folder is copied by hand. An action for it is not planned for now.
 3. **Theme in Celebrations.** It could use the assets of a theme, as Stream Control does.
 4. **Place of the theme buttons.** They are no longer only for the standard scoreboards, and need another place on the home page.
-5. **A single theme for all the scoreboards**, selected once for the tracker.
+5. **Scoreboards in Stream Control.** They are the pages of owlcms, without the theme. They could be those of Tracker in the theme for all the scoreboards: with the background in the
+   venue, and transparent in the stream.
 
 ### Others
 

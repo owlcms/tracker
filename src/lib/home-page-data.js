@@ -8,6 +8,9 @@ export function keepWhileWaiting(shown, received) {
 	return {
 		...shown,
 		dropinProblems: received.dropinProblems,
+		// the names of those that come with the tracker are translated
+		themes: received.themes?.map((theme) => shown.themes?.find(({ value }) => value === theme.value) ?? theme),
+		selectedTheme: received.selectedTheme,
 		scoreboards: received.scoreboards.map((scoreboard) => {
 			const known = before.get(scoreboard.type);
 			if (!known) return scoreboard;

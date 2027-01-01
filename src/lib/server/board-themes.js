@@ -10,6 +10,8 @@
  * that it is made from. It has the address of the theme that is used: what it imports can then be a style sheet of the user.
  * As in OWLCMS, Grid is a layer over No Grid, and Transparent over Public: what the user changes in one is also in the other.
  *
+ * One of the themes can be selected for all the scoreboards: see selectedTheme.
+ *
  * The pictures of a theme are at /local/css/<theme>/assets/<name>: see theme-assets.js.
  *
  * See docs/plugins/scoreboard-themes.md.
@@ -17,6 +19,7 @@
 
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import JSON5 from 'json5';
 import { messageText } from '../message-texts.js';
 import { SHEETS_VERSION } from '../owlcms-board/copied/sheetsVersion.js';
 import { isOwlcmsTheme, OWLCMS_THEMES } from '../scoreboard-themes.js';
@@ -61,6 +64,31 @@ export const customThemes = () => userThemes().filter((name) => existsSync(folde
 
 /** the theme to use for the one that is asked for: its folder can have been deleted */
 const usedTheme = (theme) => (isOwlcmsTheme(theme) || customThemes().includes(theme) ? theme : DEFAULT_THEME);
+
+const selectionFile = () => join(themesFolder(), 'settings.json5');
+
+/**
+ * The theme that all the scoreboards have at their address without a theme, such as /rankings. It is '' when none is selected, or
+ * when its folder was deleted: each scoreboard then has its first one there.
+ */
+export function selectedTheme() {
+	if (!existsSync(selectionFile())) return '';
+	try {
+		const { theme } = JSON5.parse(readFileSync(selectionFile(), 'utf8'));
+		return usedTheme(theme) === theme ? theme : '';
+	} catch (error) {
+		console.error(`[Themes] ${selectionFile()} cannot be read: ${error.message}`);
+		return '';
+	}
+}
+
+/** Select the theme for all the scoreboards, or '' for none. */
+export function selectTheme(theme) {
+	if (theme !== '' && usedTheme(theme) !== theme) return { success: false };
+	mkdirSync(themesFolder(), { recursive: true });
+	writeFileSync(selectionFile(), `// The theme for all the scoreboards, selected on the home page. Empty for none.\n${JSON.stringify({ theme }, null, 2)}\n`);
+	return { success: true };
+}
 
 /**
  * The theme of OWLCMS that a theme is made from: itself, or for one of the user, the first that its style sheets import, such as

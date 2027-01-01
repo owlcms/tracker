@@ -219,6 +219,44 @@ describe('the themes of the scoreboards', () => {
 		expect(options.find(({ key }) => key === 'theme').options).not.toContain('paPublic');
 	});
 
+	it('can be the one of all the scoreboards, at their address without a theme', async () => {
+		const plugins = ['start-order', 'lifting-order', 'rankings', 'multi-age-groups', 'start-list', 'medals', 'attempt-board'];
+		const themesAt = () => [...new Set(plugins.map((plugin) => option(registry.pageType(plugin), 'theme').default))];
+		const select = (theme) => sendThemes({ action: 'select', theme });
+		write('paPublic/css/colors.css', '@import "../public/colors.css";');
+		await registry.refreshDropins();
+		for (const theme of ['paPublic', 'grid', 'nogrid']) {
+			expect((await select(theme)).success).toBe(true);
+			expect([themes.selectedTheme(), themesAt()]).toEqual([theme, [theme]]);
+		}
+		await select('paPublic');
+		// with the settings saved for it; the others keep their addresses
+		await send('rankings/papublic', 'saveOptions', { showLeaders: true, theme: 'paPublic' });
+		expect(option(registry.pageType('rankings'), 'showLeaders').default).toBe(true);
+		for (const type of ['rankings/default', 'rankings/public', 'celebrations']) expect(registry.pageType(type)).toBe(type);
+		for (const theme of ['unknown', '../x', 'responsive', undefined]) expect((await select(theme)).success).toBe(false);
+		expect(themes.selectedTheme()).toBe('paPublic');
+		// a file that cannot be read, or a theme that was deleted, is none
+		rmSync(join(folder, 'paPublic'), { recursive: true });
+		expect(themes.selectedTheme()).toBe('');
+		expect(registry.pageType('rankings')).toBe('rankings/default');
+		await select('grid');
+		write('settings.json5', '{');
+		expect(themes.selectedTheme()).toBe('');
+		await select('');
+		expect([themes.selectedTheme(), registry.pageType('rankings')]).toEqual(['', 'rankings/default']);
+	});
+
+	it('are on the cards of the home page when selected for all the scoreboards', async () => {
+		const { chosenInstance, withoutScoreboards } = await import('../src/lib/plugin-instances.js');
+		const instance = (type) => ({ type, instanceOf: type.split('/')[0], instanceName: type });
+		const cards = [{ type: 'rankings', mainInstance: 'rankings/b' }, { type: 'credentials', mainInstance: null }];
+		const all = [...cards, ...['rankings/a', 'rankings/b', 'credentials/a', 'credentials/b'].map(instance)];
+		const chosen = { rankings: 'rankings/a', credentials: 'credentials/b' };
+		expect(cards.map((card) => chosenInstance(all, card, chosen).type)).toEqual(['rankings/a', 'credentials/b']);
+		expect(cards.map((card) => chosenInstance(all, card, withoutScoreboards(all, chosen)).type)).toEqual(['rankings/b', 'credentials/b']);
+	});
+
 	it('can have a title font, which the page loads', async () => {
 		write('paPublic/css/colors.css', '@import "../public/colors.css";');
 		const fontOf = (theme) => themes.sheetAddresses('results-template', theme).bigtitle;

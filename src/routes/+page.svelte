@@ -12,7 +12,7 @@
   import OrderedList from '$lib/components/OrderedList.svelte';
   import {
     chosenInstance, copyName, defaultOf, emptyDialogReason, hasPlatformSettings, hasUnsavedChanges, instancesOf, isSent, keepsChoices, optionsInDialog, platformsToOpen,
-    removedPlatforms, unsavedChoices, usesPlatforms
+    removedPlatforms, unsavedChoices, usesPlatforms, withoutScoreboards
   } from '$lib/plugin-instances.js';
   import { fillText } from '$lib/home-texts.js';
   import { keepWhileWaiting } from '$lib/home-page-data.js';
@@ -52,6 +52,8 @@
   // The settings (instance) chosen on the card of a plugin that has instances: { [card type]: instance type }. Kept in the browser.
   const CHOSEN_INSTANCES_KEY = 'tracker-chosen-instances';
   let chosenInstances = {};
+  // The theme for all the scoreboards when these were chosen: when it changes, all the cards start with the new one.
+  const CHOSEN_THEME_KEY = 'tracker-chosen-theme';
 
   // Non-blocking toast notifications (replaces window.alert for plugin actions)
   let toasts = [];
@@ -368,8 +370,13 @@
 
   function chooseInstance(card, type) {
     chosenInstances = { ...chosenInstances, [card.type]: type };
+    keepChosenInstances();
+  }
+
+  function keepChosenInstances() {
     try {
       localStorage.setItem(CHOSEN_INSTANCES_KEY, JSON.stringify(chosenInstances));
+      localStorage.setItem(CHOSEN_THEME_KEY, data.selectedTheme);
     } catch {
       // the choice is then for this page only
     }
@@ -604,7 +611,9 @@
     if (!browser) return;
     initColorScheme();
     try {
-      chosenInstances = JSON.parse(localStorage.getItem(CHOSEN_INSTANCES_KEY)) || {};
+      const chosen = JSON.parse(localStorage.getItem(CHOSEN_INSTANCES_KEY)) || {};
+      const sameTheme = (localStorage.getItem(CHOSEN_THEME_KEY) || '') === data.selectedTheme;
+      chosenInstances = sameTheme ? chosen : withoutScoreboards(data.scoreboards, chosen);
     } catch {
       // nothing chosen yet
     }
@@ -873,9 +882,18 @@
     } catch (error) {
       result = { success: false, message: t('Tracker.Home.ErrorMessage', error.message) };
     }
-    if (result.success) showToast(result.message, 'success', 8000);
-    else showToast(result.message || t('Tracker.Home.ActionFailed'), 'error', 8000);
+    if (!result.success) showToast(result.message || t('Tracker.Home.ActionFailed'), 'error', 8000);
+    else if (result.message) showToast(result.message, 'success', 8000);
     return result;
+  }
+
+  /** the theme for all the scoreboards: their cards then start with it */
+  async function selectTheme(theme) {
+    const result = await callThemeAction('select', { theme });
+    if (!result.success) return;
+    await invalidateAll();
+    chosenInstances = withoutScoreboards(data.scoreboards, chosenInstances);
+    keepChosenInstances();
   }
 
   async function createTheme() {
@@ -1303,6 +1321,16 @@
             <!-- the themes are for all the scoreboards of this section -->
             {#if section.category === 'standard'}
               <div class="section-actions">
+                <div class="lumo-field theme-for-all">
+                  <label for="theme-for-all">{t('Tracker.Home.ThemeForAll')}</label>
+                  <select id="theme-for-all" value={data.selectedTheme} on:change={(event) => selectTheme(event.currentTarget.value)}>
+                    <option value="">{t('Tracker.Home.None')}</option>
+                    {#each data.themes as theme (theme.value)}
+                      <option value={theme.value}>{theme.label}</option>
+                    {/each}
+                  </select>
+                  <p class="lumo-helper">{t('Tracker.Home.ThemeForAll.help')}</p>
+                </div>
                 <button type="button" class="lumo-btn lumo-btn-secondary" on:click={openNewTheme}>{t('Tracker.Option.action.createTheme')}</button>
                 {#if data.canOpenFolders}
                   <button type="button" class="lumo-btn lumo-btn-secondary" on:click={() => callThemeAction('openFolder')}>{t('Tracker.Home.OpenThemes')}</button>
@@ -1783,8 +1811,19 @@
   .section-actions {
     display: flex;
     flex-wrap: wrap;
+    align-items: flex-start;
     gap: var(--lumo-space-s);
     padding: 0 var(--lumo-space-l) var(--lumo-space-l);
+  }
+
+  /* the explanation is as wide as the list */
+  .theme-for-all {
+    width: min(24rem, 100%);
+  }
+
+  /* next to the list, which is under its label */
+  .section-actions > button {
+    margin-top: calc(var(--lumo-font-size-s) * var(--lumo-line-height-s) + var(--lumo-space-xs));
   }
 
   .new-theme {

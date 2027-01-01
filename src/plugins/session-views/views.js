@@ -20,6 +20,15 @@ export function frameAddress(address, fopName, language) {
 	return params.size > 0 ? `${page}?${params}` : page;
 }
 
+/**
+ * The options when a theme is selected for all the scoreboards: the addresses that the user did not change are without their theme.
+ * @param {object[]} declared the options in config.js
+ */
+export function inSelectedTheme(options, declared) {
+	const unchanged = declared.filter(({ key, default: address }) => Object.values(ADDRESSES).includes(key) && options[key] === address);
+	return { ...options, ...Object.fromEntries(unchanged.map(({ key, default: address }) => [key, address.replace(/\/[^/]+$/, '')])) };
+}
+
 /** The addresses of the views that are used. */
 export function viewAddresses(options, fopName) {
 	const language = options.lang || options.language;

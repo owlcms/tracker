@@ -21,7 +21,7 @@
  */
 
 import { messageText } from '../message-texts.js';
-import { filesOfTheme, themeOptionOf } from './board-themes.js';
+import { filesOfTheme, selectedTheme, themeOptionOf } from './board-themes.js';
 import { themeInstancesOf } from './theme-instances.js';
 import { bumpCacheEpoch } from './cache-epoch.js';
 import { competitionHub } from './competition-hub.js';
@@ -530,12 +530,17 @@ class ScoreboardRegistry {
 
 	/**
 	 * The plugin or the instance whose page is at an address. The address of a core that comes with instances of its own is
-	 * that of the first one: /start-order is /start-order/default.
+	 * that of the first one: /start-order is /start-order/default. When a theme is selected for all the scoreboards, it is that of
+	 * the one that comes with the core for this theme, with its saved settings.
 	 */
 	pageType(type) {
 		const scoreboard = this.scoreboards.get(type);
 		const [first] = isCore(scoreboard?.config) ? standardInstancesOf(scoreboard) : [];
-		return first ? `${instancesNameOf(scoreboard)}/${first.folder}` : type;
+		if (!first) return type;
+		const theme = selectedTheme();
+		const inTheme = theme && this.getAllScoreboards().find(({ isSubPage, config }) => !isSubPage && config.instanceOf === scoreboard.type
+			&& config.standardInstance && themeOptionOf(config.options)?.default === theme);
+		return inTheme ? inTheme.type : `${instancesNameOf(scoreboard)}/${first.folder}`;
 	}
 
 	instanceAt(type) {

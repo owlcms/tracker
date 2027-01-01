@@ -34,6 +34,15 @@ The style sheets are in `settings/themes/Blue/css/`. What you change there chang
 **Open Themes Directory**, next to **New Theme**, opens `settings/themes/`. It is only there when the browser is on the computer of Tracker. A folder that you add is a
 theme as soon as the home page is opened again.
 
+To have the same theme everywhere, select it in **Theme for all the scoreboards**, above **New Theme**:
+
+- The addresses without a theme, such as `/rankings` and `/medals`, open this theme, with the settings that you saved for it.
+- So does **Scoreboard with Start List and Medals**, unless you changed its addresses.
+- The other addresses, such as `/rankings/public`, do not change. The Mobile-Responsive rankings are at `/rankings/default`.
+- A page that is already open has the new theme once it is loaded again.
+
+Give the addresses without a theme to the screens: the next competition then only needs another theme selected.
+
 To have other settings with the same theme, such as other columns in another room, use **Copy As New** in the settings of the scoreboard. The copy has its own name and address.
 
 Each style sheet starts with the import of the same one of the theme that you started from. Keep this line first, and add what is different after it:

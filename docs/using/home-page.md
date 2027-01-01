@@ -38,10 +38,12 @@ several competitions in advance. A set does not have to be a competition: it can
 Some instances come with the plugin, such as the themes of the standard scoreboards: **Mobile-Responsive**, **No Grid**, **Grid**, **Public** and **Transparent**. They are first
 in the list, and cannot be deleted. Their settings can be changed, and **Copy As New** makes another scoreboard with the same theme.
 
-## Themes of your own
+## Themes
 
 At the bottom of the **Standard Scoreboards** section:
 
+- **Theme for all the scoreboards** selects one theme, such as that of the competition. All the cards then start with it, and the addresses without a theme, such as `/rankings`, open it, with its
+  saved settings. You can still select another theme on a card. With **None**, each scoreboard has its own.
 - **New Theme** makes a theme, which you or Claude can change. It is then in the list of each of the standard scoreboards.
 - **Open Themes Directory** opens the folder of your themes. It is only there when the browser is on the computer of Tracker.
 
