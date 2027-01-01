@@ -15,6 +15,9 @@ import { isFileName } from './plugin-files.js';
 
 export const assetsFolder = (theme) => join(themesFolder(), theme, 'assets');
 
+/** The same for a theme given by a setting, for a plugin that looks in the folder itself or saves files there: null when there is no such theme. */
+export const assetsFolderOf = (theme) => (isFileName(theme) && existsSync(join(themesFolder(), theme)) ? assetsFolder(theme) : null);
+
 /** when there are several files for a name, the first type is used: a video before a picture */
 const TYPES = ['.webm', '.mp4', '.svg', '.png', '.jpg', '.jpeg', '.webp', '.gif'];
 

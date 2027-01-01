@@ -219,6 +219,15 @@ describe('the themes of the scoreboards', () => {
 		expect(options.find(({ key }) => key === 'theme').options).not.toContain('paPublic');
 	});
 
+	it('are offered for their assets only, to a plugin that says so', () => {
+		write('paPublic/css/colors.css', '');
+		write('assets only/assets/logoLeft.svg', '<svg/>');
+		write('public/css/colors.css', '');
+		const options = [{ key: 'theme', themeAssets: true, options: [''], default: '' }, { key: 'language', options: ['en'] }];
+		expect(themes.withCustomThemes(options).map((offered) => offered.options)).toEqual([['', 'assets only', 'paPublic'], ['en']]);
+		expect(themes.filesOfTheme('assets only').map(({ name }) => name)).toEqual(['assets/logoLeft.svg']);
+	});
+
 	it('are in the list of each scoreboard, without copies', async () => {
 		write('paPublic/css/colors.css', '@import "../public/colors.css";');
 		write('assets only/assets/logoLeft.svg', '<svg/>');

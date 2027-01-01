@@ -336,9 +336,15 @@
     for (const option of scoreboard.options || []) {
       if (option.refreshAction) refreshOptionChoices(option);
     }
-    if (uploadsInDialog(scoreboard, optionKey).length > 0) {
-      callPluginAction(scoreboard.type, 'listUploads', optionKey, { silent: true });
-    }
+    if (uploadsInDialog(scoreboard, optionKey).length > 0) listUploads();
+  }
+
+  const listUploads = () => callPluginAction(modalScoreboard.type, 'listUploads', modalFop, { silent: true });
+
+  /** the files that are in use can depend on the other settings, such as the theme */
+  function openOptionTab(tab) {
+    activeOptionTab = tab.groupName;
+    if (tab.uploads) listUploads();
   }
   
   /** an instance starts again from what is saved. What was chosen is kept for the next pages, or forgotten: see keepsChoices */
@@ -1391,7 +1397,7 @@
                     class:active={activeTab?.groupName === tab.groupName}
                     role="tab"
                     aria-selected={activeTab?.groupName === tab.groupName}
-                    on:click={() => activeOptionTab = tab.groupName}
+                    on:click={() => openOptionTab(tab)}
                   >
                     {formatTabLabel(tab.groupLabel)}
                   </button>

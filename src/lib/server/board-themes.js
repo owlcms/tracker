@@ -50,8 +50,11 @@ const importsOf = (text) => [...text.matchAll(IMPORT)].map(([, address]) => addr
 const themeFolders = () => (existsSync(themesFolder()) ? readdirSync(themesFolder(), { withFileTypes: true }) : [])
 	.filter((entry) => entry.isDirectory() && isThemeName(entry.name)).map(({ name }) => name);
 
-/** The themes of the user for the scoreboards, by name. One that has no style sheets is only for the other plugins. */
-export const customThemes = () => themeFolders().filter((name) => !isOwlcmsTheme(name) && existsSync(folderOf(name))).sort((a, b) => a.localeCompare(b));
+/** The themes of the user, by name */
+const userThemes = () => themeFolders().filter((name) => !isOwlcmsTheme(name)).sort((a, b) => a.localeCompare(b));
+
+/** Those for the scoreboards. One that has no style sheets is only for the other plugins. */
+export const customThemes = () => userThemes().filter((name) => existsSync(folderOf(name)));
 
 /** the theme to use for the one that is asked for: its folder can have been deleted */
 const usedTheme = (theme) => (isOwlcmsTheme(theme) || customThemes().includes(theme) ? theme : DEFAULT_THEME);
@@ -244,16 +247,20 @@ const importingSheets = (theme) => filesIn(dirname(bundledFile(`owlcms-board/${t
 	.map(({ name }) => ({ name: `css/${name}`, content: `@import "../${theme}/${name}";\n\n${WHAT_GOES_HERE[name] ?? '/* What is different goes here. */'}\n` }));
 
 /** The files of a theme of the user, to give them with the settings that use it: [{ name, content }], such as css/colors.css */
-export const filesOfTheme = (theme) => (customThemes().includes(theme) ? [['css', folderOf(theme)], ['assets', assetsFolder(theme)]] : [])
+export const filesOfTheme = (theme) => (userThemes().includes(theme) ? [['css', folderOf(theme)], ['assets', assetsFolder(theme)]] : [])
 	.flatMap(([part, folder]) => filesIn(folder).map(({ name, content }) => ({ name: `${part}/${name}`, content })));
+
+/** The option of a plugin that has the theme, if any: `customThemes` uses the style sheets, `themeAssets` only the assets */
+export const themeOptionOf = (options) => options.find((option) => option.customThemes || option.themeAssets);
 
 /** The options of a plugin for the home page: those that depend on the theme know the themes of the user. */
 export function withCustomThemes(options) {
-	const names = customThemes();
-	if (names.length === 0 || !options.some(({ customThemes: accepted }) => accepted)) return options;
+	const themeOption = themeOptionOf(options);
+	const names = !themeOption ? [] : themeOption.customThemes ? customThemes() : userThemes();
+	if (names.length === 0) return options;
 	return options.map((option) => ({
 		...option,
-		...(option.customThemes ? { options: [...option.options, ...names] } : {}),
+		...(option === themeOption ? { options: [...option.options, ...names] } : {}),
 		...(option.visibleWhen?.theme ? { visibleWhen: { ...option.visibleWhen, theme: [...option.visibleWhen.theme, ...names] } } : {})
 	}));
 }

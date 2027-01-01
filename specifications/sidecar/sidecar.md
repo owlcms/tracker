@@ -206,6 +206,8 @@ owlcms stays as delivered: the customization is done in Tracker. What owlcms has
 - **Addresses.** They are those of owlcms, `/local/css/<name>/`, so a theme made for owlcms works without changes, except for the pictures that owlcms does not send.
 - **Assets** have the same names in all the themes, such as `logoLeft` and `background`, so that other plugins can use them. `logoLeft`, `logoRight` and
   `logoFooter` are the logos of owlcms when the theme has none.
+- **In a plugin.** An option with `themeAssets: true` offers all the themes of the user, also those that only have assets. Stream Control has one: its graphics are those of the
+  theme, then those of the competition, and its uploads go in the theme. The plugin gets the folder from `assetsFolderOf(theme)` in `$lib/server/theme-assets.js`.
 - **Theme or settings.** The colors, pictures and layout are in the theme. The columns, the sizes, the leaders and the records are settings of each instance, and win over the theme.
 - **In the lists.** Each folder of `settings/themes/` that has a `css` folder is listed for the seven scoreboards, such as `/rankings/blue` for *Blue*. An instance that the user made
   with the name of the theme is used for it; if it has another theme, it stays as it is, and the theme is not listed for that scoreboard.
@@ -456,11 +458,11 @@ in `extensions/` are also read, until they are all moved to `plugins/`.
 1. **Upload and download of themes**, for a Tracker on another computer or in the cloud. They must ask for the control panel token, which Tracker
    [does not receive](../fly-volume/fly-volume.md#control-panel-token). Nothing is done before that.
 2. **Import from owlcms.** The folder is copied by hand. An action for it is not planned for now.
-3. **Theme in Stream Control and Celebrations.** They could use the assets of a theme. The buttons for the themes are then no longer only for the standard scoreboards, and need
-   another place on the home page. In Stream Control, each competition has a copy of the standard graphics: one that the
-   user did not change must not hide that of the theme.
+3. **Theme in Celebrations.** It could use the assets of a theme, as Stream Control does.
+4. **Place of the theme buttons.** They are no longer only for the standard scoreboards, and need another place on the home page.
+5. **A single theme for all the scoreboards**, selected once for the tracker.
 
 ### Others
 
-4. In the cloud, is a second port or host name possible for the sidecar? How its files are kept is in [Persistent files on fly.io](../fly-volume/fly-volume.md).
-5. The points marked *proposed* above: the dialog for the sections, `plugin.json`, `reload: 'restart'`, and zips without the competition data.
+6. In the cloud, is a second port or host name possible for the sidecar? How its files are kept is in [Persistent files on fly.io](../fly-volume/fly-volume.md).
+7. The points marked *proposed* above: the dialog for the sections, `plugin.json`, `reload: 'restart'`, and zips without the competition data.

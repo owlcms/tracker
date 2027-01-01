@@ -21,7 +21,7 @@
  */
 
 import { messageText } from '../message-texts.js';
-import { filesOfTheme } from './board-themes.js';
+import { filesOfTheme, themeOptionOf } from './board-themes.js';
 import { themeInstancesOf } from './theme-instances.js';
 import { bumpCacheEpoch } from './cache-epoch.js';
 import { competitionHub } from './competition-hub.js';
@@ -515,7 +515,7 @@ class ScoreboardRegistry {
 		if (!source) return { success: false, message: `${type} is not an instance` };
 		const { instance } = source;
 		// the theme of the user that it has, which the other tracker does not have
-		const theme = source.config.options.find((option) => option.customThemes)?.default;
+		const theme = themeOptionOf(source.config.options)?.default;
 		const themeFiles = filesOfTheme(theme).map(({ name, content }) => ({ name: `themes/${theme}/${name}`, content }));
 		return {
 			success: true, binary: true, buffer: instanceZip(instance, source.config.options, themeFiles).toString('base64'), contentType: 'application/zip',
