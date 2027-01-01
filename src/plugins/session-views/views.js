@@ -1,0 +1,43 @@
+import { normalizeScoreboardUrl } from '../../lib/celebrations-scoreboard-url.js';
+import { isCountingDown } from '../../lib/owlcms-board/board-state.js';
+
+/** the views, and the option that has the address of each */
+const ADDRESSES = { scoreboard: 'scoreboardUrl', startList: 'startListUrl', medals: 'medalsUrl' };
+
+/** The address of a view for a platform: /displays is in OWLCMS, and the other pages are in the tracker. */
+export function frameAddress(address, fopName, language) {
+	const text = String(address || '').trim();
+	const ofOwlcms = /^\/(displays|proxy)(?=[/?]|$)/.test(text);
+	const url = text.startsWith('/') && !text.startsWith('//') && !ofOwlcms ? text : normalizeScoreboardUrl(text);
+	if (!url) return '';
+	const [page, query = ''] = url.split('?');
+	const params = new URLSearchParams(query);
+	// another site has its own parameters
+	if (url.startsWith('/')) {
+		if (!params.has('fop')) params.set('fop', fopName);
+		if (!ofOwlcms && !params.has('lang') && language) params.set('lang', language);
+	}
+	return params.size > 0 ? `${page}?${params}` : page;
+}
+
+/** The addresses of the views that are used. */
+export function viewAddresses(options, fopName) {
+	const language = options.lang || options.language;
+	return Object.fromEntries(Object.entries(ADDRESSES)
+		.map(([view, key]) => [view, frameAddress(options[key], fopName, language)])
+		.filter(([, address]) => address));
+}
+
+/**
+ * Which view to show. The rules are those of the public scoreboard of OWLCMS: see PublicScoreboardPage.reconcileDisplayLocked.
+ * @returns {'scoreboard'|'startList'|'medals'}
+ */
+export function currentView(fopUpdate, breakTimer) {
+	const { fopState, breakType, ceremonyEventType, sessionName } = fopUpdate || {};
+	const ceremonyType = ceremonyEventType === 'ceremonyDone' ? null : fopUpdate?.ceremonyType;
+	if (ceremonyType === 'MEDALS') return 'medals';
+	if (!sessionName) return 'scoreboard';
+	const beforeIntroduction = fopState === 'BREAK' && breakType === 'BEFORE_INTRODUCTION';
+	const waitingForCountdown = fopState === 'BREAK' && breakType === 'FIRST_SNATCH' && !isCountingDown(breakTimer);
+	return beforeIntroduction || ceremonyType === 'INTRODUCTION' || waitingForCountdown ? 'startList' : 'scoreboard';
+}

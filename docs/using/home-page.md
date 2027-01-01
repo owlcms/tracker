@@ -38,6 +38,19 @@ Some instances come with the plugin, such as the styles of the standard scoreboa
 in the list, and cannot be deleted. Their settings can be changed, and **Copy As New** makes another scoreboard with the same style. A copy of **No Grid** or
 **Public** has its own style sheets, which you or Claude can change: see [Changing the style of a scoreboard](../plugins/scoreboard-styles.md).
 
+## A scoreboard for the whole session
+
+**Scoreboard with Start List and Medals** shows one page after the other, at the same time as the public scoreboard of OWLCMS does:
+
+| Page | When |
+|---|---|
+| the start list | from the selection of the session until the countdown to the first snatch |
+| the scoreboard | the rest of the time |
+| the medals | during the medal ceremony |
+
+Its settings have the address of each page. They start as pages of Tracker: `/start-order/public`, `/start-list/public` and
+`/medals/public`. An address that starts with `/displays` is a page of OWLCMS. The platform is added to the address. If the start list or the medals are empty, the scoreboard stays.
+
 ## Settings of a platform
 
 Some settings differ from one platform to the other, such as the cameras of **Stream Control**. Such a plugin also has a cogwheel next to the
