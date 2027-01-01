@@ -41,8 +41,8 @@ beforeEach(() => {
 		competition: { competitionName: 'Test Meet' },
 		championships: [{ name: 'Youth', order: 0, medalPolicy: 'TOTAL_ONLY', scoringSystem: 'TOTAL' }, { name: 'Senior', order: 1, medalPolicy: 'ALL_THREE', scoringSystem: 'TOTAL' }],
 		ageGroups: [
-			{ code: 'SR', championshipName: 'Senior', medals: true, minAge: 15, maxAge: 999, categories: [category('SR F 58', 'F', 58), category('SR F 63', 'F', 63)] },
-			{ code: 'U17', championshipName: 'Youth', medals: true, minAge: 13, maxAge: 17, categories: [category('U17 F 58', 'F', 58)] }
+			{ key: 'SR_IWF_F_15_999', code: 'SR', championshipName: 'Senior', medals: true, minAge: 15, maxAge: 999, categories: [category('SR F 58', 'F', 58), category('SR F 63', 'F', 63)] },
+			{ key: 'U17_U_F_13_17', code: 'U17', championshipName: 'Youth', medals: true, minAge: 13, maxAge: 17, categories: [category('U17 F 58', 'F', 58)] }
 		],
 		sessions: [{ name: '1', done: true, lastCJDecisionTime: '2026-01-01T10:00:00' }, { name: '2', description: 'SR F 58 B' }],
 		athletes: [
@@ -71,17 +71,26 @@ describe('the medals', () => {
 	});
 
 	it('are those of the ceremony while there is one', () => {
-		Object.assign(state.fopUpdate, { ceremonyType: 'MEDALS', ceremonySession: '2', ceremonyCategory: 'SR F 58' });
+		Object.assign(state.fopUpdate, { ceremonyType: 'MEDALS', ceremonySession: '2', ceremonyCategoryCode: 'SR_F_58' });
 		expect(Object.keys(shown())).toEqual(['SR F 58']);
 		expect(medals().mode).toBe('CEREMONY');
-		delete state.fopUpdate.ceremonyCategory;
-		state.fopUpdate.ceremonyAgeGroup = 'U17 F';
+		delete state.fopUpdate.ceremonyCategoryCode;
+		state.fopUpdate.ceremonyAgeGroupKey = 'U17_U_F_13_17';
 		expect(Object.keys(shown())).toEqual(['U17 F 58']);
-		delete state.fopUpdate.ceremonyAgeGroup;
+		delete state.fopUpdate.ceremonyAgeGroupKey;
 		state.fopUpdate.ceremonyChampionship = 'Senior';
 		expect(Object.keys(shown())).toEqual(['SR F 58']);
 		state.fopUpdate.ceremonyEventType = 'ceremonyDone';
 		expect(Object.keys(shown())).toHaveLength(2);
+	});
+
+	it('are those of an age group whose category has no body weight limit, when the platform has no session', () => {
+		const [, youth] = state.databaseState.ageGroups;
+		youth.categories[0].categoryName = 'U17 F';
+		state.databaseState.sessions[1] = { name: '2', done: true, lastCJDecisionTime: '2026-01-01T12:00:00' };
+		state.fopUpdate = { fopState: 'INACTIVE', ceremonyEventType: 'ceremonyStarted', ceremonyType: 'MEDALS', ceremonyAgeGroupKey: 'U17_U_F_13_17', ceremonyChampionship: 'Youth' };
+		expect(Object.keys(shown())).toEqual(['U17 F']);
+		expect(medals().mode).toBe('CEREMONY');
 	});
 
 	it('are those of all the sessions done when the platform has none', () => {

@@ -21,12 +21,9 @@ const ELEMENT = 'resultsmedals-template';
 /** the medal ceremony in progress: FieldOfPlay.getActiveCeremony */
 function medalCeremony(fopUpdate) {
 	if (fopUpdate.ceremonyType !== 'MEDALS' || fopUpdate.ceremonyEventType === 'ceremonyDone') return null;
-	const { ceremonySession: session, ceremonyCategory: category, ceremonyAgeGroup: ageGroup, ceremonyChampionship: championship } = fopUpdate;
-	return { session, category, ageGroup, championship };
+	const { ceremonySession: session, ceremonyCategoryCode: categoryCode, ceremonyAgeGroupKey: ageGroupKey, ceremonyChampionship: championship } = fopUpdate;
+	return { session, categoryCode, ageGroupKey, championship };
 }
-
-/** the name of an age group as OWLCMS shows it, which starts the names of its categories: "U15 F" for "U15 F 45" */
-const ageGroupName = (category) => String(category.categoryName || '').replace(/\s*\S+$/, '');
 
 const GENDERS = ['F', 'M', 'I'];
 
@@ -36,7 +33,7 @@ function compareCategories(mastersOrder) {
 		|| a.championshipOrder - b.championshipOrder
 		// the oldest masters lift first
 		|| (mastersOrder ? b.ageGroup.maxAge - a.ageGroup.maxAge || b.ageGroup.minAge - a.ageGroup.minAge : 0)
-		|| ageGroupName(a.category).localeCompare(ageGroupName(b.category))
+		|| String(a.ageGroup.code || '').localeCompare(String(b.ageGroup.code || ''))
 		|| a.ageGroup.maxAge - b.ageGroup.maxAge || a.ageGroup.minAge - b.ageGroup.minAge
 		|| a.category.maximumWeight - b.category.maximumWeight;
 }
@@ -50,14 +47,15 @@ function medalCategories(databaseState, sessionName, scope) {
 	const unfinished = getUnfinishedCategories(databaseState);
 	const orders = new Map(championships.map(({ name, order }) => [name, order ?? Number.MAX_SAFE_INTEGER]));
 	const masters = isTrue(databaseState.competition?.masters) || isTrue(sessions.find(({ name }) => name === sessionName)?.masters);
-	return ageGroups.filter((ageGroup) => ageGroup.medals === true && (!scope?.championship || ageGroup.championshipName === scope.championship))
+	return ageGroups.filter((ageGroup) => ageGroup.medals === true
+			&& (!scope?.championship || ageGroup.championshipName === scope.championship)
+			&& (!scope?.ageGroupKey || ageGroup.key === scope.ageGroupKey))
 		.flatMap((ageGroup) => (ageGroup.categories || []).map((category) => ({
 			category, ageGroup, championship: championships.find(({ name }) => name === ageGroup.championshipName) || null,
 			championshipOrder: orders.get(ageGroup.championshipName) ?? Number.MAX_SAFE_INTEGER
 		})))
 		.filter(({ category }) => codes.has(category.code) && isCategoryFinished(category, unfinished)
-			&& (!scope?.category || category.categoryName === scope.category)
-			&& (!scope?.ageGroup || ageGroupName(category) === scope.ageGroup))
+			&& (!scope?.categoryCode || category.code === scope.categoryCode))
 		.sort(compareCategories(masters));
 }
 
