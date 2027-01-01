@@ -1,5 +1,6 @@
 import { owlcmsPlatforms, scoreboardRegistry } from '$lib/server/scoreboard-registry.js';
 import { competitionHub } from '$lib/server/competition-hub.js';
+import { withCustomThemes } from '$lib/server/board-themes.js';
 import { withUploadButton } from '$lib/plugin-upload.js';
 import { activeChampionshipNames } from '$lib/server/championships.js';
 import { isBuiltInTracker, loadLandingPageCategories } from '$lib/server/landing-page-categories.js';
@@ -32,7 +33,7 @@ export async function load({ url, cookies, request }) {
 		.map(sb => {
 			const config = translatedDialog({
 				...sb.config,
-				options: (sb.config.options || []).map((opt) => withUploadButton({
+				options: withCustomThemes(sb.config.options || []).map((opt) => withUploadButton({
 					...opt,
 					options: Array.isArray(opt.options) ? [...opt.options] : opt.options
 				}))
@@ -80,7 +81,7 @@ export async function load({ url, cookies, request }) {
 	const availableLocales = (hubLocales.length > 0 ? hubLocales : ['en'])
 		.filter((locale) => locale !== 'es_419');
 
-	// Filter locales to BCP-47-ish strings to avoid RangeError in Intl.DisplayNames (allow _ as OWLCMS uses en_US style)
+	// Filter locales to BCP-47-ish strings to avoid RangeError in Intl.DisplayNames (allow _ as OWLCMS uses en_US theme)
 	const sanitizedLocales = availableLocales.filter((loc) => typeof loc === 'string' && /^[A-Za-z0-9_-]+$/.test(loc));
 	const displayLocales = sanitizedLocales.length > 0 ? sanitizedLocales : ['en'];
 

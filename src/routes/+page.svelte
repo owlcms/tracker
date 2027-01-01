@@ -896,6 +896,8 @@
     if (result?.success && (actionDef.refreshDataOnSuccess || result.refreshData)) {
       await invalidateAll();
       defaultsInitialized = false;
+      // the lists of the dialog can have something new
+      if (modalScoreboard) modalScoreboard = data.scoreboards.find(({ type }) => type === modalScoreboard.type) || modalScoreboard;
     }
     if (result?.success && actionDef.closeModalOnSuccess) {
       closeModal();

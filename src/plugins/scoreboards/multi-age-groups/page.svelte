@@ -1,8 +1,8 @@
 <script>
-	import StyledScoreboard from '$lib/components/StyledScoreboard.svelte';
+	import ThemedScoreboard from '$lib/components/ThemedScoreboard.svelte';
 
 	export let data = {};
 	export let options = {};
 </script>
 
-<StyledScoreboard {data} {options} />
+<ThemedScoreboard {data} {options} />

@@ -2,13 +2,13 @@
 
 /**
  * Copies the boards of OWLCMS (results, multiple age groups, start list, medals, attempt board): their web components, and the
- * style sheets of the styles that the standard scoreboards offer. The boards are then the same as in OWLCMS. Run it when they change in OWLCMS:
+ * style sheets of the themes that the standard scoreboards offer. The boards are then the same as in OWLCMS. Run it when they change in OWLCMS:
  *
  *   npm run owlcms-board                    uses the OWLCMS repository in ../../owlcms_70
  *   OWLCMS_DIR=<folder> npm run owlcms-board
  *
  * The copies must not be edited: the changes are made in OWLCMS. Only the addresses of the files are changed here, and the
- * traces, which are for debugging. Each style is complete: what its style sheets import from another style is brought in.
+ * traces, which are for debugging. Each theme is complete: what its style sheets import from another theme is brought in.
  */
 
 import { createHash } from 'node:crypto';
@@ -21,12 +21,12 @@ const OWLCMS = resolve(process.env.OWLCMS_DIR || join(TRACKER, '../../owlcms_70'
 
 const BOARDS = ['Results.js', 'ResultsMulti.js', 'ResultsStartList.js', 'ResultsMedals.js', 'AttemptBoard.js'];
 const COMPONENTS = [...BOARDS, 'renderResultsAthleteRow.js', 'TimerElement.js', 'DecisionElement.js', 'Ticker.js'];
-const STYLES = ['nogrid', 'grid', 'public', 'transparent'];
+const THEMES = ['nogrid', 'grid', 'public', 'transparent'];
 // the ones that the boards use, and the ones that these import
 const SHEETS = ['colors.css', 'results.css', 'resultsCustomization.css', 'resultsMulti.css', 'resultsMultiCustomization.css', 'startListCustomization.css', 'resultsMedalsCustomization.css', 'attemptboard.css'];
 // those of transparent are made from those of public
 const MORE_SHEETS = { public: ['public/resultsDecisionSection.css'], transparent: ['public/resultsDecisionSection.css'] };
-// the same for all the styles
+// the same for all the themes
 const SHARED_SHEETS = ['decision-lights.css', 'plates.css'];
 const LOGOS = ['left.png', 'right.png', 'owlcms-logo.svg'];
 
@@ -38,7 +38,7 @@ const componentsFolder = join(TRACKER, 'src/lib/owlcms-board/copied');
 const staticFolder = join(TRACKER, 'static/owlcms-board');
 const resources = join(OWLCMS, 'shared/src/main/resources');
 
-/** the text of a file, with that of the style sheets of the other styles that it imports */
+/** the text of a file, with that of the style sheets of the other themes that it imports */
 const rulesOf = (file) => readFileSync(file, 'utf8').replace(/\r\n/g, '\n')
 	.replace(/@import\s+"(\.\.\/\w+\/\w+\.css)";/g, (_, other) => rulesOf(join(dirname(file), other)).trimEnd());
 
@@ -76,11 +76,11 @@ for (const name of COMPONENTS) {
 	write(join(componentsFolder, name), `// ${NOTICE}\n${changed(source, COMPONENT_CHANGES[name])}`);
 }
 const sheets = new Map();
-for (const style of STYLES) {
-	for (const source of [...SHEETS.map((sheet) => `${style}/${sheet}`), ...(MORE_SHEETS[style] || [])]) {
+for (const theme of THEMES) {
+	for (const source of [...SHEETS.map((sheet) => `${theme}/${sheet}`), ...(MORE_SHEETS[theme] || [])]) {
 		const sheet = basename(source);
 		const replacements = sheet === 'results.css' ? [logo('left'), logo('right')] : [];
-		sheets.set(`${style}/${sheet}`, changed(join(resources, 'css', source), replacements));
+		sheets.set(`${theme}/${sheet}`, changed(join(resources, 'css', source), replacements));
 	}
 }
 for (const sheet of SHARED_SHEETS) sheets.set(`css/${sheet}`, changed(join(resources, 'css', sheet)));
@@ -90,9 +90,9 @@ const hash = createHash('sha256');
 for (const text of sheets.values()) hash.update(text);
 const version = hash.digest('hex').slice(0, 12);
 for (const [name, text] of sheets) {
-	const style = dirname(name);
+	const theme = dirname(name);
 	const withVersions = text.replace(/(@import\s+(?:url\()?["'])([^"']+\.css)(?=["'])/g, (_, before, imported) => {
-		if (!sheets.has(join(style, imported).replaceAll('\\', '/'))) throw new Error(`${name} imports ${imported}, which is not copied`);
+		if (!sheets.has(join(theme, imported).replaceAll('\\', '/'))) throw new Error(`${name} imports ${imported}, which is not copied`);
 		return `${before}${imported}?v=${version}`;
 	});
 	write(join(staticFolder, name), `/* ${NOTICE} */\n${withVersions}`);

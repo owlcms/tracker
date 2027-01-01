@@ -4,7 +4,7 @@
  * Metadata for the "Lifting Order" scoreboard
  */
 
-import { DISPLAY_OPTIONS, STYLE_OPTIONS, styleInstances } from '../../../lib/scoreboard-styles.js';
+import { DISPLAY_OPTIONS, THEME_OPTIONS, themeInstances } from '../../../lib/scoreboard-themes.js';
 
 export default {
 	// Display name
@@ -24,14 +24,14 @@ export default {
 	// Whether this scoreboard requires athlete pictures
 	requiresPictures: false,
 
-	// The scoreboard comes with one instance for each style.
+	// The scoreboard comes with one instance for each theme.
 	// The user can make others, with the options that they need.
 	instances: true,
-	standardInstances: styleInstances(),
+	standardInstances: themeInstances(),
 	
 	// User-configurable options
 	options: [
-		...STYLE_OPTIONS,
+		...THEME_OPTIONS,
 		{
 			key: 'language',
 			label: 'Language',

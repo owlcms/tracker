@@ -1,5 +1,5 @@
 /**
- * The data of the results boards of OWLCMS (src/lib/owlcms-board), for the styles of the standard scoreboards that are those
+ * The data of the results boards of OWLCMS (src/lib/owlcms-board), for the themes of the standard scoreboards that are those
  * of OWLCMS. The ranks and the scores are always those that OWLCMS has computed and sent. A board is the component of OWLCMS itself, so what is made here are the properties that OWLCMS gives it, with
  * the same rules: see BaseResults, Results, ResultsLiftingOrder, ResultsRankings,
  * ResultsMultiRanks and ResultsStartList in app.owlcms.displays.scoreboard. The medals are in owlcms-medals.js.
@@ -13,9 +13,9 @@ import { inferBreakMessage, inferGroupName, isBreakMode } from './attempt-bar-he
 import {
 	ageGroupColumns, buildRankContext, extractLeaders, getAthleteEntries, getLeadersHeader, hasFeatureSwitch, localizeEntryRanks, resolveFlagUrl
 } from './standard-scoreboard-helpers.js';
-import { isOwlcmsStyle } from '../scoreboard-styles.js';
+import { isBoardTheme } from '../scoreboard-themes.js';
 import { columnProperties, columnRules, displayName, sizes } from './owlcms-display-options.js';
-import { ownStyleSheets, withStyleSheets } from './instance-style-sheets.js';
+import { baseTheme, sheetAddresses } from './board-themes.js';
 
 // Competition.SHORT_TEAM_LENGTH
 const SHORT_TEAM_LENGTH = 6;
@@ -31,8 +31,8 @@ const BOARDS = {
 
 const RESULTS_ELEMENT = 'results-template';
 
-/** What is different for each style, in BaseResults: `isPublicDisplay`, `isVideo`, the size of the text and the width of the teams */
-export const STYLES = {
+/** What is different for each theme, in BaseResults: `isPublicDisplay`, `isVideo`, the size of the text and the width of the teams */
+export const THEMES = {
 	nogrid: { publicDisplay: false, video: false, sizeOverride: '', twOverride: '' },
 	grid: { publicDisplay: false, video: false, sizeOverride: '', twOverride: '' },
 	public: { publicDisplay: true, video: false, sizeOverride: ' --tableFontSize:1.35em;', twOverride: '' },
@@ -232,13 +232,14 @@ export function competitionLogos() {
  * What the page needs for the board.
  * @param {'session-results'|'lifting-order'|'rankings'|'multi-age-groups'|'start-list'} type
  * @param {string} fopName
- * @param {object} options those of the scoreboard; `style` is one of those of OWLCMS
+ * @param {object} options those of the scoreboard; `theme` is one of those of OWLCMS
  * @param {object} [instance] the instance of the plugin, which can have its own style sheets
  * @returns {{ element: string, properties: object, attributes: object, columnRules: string, waitingBreak: object, logos: boolean }}
  */
 export function owlcmsBoard(type, fopName, options = {}, instance = null) {
 	const { element = RESULTS_ELEMENT, boardClass, source, titleKey, titleEnd = ': ', ranking = false, ageGroupRanks = false } = BOARDS[type];
-	const { publicDisplay, video } = STYLES[options.style];
+	const theme = baseTheme(options.theme);
+	const { publicDisplay, video } = THEMES[theme];
 	const abbreviated = isTrue(options.abbreviatedName);
 	// the audience, in the venue or not, as opposed to the warmup area
 	const forAudience = publicDisplay || video;
@@ -312,13 +313,13 @@ export function owlcmsBoard(type, fopName, options = {}, instance = null) {
 			...(ranking && forAudience ? { 'always-category-header': 'true' } : {})
 		},
 		properties: {
-			stylesDir: options.style,
-			ownSheets: ownStyleSheets(instance, options.style),
+			stylesDir: theme,
+			sheetAddresses: sheetAddresses(element, options.theme, instance),
 			scoreboardType: boardClass,
 			platformName: className(fopName),
 			darkMode: 'dark',
 			teamWidthClass: wideTeams ? 'wideTeams' : 'narrowTeams',
-			...sizes(STYLES[options.style], options),
+			...sizes(THEMES[theme], options),
 			colorOverride: '',
 			video,
 			t: boardTexts(databaseState, lang),
@@ -393,13 +394,10 @@ function withShortNames(data, type, fopName, options) {
 	};
 }
 
-/** The data of a standard scoreboard, for its style: with the styles of OWLCMS, the board has its own rows. */
+/** The data of a standard scoreboard, for its theme: with the themes of OWLCMS, the board has its own rows. */
 export function withOwlcmsBoard(type, fopName, options, data, instance = null) {
-	if (!isOwlcmsStyle(options?.style) || data.status === 'waiting') return data;
+	if (!isBoardTheme(options?.theme) || data.status === 'waiting') return data;
 	const { sortedAthletes, liftingOrderAthletes, startOrderAthletes, leaders, records, ageGroups, ...others } = data;
 	const shown = isTrue(options.abbreviatedName) ? withShortNames(others, type, fopName, options) : others;
 	return { ...shown, board: owlcmsBoard(type, fopName, options, instance) };
 }
-
-/** The files of a copy of an instance of a standard scoreboard, for the `copiedFiles` of its helpers.data.js */
-export const copiedBoardFiles = (type) => (copied) => withStyleSheets(BOARDS[type].element || RESULTS_ELEMENT, copied);

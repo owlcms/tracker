@@ -1,14 +1,13 @@
 /**
  * Attempt Board - Server-side data helpers
  *
- * The board is the one of OWLCMS, in one of its styles: `board` has what it shows, see owlcms-attempt-board.js. The jury card
+ * The board is the one of OWLCMS, in one of its themes: `board` has what it shows, see owlcms-attempt-board.js. The jury card
  * and the plates gallery are those of the tracker.
  */
 
 import { competitionHub } from '$lib/server/competition-hub.js';
 import { waitingMessage } from '$lib/server/home-page-texts.js';
-import { copiedAttemptBoardFiles, owlcmsAttemptBoard } from '$lib/server/owlcms-attempt-board.js';
-import { isOwlcmsStyle } from '$lib/scoreboard-styles.js';
+import { owlcmsAttemptBoard } from '$lib/server/owlcms-attempt-board.js';
 import { extractTimerAndDecisionState, extractDecisionDisplayDefaults } from '$lib/server/timer-decision-helpers.js';
 import {
 	adjudicationKey,
@@ -273,7 +272,7 @@ export function getScoreboardData(fopName = 'A', options = {}, { instance = null
 		board: owlcmsAttemptBoard({
 			fopName, fopUpdate, databaseState, translations, breakTitle, breakMessage, review, instance,
 			athletes: competitionHub.getSessionAthletes({ fopName }) || [],
-			style: isOwlcmsStyle(options.style) ? options.style : 'nogrid',
+			theme: options.theme,
 			options: { showPlates, threeDPlates }
 		}),
 		timer,
@@ -312,6 +311,3 @@ export function getScoreboardData(fopName = 'A', options = {}, { instance = null
 		learningMode
 	};
 }
-
-/** a copy of an instance has its own style sheets */
-export const copiedFiles = copiedAttemptBoardFiles;

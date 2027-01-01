@@ -1,23 +1,36 @@
 /**
- * The styles of the standard scoreboards: that of the tracker, which adapts to the size of the screen, and those of OWLCMS
+ * The themes of the standard scoreboards: that of the tracker, which adapts to the size of the screen, and those of OWLCMS
  * with the same name. Each scoreboard comes with all of them, as instances: see docs/plugins/instances.md.
  */
 
 const OWLCMS_LABELS = { nogrid: 'No Grid', grid: 'Grid', public: 'Public', transparent: 'Transparent' };
 const LABELS = { responsive: 'Mobile-Responsive', ...OWLCMS_LABELS };
-const OWLCMS_STYLES = Object.keys(OWLCMS_LABELS);
+const OWLCMS_THEMES = Object.keys(OWLCMS_LABELS);
 
-/** whether a style is one of OWLCMS, drawn by its own board: see server/owlcms-board.js */
-export const isOwlcmsStyle = (style) => OWLCMS_STYLES.includes(style);
+/** whether a theme is one of those that come from OWLCMS */
+export const isOwlcmsTheme = (theme) => OWLCMS_THEMES.includes(theme);
 
-/** the options that go with the styles, for the config.js of a scoreboard */
-export const STYLE_OPTIONS = [
+/** whether a theme is for the boards of OWLCMS: those of OWLCMS, and those of the user. See server/board-themes.js */
+export const isBoardTheme = (theme) => Boolean(theme) && theme !== 'responsive';
+
+/** the user can add themes, which are then in the list */
+const WITH_CUSTOM_THEMES = {
+	customThemes: true,
+	actions: [{
+		action: 'createTheme', label: 'New Theme', title: 'Make a theme of your own, which starts the same as the one selected. All the scoreboards can use it.',
+		prompt: { key: 'themeName', question: 'Name of the new theme:' }
+	}]
+};
+
+/** the options that go with the themes, for the config.js of a scoreboard */
+export const THEME_OPTIONS = [
 	{
-		key: 'style',
-		label: 'Style',
+		key: 'theme',
+		label: 'Theme',
 		type: 'select',
 		options: Object.keys(LABELS),
 		choiceLabels: LABELS,
+		...WITH_CUSTOM_THEMES,
 		default: 'responsive',
 		description: 'Mobile-Responsive adapts to the size of the screen. The others are the same as the OWLCMS scoreboards.'
 	},
@@ -30,10 +43,10 @@ export const STYLE_OPTIONS = [
 	}
 ];
 
-/** the same for a scoreboard that only has the styles of OWLCMS */
-export const OWLCMS_STYLE_OPTION = {
-	key: 'style', label: 'Style', type: 'select',
-	options: OWLCMS_STYLES, choiceLabels: OWLCMS_LABELS, default: 'nogrid'
+/** the same for a scoreboard that only has the themes of OWLCMS */
+export const OWLCMS_THEME_OPTION = {
+	key: 'theme', label: 'Theme', type: 'select',
+	options: OWLCMS_THEMES, choiceLabels: OWLCMS_LABELS, default: 'nogrid', ...WITH_CUSTOM_THEMES
 };
 
 const COLUMN_LABELS = {
@@ -51,8 +64,8 @@ const COLUMN_LABELS = {
 };
 const START_LIST_COLUMNS = ['columnStart', 'columnCategory', 'columnBirth', 'columnBodyWeight', 'columnCustom1', 'columnCustom2'];
 
-// the style that adapts to the screen has its own sizes and columns
-const WITH_OWLCMS_STYLE = { style: OWLCMS_STYLES };
+// the theme that adapts to the screen has its own sizes and columns
+const WITH_OWLCMS_THEME = { theme: OWLCMS_THEMES };
 
 const displayOptions = (columns) => [
 	{
@@ -62,8 +75,8 @@ const displayOptions = (columns) => [
 		min: 0.1,
 		step: 0.05,
 		optional: true,
-		visibleWhen: WITH_OWLCMS_STYLE,
-		description: 'If empty, the size is that of the style. On a screen held upright, the style can have its own size.'
+		visibleWhen: WITH_OWLCMS_THEME,
+		description: 'If empty, the size is that of the theme. On a screen held upright, the theme can have its own size.'
 	},
 	{
 		key: 'teamWidth',
@@ -72,15 +85,15 @@ const displayOptions = (columns) => [
 		min: 0.5,
 		step: 0.5,
 		optional: true,
-		visibleWhen: WITH_OWLCMS_STYLE,
-		description: 'If empty, the width is that of the style.'
+		visibleWhen: WITH_OWLCMS_THEME,
+		description: 'If empty, the width is that of the theme.'
 	},
 	{
 		key: 'abbreviatedName',
 		label: 'Abbreviated First Name',
 		type: 'boolean',
 		default: false,
-		visibleWhen: WITH_OWLCMS_STYLE,
+		visibleWhen: WITH_OWLCMS_THEME,
 		description: 'Use initials for the first names when the name is very long'
 	},
 	...columns.map((key) => ({
@@ -88,14 +101,14 @@ const displayOptions = (columns) => [
 		label: COLUMN_LABELS[key],
 		type: 'select',
 		options: ['auto', 'show', 'hide'],
-		choiceLabels: { auto: 'As in the style', show: 'Show', hide: 'Hide' },
+		choiceLabels: { auto: 'As in the theme', show: 'Show', hide: 'Hide' },
 		default: 'auto',
 		group: 'columns',
-		visibleWhen: WITH_OWLCMS_STYLE
+		visibleWhen: WITH_OWLCMS_THEME
 	}))
 ];
 
-/** The sizes and the optional columns of the OWLCMS styles, for the config.js of a scoreboard: see server/owlcms-display-options.js */
+/** The sizes and the optional columns of the OWLCMS themes, for the config.js of a scoreboard: see server/owlcms-display-options.js */
 export const DISPLAY_OPTIONS = displayOptions(Object.keys(COLUMN_LABELS));
 export const START_LIST_DISPLAY_OPTIONS = displayOptions(START_LIST_COLUMNS);
 
@@ -108,23 +121,23 @@ const DECISIONS_AS_IN_OWLCMS = {
 	default: 'auto'
 };
 
-const instance = (folder, style, options) => ({ folder, name: LABELS[style], options: [{ key: 'style', default: style, hidden: true }, ...options] });
+const instance = (folder, theme, options) => ({ folder, name: LABELS[theme], options: [{ key: 'theme', default: theme, hidden: true }, ...options] });
 
 /**
- * The instances of a scoreboard that only has the styles of OWLCMS. The first one has the address of the scoreboard.
- * @param {Record<string, object[]>} [options] for each style, what is different in the options of the scoreboard
+ * The instances of a scoreboard that only has the themes of OWLCMS. The first one has the address of the scoreboard.
+ * @param {Record<string, object[]>} [options] for each theme, what is different in the options of the scoreboard
  */
-export const owlcmsInstances = (options = {}) => OWLCMS_STYLES.map((style) => instance(style, style, options[style] || []));
+export const owlcmsInstances = (options = {}) => OWLCMS_THEMES.map((theme) => instance(theme, theme, options[theme] || []));
 
-/** The same for one that had settings before it had styles: the first one keeps them. */
+/** The same for one that had settings before it had themes: the first one keeps them. */
 export const owlcmsInstancesWithSettings = () => owlcmsInstances().map((each, index) => (index === 0 ? { ...each, folder: 'default' } : each));
 
 /**
  * The instances that a scoreboard comes with. The one that adapts to the screen is the first: it has the address and the
- * settings that the scoreboard had before there were styles. The others start as the same scoreboard does in OWLCMS.
+ * settings that the scoreboard had before there were themes. The others start as the same scoreboard does in OWLCMS.
  * @param {object[]} [owlcmsOptions] what else is different in OWLCMS for this scoreboard
  */
-export function styleInstances(owlcmsOptions = []) {
+export function themeInstances(owlcmsOptions = []) {
 	const warmup = [DECISIONS_AS_IN_OWLCMS, ...owlcmsOptions];
 	return [
 		instance('default', 'responsive', []),

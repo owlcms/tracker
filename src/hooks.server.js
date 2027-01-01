@@ -7,7 +7,7 @@ import { competitionHub } from '$lib/server/competition-hub.js';
 import { scoreboardRegistry } from '$lib/server/scoreboard-registry.js';
 import { resolveLocalAssetAction } from '$lib/server/owlcms-proxy.js';
 import { revalidatedFileResponse } from '$lib/server/file-response.js';
-import { isPluginFileAddress, localAssetFolders } from '$lib/server/folders.js';
+import { hasOwnRoute, localAssetFolders } from '$lib/server/folders.js';
 
 const LEARNING_MODE = process.env.LEARNING_MODE === 'true';
 
@@ -149,7 +149,7 @@ export async function handle({ event, resolve }) {
       const response = await revalidatedFileResponse(filePath, { request: event.request, headers: { 'Content-Type': contentType } });
       if (response) return response;
     }
-    if (action === 'not_found' && isPluginFileAddress(event.url.pathname)) return resolve(event);
+    if (action === 'not_found' && hasOwnRoute(event.url.pathname)) return resolve(event);
     
     return new Response('Not Found', { status: 404 });
   }

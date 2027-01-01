@@ -10,7 +10,7 @@ const cells = (row) => (row.match(/class="cell /g) || []).length;
 /** the columns that a header row takes, in order */
 const headerColumns = (row) => [...row.matchAll(/grid-column: (\d+)(?: \/ span (\d+))?/g)].flatMap(([, start, span = 1]) => Array.from({ length: Number(span) }, (_, index) => Number(start) + index));
 
-describe('the grid of the Mobile-Responsive style', () => {
+describe('the grid of the Mobile-Responsive theme', () => {
 	for (const ageGroups of [null, ['U15'], ['U15', 'U17', 'SR']]) {
 		for (const showLiftRanks of [false, true]) {
 			for (const score of [false, true]) {

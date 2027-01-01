@@ -1,12 +1,12 @@
 <script>
 	/**
 	 * Rankings Scoreboard
-	 * The component for the style is shared with the other standard scoreboards
+	 * The component for the theme is shared with the other standard scoreboards
 	 */
-	import StyledScoreboard from '$lib/components/StyledScoreboard.svelte';
+	import ThemedScoreboard from '$lib/components/ThemedScoreboard.svelte';
 	
 	export let data = {};
 	export let options = {};
 </script>
 
-<StyledScoreboard {data} {options} />
+<ThemedScoreboard {data} {options} />

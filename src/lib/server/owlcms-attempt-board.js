@@ -7,7 +7,7 @@ import { findDecisionLift, findSessionAthlete, formatLiftLabel } from '@owlcms/t
 import { isJuryBreak } from '../decision-display.js';
 import { platesHtml } from '../plates.js';
 import { getFlagUrl, getPictureUrl } from './flag-resolver.js';
-import { ownStyleSheets, withStyleSheets } from './instance-style-sheets.js';
+import { baseTheme, sheetAddresses } from './board-themes.js';
 import { className, formatText, isTrue } from './owlcms-board.js';
 import { hasFeatureSwitch } from './standard-scoreboard-helpers.js';
 
@@ -145,22 +145,22 @@ function boardState({ fopUpdate, athletes, options, breakTitle, breakMessage, re
  * @param {object} board.databaseState
  * @param {Record<string, string>} board.translations
  * @param {{ showPlates: boolean, threeDPlates: boolean }} board.options
- * @param {string} board.style one of those of OWLCMS
+ * @param {string} board.theme one of those of OWLCMS, or of the user
  * @param {string} board.breakTitle the session, during a break
  * @param {string} board.breakMessage what the break is for
  * @param {object} [board.review] the lift under review
  * @param {object} [board.instance] the instance of the plugin, which can have its own style sheets
  * @returns {{ element: string, properties: object, state: object, waitingBreak: object }}
  */
-export function owlcmsAttemptBoard({ fopName, style, instance, databaseState, translations, ...data }) {
+export function owlcmsAttemptBoard({ fopName, theme, instance, databaseState, translations, ...data }) {
 	const fopUpdate = data.fopUpdate || {};
 	// some texts have the code of the space instead of the space
 	const translate = (key, ...values) => formatText(translations[key] ?? key, ...values).replace(/\\u00a0/g, '\u00a0');
 	return {
 		element: ELEMENT,
 		properties: {
-			stylesDir: style,
-			ownSheets: ownStyleSheets(instance, style),
+			stylesDir: baseTheme(theme),
+			sheetAddresses: sheetAddresses(ELEMENT, theme, instance),
 			platformName: className(fopName),
 			kgSymbol: translate('KgSymbol'),
 			colorOverride: '',
@@ -171,6 +171,3 @@ export function owlcmsAttemptBoard({ fopName, style, instance, databaseState, tr
 		waitingBreak: { indefinite: isTrue(fopUpdate.indefiniteBreak), millis: Number(fopUpdate.breakMillisRemaining) || 0 }
 	};
 }
-
-/** The files of a copy of an instance: see copiedFiles in helpers.data.js */
-export const copiedAttemptBoardFiles = (copied) => withStyleSheets(ELEMENT, copied);

@@ -1,5 +1,5 @@
 /**
- * The settings of the boards of OWLCMS for the sizes, the optional columns and the long names. The components and the style
+ * The settings of the boards of OWLCMS for the sizes, the optional columns and the long names. The components and the theme
  * sheets of OWLCMS are not changed: they have variables for the sizes, and the columns are rules that the page adds after the
  * style sheets of the board. So these settings also work with the style sheets of a copy.
  */
@@ -47,12 +47,12 @@ export function columnProperties(options = {}) {
 		.map(([key, { property }]) => [property, options[key] === 'show']));
 }
 
-/** A size in em, or null: an empty field is the size of the style. In an address, the size can have the name that OWLCMS gives it. */
+/** A size in em, or null: an empty field is the size of the theme. In an address, the size can have the name that OWLCMS gives it. */
 const size = (...values) => values.map(Number).find((value) => Number.isFinite(value) && value > 0) ?? null;
 
 /**
- * The sizes that are chosen, or else those of the style.
- * @param {{ sizeOverride: string, twOverride: string }} style
+ * The sizes that are chosen, or else those of the theme.
+ * @param {{ sizeOverride: string, twOverride: string }} theme
  */
 export function sizes({ sizeOverride, twOverride }, options = {}) {
 	const fontSize = size(options.em, options.fontSize);

@@ -1,4 +1,4 @@
-import { DISPLAY_OPTIONS, OWLCMS_STYLE_OPTION, owlcmsInstances } from '../../../lib/scoreboard-styles.js';
+import { DISPLAY_OPTIONS, OWLCMS_THEME_OPTION, owlcmsInstances } from '../../../lib/scoreboard-themes.js';
 
 export default {
 	name: 'Medals',
@@ -9,12 +9,12 @@ export default {
 	order: 370,
 	requiresPictures: false,
 
-	// one instance for each style. The user can make others, which have their own style sheets.
+	// one instance for each theme. The user can make others.
 	instances: true,
 	standardInstances: owlcmsInstances(),
 
 	options: [
-		OWLCMS_STYLE_OPTION,
+		OWLCMS_THEME_OPTION,
 		{
 			key: 'language',
 			label: 'Language',

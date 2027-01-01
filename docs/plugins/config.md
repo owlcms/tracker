@@ -30,7 +30,6 @@ plugins/
 | `handleAction({ action, options, instance })` | do what a button asks, and return `{ success, message }` |
 | `getAsset({ name, options, instance })` | give a file, such as a picture that it makes: `{ content, contentType }`, at `/api/plugin-asset?plugin=my-overlay&name=…` |
 | `checkUpload({ key, fileName, content, instance })` | refuse an uploaded file for what is in it (see [uploads](uploads.md)) |
-| `copiedFiles({ options, files })` | change the files that **Copy As New** gives to the copy of an instance: a list of `{ name, content }` |
 | `createHelpers(_, { instance })` | return these functions, prepared once for each instance (see [instances](instances.md#the-instance-parameter)) |
 | `TEXTS` | have the texts of the page translated (see [translations](translations.md)) |
 

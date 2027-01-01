@@ -42,7 +42,7 @@ const athlete = (key, categoryCode, sattempts, more = {}) => ({
 });
 const category = (code, minimumWeight, maximumWeight) => ({ code, categoryName: code.replace('_', ' '), minimumWeight, maximumWeight });
 
-const board = (type, options) => owlcmsBoard(type, 'A', { style: 'nogrid', ...options });
+const board = (type, options) => owlcmsBoard(type, 'A', { theme: 'nogrid', ...options });
 /** the order of the rows, with - for a separator */
 const rows = (type, options) => board(type, options).properties.athletes.map((row) => (row.isSpacer ? '-' : row.startNumber)).join(' ');
 
@@ -87,16 +87,16 @@ describe('the rows of the OWLCMS board', () => {
 	});
 });
 
-describe('the styles', () => {
+describe('the themes', () => {
 	it('start as the scoreboards of OWLCMS do', () => {
 		const shown = (type, options) => {
 			const { currentAttempt, showLeaders, showRecords, showDecisionSection } = board(type, options).properties;
 			return { currentAttempt, showLeaders, showRecords, showDecisionSection };
 		};
 		expect(shown('session-results')).toEqual({ currentAttempt: true, showLeaders: true, showRecords: true, showDecisionSection: false });
-		expect(shown('session-results', { style: 'public' })).toEqual({ currentAttempt: false, showLeaders: true, showRecords: true, showDecisionSection: true });
-		expect(shown('session-results', { style: 'transparent' })).toEqual({ currentAttempt: false, showLeaders: true, showRecords: true, showDecisionSection: true });
-		expect(shown('session-results', { style: 'grid' })).toEqual(shown('session-results'));
+		expect(shown('session-results', { theme: 'public' })).toEqual({ currentAttempt: false, showLeaders: true, showRecords: true, showDecisionSection: true });
+		expect(shown('session-results', { theme: 'transparent' })).toEqual({ currentAttempt: false, showLeaders: true, showRecords: true, showDecisionSection: true });
+		expect(shown('session-results', { theme: 'grid' })).toEqual(shown('session-results'));
 		expect(shown('rankings')).toMatchObject({ showLeaders: false, showRecords: false });
 		state.fopUpdate.decisionSectionOnWarmupScoreboard = 'true';
 		expect(shown('session-results', { showDecisionSection: 'auto' }).showDecisionSection).toBe(true);
@@ -104,19 +104,19 @@ describe('the styles', () => {
 	});
 
 	it('use the style sheets with their name', () => {
-		expect(board('rankings', { style: 'public' })).toMatchObject({
+		expect(board('rankings', { theme: 'public' })).toMatchObject({
 			attributes: { 'ranking-order': 'true', 'always-category-header': 'true' }, properties: { stylesDir: 'public', scoreboardType: 'ResultsRankingOrder' }
 		});
 		expect(board('session-results')).toMatchObject({ attributes: {}, properties: { stylesDir: 'nogrid', scoreboardType: 'Results', video: false } });
-		expect(board('session-results', { style: 'grid' }).properties).toMatchObject({ stylesDir: 'grid', video: false, sizeOverride: '' });
-		expect(board('rankings', { style: 'transparent' })).toMatchObject({
+		expect(board('session-results', { theme: 'grid' }).properties).toMatchObject({ stylesDir: 'grid', video: false, sizeOverride: '' });
+		expect(board('rankings', { theme: 'transparent' })).toMatchObject({
 			attributes: { 'always-category-header': 'true' }, properties: { stylesDir: 'transparent', video: true, twOverride: '--clubWidth:9em;' }
 		});
 	});
 
 	it('say which lift it is, and how many are done in the warmup area', () => {
 		expect(board('session-results').properties).toMatchObject({ groupInfo: 'Session 1 Snatch', liftsDone: ' \u2013 4 attempts done.', attempt: 'attempt 2' });
-		expect(board('session-results', { style: 'public' }).properties.liftsDone).toBe('');
+		expect(board('session-results', { theme: 'public' }).properties.liftsDone).toBe('');
 	});
 });
 
@@ -126,8 +126,8 @@ describe('the sizes, the columns and the names', () => {
 		return [sizeOverride, twOverride];
 	};
 
-	it('are those of the style when nothing is chosen', () => {
-		expect(sizesOf({ style: 'transparent', fontSize: '', teamWidth: null })).toEqual([' --tableFontSize:1.35em;', '--clubWidth:9em;']);
+	it('are those of the theme when nothing is chosen', () => {
+		expect(sizesOf({ theme: 'transparent', fontSize: '', teamWidth: null })).toEqual([' --tableFontSize:1.35em;', '--clubWidth:9em;']);
 		expect(sizesOf({ fontSize: 'red;' })).toEqual(['', '']);
 		expect(board('session-results', { columnBirth: 'auto' }).columnRules).toBe('');
 		state.fopUpdate.showLiftRanks = 'true';
@@ -135,7 +135,7 @@ describe('the sizes, the columns and the names', () => {
 	});
 
 	it('have the sizes of the settings, or of an address of OWLCMS', () => {
-		expect(sizesOf({ style: 'transparent', fontSize: 1.2, teamWidth: 8 })).toEqual([' --tableFontSize:1.2em;', '--clubWidth:8em;']);
+		expect(sizesOf({ theme: 'transparent', fontSize: 1.2, teamWidth: 8 })).toEqual([' --tableFontSize:1.2em;', '--clubWidth:8em;']);
 		expect(sizesOf({ fontSize: 1.2, em: '1.5', tw: '10.5' })).toEqual([' --tableFontSize:1.5em;', '--clubWidth:10.5em;']);
 	});
 
@@ -162,15 +162,15 @@ describe('the sizes, the columns and the names', () => {
 		expect(names({})).toEqual(['ATHLETE 1', fullName, fullName]);
 		expect(names({ abbreviatedName: true })).toEqual(['ATHLETE 1', short, short]);
 		const data = { status: 'ready', currentAttempt: { fullName }, decisionBlock: { athlete: { fullName } } };
-		expect(withOwlcmsBoard('session-results', 'A', { style: 'nogrid', abbreviatedName: true }, data))
+		expect(withOwlcmsBoard('session-results', 'A', { theme: 'nogrid', abbreviatedName: true }, data))
 			.toMatchObject({ currentAttempt: { fullName: short }, decisionBlock: { athlete: { fullName: short } } });
 	});
 });
 
-it('the responsive style keeps its data, and the others have the board instead of the rows', () => {
+it('the responsive theme keeps its data, and the others have the board instead of the rows', () => {
 	const data = { status: 'ready', sortedAthletes: [1], leaders: [2], records: [3], mode: 'WAIT' };
-	expect(withOwlcmsBoard('rankings', 'A', { style: 'responsive' }, data)).toBe(data);
-	const changed = withOwlcmsBoard('rankings', 'A', { style: 'public' }, data);
+	expect(withOwlcmsBoard('rankings', 'A', { theme: 'responsive' }, data)).toBe(data);
+	const changed = withOwlcmsBoard('rankings', 'A', { theme: 'public' }, data);
 	expect(Object.keys(changed).sort()).toEqual(['board', 'mode', 'status']);
 });
 

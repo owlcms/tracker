@@ -4,7 +4,7 @@
  * The board is the one of OWLCMS, with its style sheets: see docs-extra/standard/attempt-board.md
  */
 
-import { OWLCMS_STYLE_OPTION, owlcmsInstancesWithSettings } from '../../../lib/scoreboard-styles.js';
+import { OWLCMS_THEME_OPTION, owlcmsInstancesWithSettings } from '../../../lib/scoreboard-themes.js';
 
 export default {
 	name: 'Attempt Board',
@@ -17,12 +17,12 @@ export default {
 	// the athlete under review and the review label are computed on the server
 	refreshOnDecision: true,
 	
-	// one instance for each style. The user can make others, which have their own style sheets.
+	// one instance for each theme. The user can make others.
 	instances: true,
 	standardInstances: owlcmsInstancesWithSettings(),
 
 	options: [
-		OWLCMS_STYLE_OPTION,
+		OWLCMS_THEME_OPTION,
 		{
 			key: 'language',
 			label: 'Language',

@@ -8,7 +8,7 @@
   * [Make a clock](/plugins/clock)
   * [What Claude wrote](/plugins/clock-folder)
   * [Your next plugin](/plugins/ai-agents)
-  * [Changing the style of a scoreboard](/plugins/scoreboard-styles)
+  * [Changing the theme of a scoreboard](/plugins/scoreboard-themes)
 * Writing plugins (developers)
   * [Start here](/plugins/index)
   * [Setting up](/plugins/setup)

@@ -13,6 +13,7 @@ export const MESSAGE_TEXTS = {
 	'Tracker.Message.Created': '{0} was created. Its files are in {1}',
 	'Tracker.Message.Deleted': '{0} was deleted.',
 	'Tracker.Message.NotDeleted': '{0} was not deleted. Close its files if they are open in another program. ({1})',
+	'Tracker.Message.ThemeNeeded': 'Select the theme to start from. Mobile-Responsive cannot be used.',
 	'Tracker.Message.UploadFile': 'Upload a file ({0})',
 	'Tracker.Message.Uploaded': 'Uploaded {0}',
 	'Tracker.Message.BadFileName': '"{0}" cannot be used as a file name.',

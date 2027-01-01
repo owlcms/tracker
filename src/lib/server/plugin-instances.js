@@ -171,9 +171,10 @@ export function deleteInstance({ folder, name }) {
  * be read on this computer.
  * @param {{ address: string, folder: string, name: string }} instance
  * @param {object[]} declared the options of the plugin
+ * @param {Array<{ name: string, content: Buffer }>} [others] other files that it uses, by their path in the settings folder
  * @returns {Buffer}
  */
-export function instanceZip({ address, folder, name }, declared = []) {
+export function instanceZip({ address, folder, name }, declared = [], others = []) {
 	const { settings, options, platforms } = readSettings(settingsOf(folder));
 	const secretKeys = declared.filter((option) => option.type === 'password').map((option) => option.key);
 	const withoutSecrets = (list) => list.filter((option) => !secretKeys.includes(option.key));
@@ -181,5 +182,6 @@ export function instanceZip({ address, folder, name }, declared = []) {
 	const zip = new AdmZip();
 	zip.addFile(`${address}/${SETTINGS_FILE}`, Buffer.from(overrideFileText(shared)));
 	for (const file of filesIn(filesFolderOf(folder))) zip.addFile(`${address}/files/${file.name}`, file.content);
+	for (const file of others) zip.addFile(file.name, file.content);
 	return zip.toBuffer();
 }

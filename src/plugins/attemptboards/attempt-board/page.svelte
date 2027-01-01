@@ -2,7 +2,7 @@
 	/**
 	 * Attempt Board - Full screen layout
 	 *
-	 * The board is the one of OWLCMS, in a shadow root with its own style sheets: nothing of it is styled from here. The jury
+	 * The board is the one of OWLCMS, in a shadow root with its own style sheets: nothing of it is themed from here. The jury
 	 * card on top of it and the plates gallery are those of the tracker.
 	 */
 	import PlatesGallery from '$lib/components/PlatesGallery.svelte';
@@ -32,7 +32,7 @@
 		showJuryVotes: settings.showJuryVotes
 	});
 
-	// what is behind the page, such as a video in OBS, is seen through this style
+	// what is behind the page, such as a video in OBS, is seen through this theme
 	$: if (ready) document.body.style.background = board?.properties.stylesDir === 'transparent' ? 'transparent' : '';
 
 	$: if (ready && element && board) draw(element, board, decisionView, data);

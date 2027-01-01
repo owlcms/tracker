@@ -3,7 +3,7 @@
  * Shows athletes sorted by total (highest first) for the current session
  */
 
-import { DISPLAY_OPTIONS, STYLE_OPTIONS, styleInstances } from '../../../lib/scoreboard-styles.js';
+import { DISPLAY_OPTIONS, THEME_OPTIONS, themeInstances } from '../../../lib/scoreboard-themes.js';
 
 export default {
 	name: 'Rankings',
@@ -20,13 +20,13 @@ export default {
 	// Whether this scoreboard requires athlete pictures
 	requiresPictures: false,
 
-	// The scoreboard comes with one instance for each style.
+	// The scoreboard comes with one instance for each theme.
 	// The user can make others, with the options that they need. In OWLCMS, the leaders are not shown with the rankings.
 	instances: true,
-	standardInstances: styleInstances([{ key: 'showLeaders', default: false }]),
+	standardInstances: themeInstances([{ key: 'showLeaders', default: false }]),
 	
 	options: [
-		...STYLE_OPTIONS,
+		...THEME_OPTIONS,
 		{
 			key: 'language',
 			label: 'Language',

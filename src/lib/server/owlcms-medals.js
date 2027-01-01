@@ -10,11 +10,10 @@ import {
 	buildMedalLiftsResolver, formatRankDisplay, getUnfinishedCategories, isCategoryFinished, isMedalist
 } from '@owlcms/tracker-core/utils';
 import { competitionHub } from './competition-hub.js';
-import { boardRow, boardTexts, className, competitionLogos, formatText, isOn, isTrue, STYLES } from './owlcms-board.js';
+import { boardRow, boardTexts, className, competitionLogos, formatText, isOn, isTrue, THEMES } from './owlcms-board.js';
 import { columnProperties, columnRules, sizes } from './owlcms-display-options.js';
-import { ownStyleSheets, withStyleSheets } from './instance-style-sheets.js';
+import { baseTheme, sheetAddresses } from './board-themes.js';
 import { buildRankContext, hasFeatureSwitch } from './standard-scoreboard-helpers.js';
-import { isOwlcmsStyle } from '../scoreboard-styles.js';
 
 const ELEMENT = 'resultsmedals-template';
 
@@ -93,12 +92,12 @@ function askForRanks(fopName, { sessionName, ready, databaseState }) {
 /**
  * What the page needs for the medals.
  * @param {string} fopName
- * @param {object} options those of the scoreboard; `style` is one of those of OWLCMS
+ * @param {object} options those of the scoreboard; `theme` is one of those of OWLCMS
  * @param {object} [instance]
  */
 export function medalsBoard(fopName, options = {}, instance = null) {
-	const style = isOwlcmsStyle(options.style) ? options.style : 'nogrid';
-	const { video } = STYLES[style];
+	const theme = baseTheme(options.theme);
+	const { video } = THEMES[theme];
 	const abbreviated = isTrue(options.abbreviatedName);
 	const lang = options.lang || options.language || 'en';
 	const translate = (key, ...values) => formatText(competitionHub.translate(key, lang), ...values);
@@ -186,12 +185,12 @@ export function medalsBoard(fopName, options = {}, instance = null) {
 		element: ELEMENT,
 		attributes: {},
 		properties: {
-			stylesDir: style,
-			ownSheets: ownStyleSheets(instance, style),
+			stylesDir: theme,
+			sheetAddresses: sheetAddresses(ELEMENT, options.theme, instance),
 			platformName: className(fopName),
 			darkMode: 'dark',
 			teamWidthClass: rows.some(({ teamName }) => teamName.trim().length > 6) ? 'wideTeams' : 'narrowTeams',
-			...sizes(STYLES[style], options),
+			...sizes(THEMES[theme], options),
 			colorOverride: '',
 			video,
 			t: boardTexts(databaseState, lang),
@@ -233,6 +232,3 @@ export function withMedalsBoard(fopName, options, data, instance = null) {
 	const board = medalsBoard(fopName, options, instance);
 	return { ...others, status: 'ready', message: null, mode: board.properties.mode, board };
 }
-
-/** The files of a copy of an instance: see copiedFiles in helpers.data.js */
-export const copiedMedalsFiles = (copied) => withStyleSheets(ELEMENT, copied);

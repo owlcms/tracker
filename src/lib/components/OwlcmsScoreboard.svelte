@@ -1,7 +1,7 @@
 <script>
 	/**
-	 * A standard scoreboard in one of the styles of OWLCMS: the results board that OWLCMS has for it, in a shadow root with its own style sheets.
-	 * Nothing of the board is styled from here, and its styles do not go out of it.
+	 * A standard scoreboard in one of the themes of OWLCMS: the results board that OWLCMS has for it, in a shadow root with its own style sheets.
+	 * Nothing of the board is themed from here, and its themes do not go out of it.
 	 */
 	import { onDestroy, onMount, tick } from 'svelte';
 	import { computeDecisionBlockView } from '$lib/decision-block-display.js';
@@ -62,7 +62,7 @@
 		if (millis !== null) holdTimeout = setTimeout(() => { holdsEnded += 1; }, millis + 25);
 	}
 
-	// what is behind the page, such as a video in OBS, is seen through this style
+	// what is behind the page, such as a video in OBS, is seen through this theme
 	$: if (ready) document.body.style.background = board?.properties.stylesDir === 'transparent' ? 'transparent' : '';
 
 	$: if (ready && element && board) draw(board, mode, view, votes, data);
@@ -126,7 +126,7 @@
 {#if board}
 	<div
 		class="board"
-		style={board.logos ? '--board-logo-left: url(/local/logos/left.png); --board-logo-right: url(/local/logos/right.png);' : ''}
+		theme={board.logos ? '--board-logo-left: url(/local/logos/left.png); --board-logo-right: url(/local/logos/right.png);' : ''}
 	>
 		{#if ready}
 			<svelte:element this={board.element} bind:this={element} lang={language}></svelte:element>
