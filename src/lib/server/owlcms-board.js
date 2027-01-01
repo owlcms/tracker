@@ -2,7 +2,7 @@
  * The data of the results boards of OWLCMS (src/lib/owlcms-board), for the styles of the standard scoreboards that are those
  * of OWLCMS. The ranks and the scores are always those that OWLCMS has computed and sent. A board is the component of OWLCMS itself, so what is made here are the properties that OWLCMS gives it, with
  * the same rules: see BaseResults, Results, ResultsLiftingOrder, ResultsRankings,
- * and ResultsMultiRanks in app.owlcms.displays.scoreboard.
+ * ResultsMultiRanks and ResultsStartList in app.owlcms.displays.scoreboard. The medals are in owlcms-medals.js.
  *
  * The clocks, the lights and the decision section change between two updates: the page makes them, see board-state.js.
  */
@@ -23,7 +23,8 @@ const BOARDS = {
 	'session-results': { boardClass: 'Results', source: 'startOrder' },
 	'lifting-order': { boardClass: 'ResultsLiftingOrder', source: 'liftingOrder', titleKey: 'Scoreboard.LiftingOrder' },
 	rankings: { boardClass: 'ResultsRankingOrder', source: 'startOrder', titleKey: 'Scoreboard.RankingOrder', ranking: true },
-	'multi-age-groups': { boardClass: 'ResultsMultiRanks', source: 'startOrder', element: 'resultsfull-template', ageGroupRanks: true }
+	'multi-age-groups': { boardClass: 'ResultsMultiRanks', source: 'startOrder', element: 'resultsfull-template', ageGroupRanks: true },
+	'start-list': { boardClass: 'ResultsStartList', source: 'startOrder', element: 'startlist-template', titleKey: 'Scoreboard.StartList', titleEnd: ' \u2013 ' }
 };
 
 const RESULTS_ELEMENT = 'results-template';
@@ -224,13 +225,13 @@ export function competitionLogos() {
 
 /**
  * What the page needs for the board.
- * @param {'session-results'|'lifting-order'|'rankings'|'multi-age-groups'} type
+ * @param {'session-results'|'lifting-order'|'rankings'|'multi-age-groups'|'start-list'} type
  * @param {string} fopName
  * @param {object} options those of the scoreboard; `style` is one of those of OWLCMS
  * @returns {{ element: string, properties: object, attributes: object, waitingBreak: object, logos: boolean }}
  */
 export function owlcmsBoard(type, fopName, options = {}) {
-	const { element = RESULTS_ELEMENT, boardClass, source, titleKey, ranking = false, ageGroupRanks = false } = BOARDS[type];
+	const { element = RESULTS_ELEMENT, boardClass, source, titleKey, titleEnd = ': ', ranking = false, ageGroupRanks = false } = BOARDS[type];
 	const { publicDisplay, sizeOverride } = STYLES[options.style];
 	const lang = options.lang || options.language || 'en';
 	const translate = (key, ...values) => formatText(competitionHub.translate(key, lang), ...values);
@@ -319,7 +320,7 @@ export function owlcmsBoard(type, fopName, options = {}) {
 			teamName: inBreak ? '' : fopUpdate.teamName || '',
 			attempt: inBreak || !attemptNumber ? '' : translate('AttemptBoard_attempt_number', ((attemptNumber - 1) % 3) + 1),
 			weight: inBreak && ceremonyType ? '' : fopUpdate.weight ?? '',
-			displayType: titleKey ? `${competitionHub.translate(titleKey, lang)}: ` : '',
+			displayType: titleKey ? `${competitionHub.translate(titleKey, lang)}${titleEnd}` : '',
 			groupInfo: sessionName ? groupInfo : '',
 			groupDescription: description || (sessionName ? translate('Group_number', sessionName) : ''),
 			liftsDone: sessionDone || publicDisplay || !sessionName ? '' : ` \u2013 ${translate('Scoreboard.AttemptsDone', liftsDone)}`,

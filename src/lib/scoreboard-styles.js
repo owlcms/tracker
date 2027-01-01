@@ -28,6 +28,12 @@ export const STYLE_OPTIONS = [
 	}
 ];
 
+/** the same for a scoreboard that only has the styles of OWLCMS */
+export const OWLCMS_STYLE_OPTION = {
+	key: 'style', label: 'Style', type: 'select',
+	options: ['nogrid', 'public'], choiceLabels: { nogrid: LABELS.nogrid, public: LABELS.public }, default: 'nogrid'
+};
+
 /** in OWLCMS, a feature switch shows the decision section on the warmup scoreboards */
 const DECISIONS_AS_IN_OWLCMS = {
 	key: 'showDecisionSection',
@@ -39,8 +45,8 @@ const DECISIONS_AS_IN_OWLCMS = {
 
 const instance = (folder, style, options) => ({ folder, name: LABELS[style], options: [{ key: 'style', default: style, hidden: true }, ...options] });
 
-/** the instances for the styles of OWLCMS */
-const owlcmsInstances = ({ nogrid = [], public: forPublic = [] } = {}) => [instance('nogrid', 'nogrid', nogrid), instance('public', 'public', forPublic)];
+/** The instances of a scoreboard that only has the styles of OWLCMS. The first one has the address of the scoreboard. */
+export const owlcmsInstances = ({ nogrid = [], public: forPublic = [] } = {}) => [instance('nogrid', 'nogrid', nogrid), instance('public', 'public', forPublic)];
 
 /**
  * The instances that a scoreboard comes with. The one that adapts to the screen is the first: it has the address and the

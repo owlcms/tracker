@@ -96,6 +96,16 @@ export const SCOREBOARD_CONFIGS = {
 		sortStrategy: 'none',
 		ageGroupRanks: true  // a column of ranks for each age group
 	},
+	'start-list': {
+		scoreboardName: 'Start List',
+		dataSource: 'startOrder',
+		sortStrategy: 'none'
+	},
+	'medals': {
+		scoreboardName: 'Medals',
+		dataSource: 'startOrder',
+		sortStrategy: 'none'
+	},
 	'attempt-bar': {
 		scoreboardName: 'Attempt Bar',
 		dataSource: 'liftingOrder',

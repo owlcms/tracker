@@ -8,6 +8,8 @@
   - Each style has its own settings. **Copy As New** makes another one under a name of your choice.
   - The addresses are `/rankings/nogrid` and `/rankings/public`. `/rankings` is still the Mobile-Responsive style, and keeps the settings that you saved.
 - 4.1.0: New card: **Scoreboard, Multiple Age Groups**, in the same three styles. It shows the rank of each athlete in each of their age groups. On a phone or a tablet held upright, **Mobile-Responsive** only shows the final ranks.
+- 4.1.0: New cards: **Start List** and **Medals**, in the **No Grid** and **Public** styles. They are the same as in OWLCMS.
+  - **Medals** shows the finished categories of the session or, during a medal ceremony, those of the ceremony.
 - 4.1.0: The decision section of the Standard Scoreboard, Lifting Order and Rankings shows the votes of the jury, and the new votes of the referees in an Adjudication Panel, as OWLCMS does. They are hidden until all have voted, and are not shown if the OWLCMS setting for the jury decisions on the scoreboards is off.
 - 4.1.0: Fix: The settings saved for the leaders and the records of the Standard Scoreboard, Lifting Order and Rankings are used. Only those in the address of the page were.
 - For plugin authors: a plugin can come with instances that are ready to use (`standardInstances`). See [Instances and settings](https://github.com/owlcms/tracker/blob/main/docs/plugins/instances.md).
