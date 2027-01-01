@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-REVISION="${1:-4.0.0-rc04}"
+REVISION="${1:-4.0.0}"
 TRACKER_CORE="${2:-2.4.0}"
 # Usage: ./release.sh [tracker-version] [tracker-core-version] [tracker-core-branch] [--submodules]
 # If the tracker-core tag does not exist, the tracker release calls ../tracker-core/release.sh
@@ -10,7 +10,7 @@ TRACKER_CORE_BRANCH="${3:-master}"
 set -euo pipefail
 
 # TEMPORARY (Node.js CVE, Oct 2026): .github/workflows/release.yaml sets `pull: true`
-# on the Docker build so the node:22-alpine base is refreshed instead of cached.
+# on the Docker build so the node:26-alpine base is refreshed instead of cached.
 # Keep it for a couple of releases, then remove it to go back to cached base layers
 # (re-add it when the next Node.js security release comes out).
 # NOTE: scripts/release.js requires a clean working tree except for ReleaseNotes.md,
