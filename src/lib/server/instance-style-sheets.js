@@ -23,7 +23,8 @@ const SHEETS = {
 	'results-template': ['colors', 'results', 'resultsCustomization'],
 	'resultsfull-template': ['colors', 'resultsMulti', 'resultsMultiCustomization'],
 	'startlist-template': ['colors', 'results', 'startListCustomization'],
-	'resultsmedals-template': ['colors', 'results', 'resultsMedalsCustomization']
+	'resultsmedals-template': ['colors', 'results', 'resultsMedalsCustomization'],
+	'attempt-board-template': ['colors', 'attemptboard']
 };
 
 const IMPORT = /(@import\s+(?:url\()?["'])(?:\.\/)?([^"'?]+\.css)(?:\?v=\w+)?(?=["'])/g;
@@ -56,8 +57,9 @@ ${names.map((name) => `| ${name} | used by the page |\n| ${ORIGINAL}${name} | th
 
 ## To change the look
 
-- The colors are variables, in colors.css. The sizes and the columns are variables at the top of the other files.
-- Put the other changes in the file with a name that ends with Customization.css, which is loaded last.
+${names.includes('attemptboard.css') ? `- The colors are variables, in colors.css. Everything else is in attemptboard.css, which is loaded last. The columns and the
+  rows are the grid of .attemptBoard, and the sizes are relative to the height or the width of the screen (vh, vw).` : `- The colors are variables, in colors.css. The sizes and the columns are variables at the top of the other files.
+- Put the other changes in the file with a name that ends with Customization.css, which is loaded last.`}
 - The content of the page cannot be changed from here: a style sheet can only hide, move or restyle what is there.
 
 ## When OWLCMS has changed

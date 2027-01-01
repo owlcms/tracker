@@ -7,7 +7,7 @@
 */
 
 /* Import base styles - only override the grid template */
-@import url('results.css?v=5a8d7a953d45');
+@import url('results.css?v=7cd7e5395c0a');
 
 /* Override grid layout for multi-category scoreboard */
 table {

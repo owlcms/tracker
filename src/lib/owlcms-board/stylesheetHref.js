@@ -9,3 +9,6 @@ export function stylesheetHref(component, assetName) {
 	if (names?.includes(`${assetName}.css`)) return `${url}/${assetName}.css?v=${version}`;
 	return `/owlcms-board/${component.stylesDir}/${assetName}.css?v=${SHEETS_VERSION}`;
 }
+
+/** those that are the same for all the styles */
+export const localCssHref = (component, assetName) => `/owlcms-board/css/${assetName}.css?v=${SHEETS_VERSION}`;

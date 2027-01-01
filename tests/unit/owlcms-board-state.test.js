@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { athleteTimerCommand, breakTimerCommand, decisionCommand, sectionLightsCommand, stopwatchCommand } from '../board-state.js';
+import {
+	athleteTimerCommand, attemptBoardBreakTimer, attemptBoardLightsCommand, breakTimerCommand, decisionCommand, sectionLightsCommand, stopwatchCommand
+} from '../../src/lib/owlcms-board/board-state.js';
+import { buildDecisionView } from '../../src/lib/decision-display.js';
 
 const at = (now, clockOffsetMs = 0) => ({ now, clockOffsetMs });
 
@@ -50,4 +53,38 @@ describe('the lights', () => {
 		expect(sectionLightsCommand({ refs: ['white', 'red', 'white'] }).payload).toMatchObject({ ref1: true, ref2: false, ref3: true });
 		expect(sectionLightsCommand(null).payload.mode).toBe('reset');
 	});
+});
+
+describe('the lights of the attempt board', () => {
+	const lights = (decisionState, more = {}) => {
+		const state = { visible: true, refs: ['white', 'red', 'white'], jury: [], ...decisionState };
+		const view = buildDecisionView({ decisionState: state }, { isCurrentAthlete: true, showDecisions: true, showJuryVotes: true, ...more });
+		return attemptBoardLightsCommand(view, state);
+	};
+	const review = { isCurrentAthlete: false, isBreak: true, breakType: 'JURY' };
+
+	it('are the down signal, the decision, then nothing', () => {
+		expect(lights({ down: true }).payload).toEqual({ mode: 'down', singleRef: false });
+		expect(lights({}).payload).toEqual({ mode: 'decision', singleRef: false, ref1: true, ref2: false, ref3: true });
+		expect(lights({ visible: false }).payload).toEqual({ mode: 'reset', showDecision: false });
+		expect(lights({}, { showDecisions: false }).payload.mode).toBe('reset');
+	});
+
+	it('show who has voted again, with the referees only when they are part of the panel', () => {
+		const vote = { reviewVoteOpen: true, refs: ['empty', 'empty', 'empty'], jury: ['voted', 'empty', 'empty'] };
+		expect(lights(vote, review).payload).toEqual({ mode: 'panel', singleRef: false, hideReferees: true, refStates: vote.refs, juryStates: vote.jury });
+		expect(lights({ ...vote, panelProcedure: true }, review).payload.hideReferees).toBe(false);
+		expect(lights(vote, review).key).not.toBe(lights({ ...vote, jury: ['voted', 'voted', 'empty'] }, review).key);
+	});
+
+	it('follow an OWLCMS that does not send the cells', () => {
+		const view = buildDecisionView({ visible: true, ref1: 'good', ref2: 'bad', ref3: 'bad' }, { isCurrentAthlete: true, showDecisions: true });
+		expect(attemptBoardLightsCommand(view).payload).toMatchObject({ mode: 'decision', ref1: true, ref2: false, ref3: false });
+	});
+});
+
+it('the attempt board shows the clock of a break when its time is known', () => {
+	expect(attemptBoardBreakTimer({ state: 'running', visible: true })).toEqual({ breakTimerRunning: true, breakTimerHasTime: true });
+	expect(attemptBoardBreakTimer({ state: 'stopped' }, { millis: 600000 })).toEqual({ breakTimerRunning: false, breakTimerHasTime: true });
+	expect(attemptBoardBreakTimer(null, { indefinite: true, millis: 600000 }).breakTimerHasTime).toBe(false);
 });

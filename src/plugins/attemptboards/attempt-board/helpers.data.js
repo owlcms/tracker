@@ -1,16 +1,14 @@
 /**
  * Attempt Board - Server-side data helpers
- * 
- * Provides data for full-screen attempt board display including:
- * - Current athlete info (name, team, category, weight)
- * - Platform plate configuration for barbell visualization
- * - Timer and decision state
+ *
+ * The board is the one of OWLCMS, in one of its styles: `board` has what it shows, see owlcms-attempt-board.js. The jury card
+ * and the plates gallery are those of the tracker.
  */
 
 import { competitionHub } from '$lib/server/competition-hub.js';
 import { waitingMessage } from '$lib/server/home-page-texts.js';
-import { logger } from '@owlcms/tracker-core';
-import { getFlagUrl, getPictureUrl } from '$lib/server/flag-resolver.js';
+import { copiedAttemptBoardFiles, owlcmsAttemptBoard } from '$lib/server/owlcms-attempt-board.js';
+import { isOwlcmsStyle } from '$lib/scoreboard-styles.js';
 import { extractTimerAndDecisionState, extractDecisionDisplayDefaults } from '$lib/server/timer-decision-helpers.js';
 import {
 	adjudicationKey,
@@ -35,115 +33,6 @@ export function getDatabaseState() {
 export function getFopUpdate(fopName = 'A') {
 	return competitionHub.getFopUpdate({ fopName });
 }
-
-/**
- * Calculate plates needed to reach target weight
- * Based on OWLCMS PlatesElement.java logic
- * 
- * @param {number} targetWeight - Total weight to load on bar
- * @param {number} barWeight - Weight of the bar (typically 20kg men, 15kg women)
- * @param {Object} platform - Platform configuration with plate counts
- * @returns {Array} Array of plate objects for display
- */
-function calculatePlates(targetWeight, barWeight, platform) {
-	if (!targetWeight || targetWeight <= 0) return [];
-	if (!platform) return [];
-	
-	const plates = [];
-	let remainingWeight = targetWeight - barWeight;
-	
-	// Check if we should use collar (2.5kg each side = 5kg total)
-	const collarAvailable = platform.nbC_2_5 || 0;
-	const allowCollar = platform.useCollars !== undefined ? Boolean(platform.useCollars) : true;
-	const useCollar = allowCollar && collarAvailable > 0 && remainingWeight >= 5;
-	
-	if (useCollar) {
-		remainingWeight -= 5; // Reserve weight for collars
-	}
-	
-	// Add bar visualization
-	plates.push({ type: 'bar', class: 'bar', weight: 0 });
-	plates.push({ type: 'barInner', class: 'barInner', weight: 0 });
-	
-	// Large plates (bumper plates) - pair weights
-	const largePlates = [
-		{ class: 'L_25', pairWeight: 50, available: platform.nbL_25 || 0 },
-		{ class: 'L_20', pairWeight: 40, available: platform.nbL_20 || 0 },
-		{ class: 'L_15', pairWeight: 30, available: platform.nbL_15 || 0 },
-		{ class: 'L_10', pairWeight: 20, available: platform.nbL_10 || 0 },
-		{ class: 'L_5', pairWeight: 10, available: platform.nbL_5 || 0 },
-		{ class: 'L_2_5', pairWeight: 5, available: platform.nbL_2_5 || 0 }
-	];
-	
-	// Track if we've used any large plate (for 5kg/2.5kg logic)
-	let usedLargePlate = false;
-	
-	// Add large plates
-	for (const plate of largePlates) {
-		let count = plate.available;
-		while (count > 0 && remainingWeight >= plate.pairWeight) {
-			// Special logic: only use L_5 if no larger plate used and weight >= 10
-			if (plate.class === 'L_5' && !usedLargePlate && remainingWeight < 10) break;
-			// Special logic: only use L_2_5 if no larger plate used and weight >= 5
-			if (plate.class === 'L_2_5' && !usedLargePlate && remainingWeight < 5) break;
-			
-			plates.push({ type: 'large', class: plate.class, weight: plate.pairWeight / 2 });
-			remainingWeight -= plate.pairWeight;
-			count--;
-			usedLargePlate = true;
-		}
-	}
-	
-	// Small plates (change plates) - pair weights
-	const smallPlates = [
-		{ class: 'S_5', pairWeight: 10, available: platform.nbS_5 || 0 },
-		{ class: 'S_2_5', pairWeight: 5, available: platform.nbS_2_5 || 0 }
-	];
-	
-	// Add small plates before collar
-	for (const plate of smallPlates) {
-		let count = plate.available;
-		while (count > 0 && remainingWeight >= plate.pairWeight) {
-			plates.push({ type: 'small', class: plate.class, weight: plate.pairWeight / 2 });
-			remainingWeight -= plate.pairWeight;
-			count--;
-		}
-	}
-	
-	// Add collar if used
-	if (useCollar) {
-		plates.push({ type: 'collar', class: 'C_2_5', weight: 2.5 });
-		remainingWeight += 5; // We reserved this earlier, add back to check remaining
-		remainingWeight -= 5; // And now use it
-	}
-	
-	// Remaining small plates after collar
-	const remainingSmallPlates = [
-		{ class: 'S_2', pairWeight: 4, available: platform.nbS_2 || 0 },
-		{ class: 'S_1_5', pairWeight: 3, available: platform.nbS_1_5 || 0 },
-		{ class: 'S_1', pairWeight: 2, available: platform.nbS_1 || 0 },
-		{ class: 'S_0_5', pairWeight: 1, available: platform.nbS_0_5 || 0 }
-	];
-	
-	for (const plate of remainingSmallPlates) {
-		let count = plate.available;
-		while (count > 0 && remainingWeight >= plate.pairWeight) {
-			plates.push({ type: 'small', class: plate.class, weight: plate.pairWeight / 2 });
-			remainingWeight -= plate.pairWeight;
-			count--;
-		}
-	}
-	
-	// Add bar outer end
-	plates.push({ type: 'barOuter', class: 'barOuter', weight: 0 });
-	
-	return plates;
-}
-
-function isTrue(value) {
-	return value === true || value === 'true';
-}
-
 
 /**
  * Board modes from OWLCMS (mutually exclusive):
@@ -174,31 +63,6 @@ function isCountdownMode(mode) {
 	return mode === 'INTRO_COUNTDOWN' || 
 	       mode === 'LIFT_COUNTDOWN' || 
 	       mode === 'LIFT_COUNTDOWN_CEREMONY';
-}
-
-/**
- * Format the attempt string using translations
- * Uses Snatch_number / C_and_J_number translation keys
- * @param {string} liftTypeKey - "Snatch" or "Clean_and_jerk"
- * @param {string|number} attemptNumber - 1, 2, or 3
- * @param {Object} translations - Translation map
- * @returns {string} e.g., "Snatch #2" or "C&J #1"
- */
-function formatAttempt(liftTypeKey, attemptNumber, translations) {
-	if (!liftTypeKey || !attemptNumber) {
-		return '';
-	}
-	
-	// Choose translation key based on lift type
-	let template;
-	if (liftTypeKey === 'Snatch' || liftTypeKey === 'SNATCH') {
-		template = translations?.Snatch_number || translations?.['Snatch_number'] || 'Snatch #{0}';
-	} else {
-		// Clean_and_jerk, CLEANJERK, etc.
-		template = translations?.C_and_J_number || translations?.['C_and_J_number'] || 'C&J #{0}';
-	}
-	
-	return template.replace('{0}', attemptNumber);
 }
 
 /**
@@ -299,7 +163,7 @@ function buildReview(fopName, fopUpdate, label, lang) {
 /**
  * Get formatted scoreboard data for SSR/API (SERVER-SIDE ONLY)
  */
-export function getScoreboardData(fopName = 'A', options = {}) {
+export function getScoreboardData(fopName = 'A', options = {}, { instance = null } = {}) {
 	const fopUpdate = getFopUpdate(fopName);
 	const databaseState = getDatabaseState();
 	
@@ -338,28 +202,13 @@ export function getScoreboardData(fopName = 'A', options = {}) {
 	const breakType = fopUpdate?.breakType || null;
 	const ceremonyType = fopUpdate?.ceremonyType || null;
 	
-	// DEBUG: Log all break-related fields from fopUpdate
-	logger.warn(`[Attempt Board] mode="${mode}", breakType="${breakType}", ceremonyType="${ceremonyType}"`);
-	logger.warn(`[Attempt Board] fopUpdate keys: ${fopUpdate ? Object.keys(fopUpdate).filter(k => k.toLowerCase().includes('break') || k.toLowerCase().includes('ceremony')).join(', ') : 'null'}`);
-	
 	// Get translations for break messages
 	const translations = competitionHub.getTranslations({ locale: lang }) || {};
-	
-	// Debug: Check if translations are available
-	const translationKeys = Object.keys(translations);
-	const hasBreakTypeKeys = translationKeys.filter(k => k.startsWith('BreakType.')).length;
-	logger.debug(`[Attempt Board] Translations: ${translationKeys.length} keys, ${hasBreakTypeKeys} BreakType keys, breakType="${breakType}"`);
-	if (breakType) {
-		const key = `BreakType.${breakType}`;
-		logger.debug(`[Attempt Board] Looking for key "${key}": ${translations[key] || 'NOT FOUND'}`);
-	}
 	
 	if (!fopUpdate && !databaseState) {
 		return {
 			scoreboardName: 'Attempt Board',
 			competition: { name: '', fop: fopName },
-			currentAttempt: null,
-			plates: [],
 			timer,
 			breakTimer,
 			decision,
@@ -368,7 +217,7 @@ export function getScoreboardData(fopName = 'A', options = {}) {
 			breakType,
 			ceremonyType,
 			sessionStatus: { isDone: false },
-			options: { showPlates, threeDPlates, platesGallery, showTimer, showDecisions, showJuryVotes, juryCardSeconds, showFlag: false, showPicture: false },
+			options: { showPlates, threeDPlates, platesGallery, showTimer, showDecisions, showJuryVotes, juryCardSeconds },
 			juryLabels: buildJuryLabels(translations),
 			status: 'waiting',
 			message: waitingMessage(lang),
@@ -389,77 +238,6 @@ export function getScoreboardData(fopName = 'A', options = {}) {
 		liftsDone: fopUpdate?.liftsDone || ''
 	};
 
-	// Plate, collar and bar inventory: OWLCMS sends the current equipment with every update
-	const platform = fopUpdate?.platformEquipment && typeof fopUpdate.platformEquipment === 'object'
-		? { name: fopName, ...fopUpdate.platformEquipment }
-		: null;
-	
-	// Extract current athlete from session athletes
-	let currentAttempt = null;
-	let plates = [];
-	// Bar and collars selected by OWLCMS (PlatformEquipmentCalculator)
-	const barWeight = parseInt(fopUpdate?.barWeight, 10) || 0;
-	const useCollars = isTrue(fopUpdate?.useCollars);
-	const lightBar = isTrue(fopUpdate?.lightBarInUse);
-	
-	// Get session athletes from competition hub
-	const sessionAthletes = competitionHub.getSessionAthletes({ fopName }) || [];
-	
-	const currentAthlete = sessionAthletes.find(a => 
-		a.classname && a.classname.includes('current')
-	);
-	
-	if (currentAthlete) {
-		// Parse names - fullName is "LASTNAME, FirstName"
-		const fullName = currentAthlete.fullName || '';
-		let lastName = '';
-		let firstName = '';
-		
-		if (fullName.includes(',')) {
-			const parts = fullName.split(',');
-			lastName = parts[0].trim();
-			firstName = parts.slice(1).join(',').trim();
-		} else {
-			lastName = fullName;
-		}
-		
-		// Get weight from fopUpdate (current requested weight)
-		const weight = parseInt(fopUpdate?.weight) || 0;
-		const gender = currentAthlete.gender || fopUpdate?.gender || 'M';
-		
-		// Get picture and flag URLs using unified resolver
-		const pictureUrl = getPictureUrl(currentAthlete.membership, true);
-			const flagUrl = getFlagUrl(currentAthlete.teamName, true);
-		
-		// Format attempt string using translations (e.g., "Snatch #2" or "C&J #1")
-		const liftTypeKey = fopUpdate?.liftTypeKey || '';
-		const attemptNumber = fopUpdate?.attemptNumber || '';
-		const attempt = formatAttempt(liftTypeKey, attemptNumber, translations);
-		
-		currentAttempt = {
-			fullName,
-			lastName,
-			firstName,
-			teamName: currentAthlete.teamName || '',
-			flagUrl,
-			pictureUrl,
-			startNumber: currentAthlete.startNumber || fopUpdate?.startNumber || '',
-			categoryName: currentAthlete.category || fopUpdate?.categoryName || '',
-			attempt,
-			attemptNumber,
-			weight,
-			gender,
-			barWeight,
-			useCollars,
-			lightBar
-		};
-		
-		// Calculate plates for barbell display
-		if (showPlates && weight > 0 && barWeight > 0 && platform) {
-			plates = calculatePlates(weight, barWeight, { ...platform, useCollars });
-		}
-	}
-	
 	// Session status message for breaks - now using tracker's own translations
 	const inBreak = isBreakMode(mode);
 	const inCountdown = isCountdownMode(mode);
@@ -478,7 +256,6 @@ export function getScoreboardData(fopName = 'A', options = {}) {
 		if (reviewLabel && isJuryBreak(breakType)) {
 			breakMessage = reviewLabel;
 		}
-		logger.debug(`[Attempt Board] Break: breakType="${breakType}", breakTitle="${breakTitle}", breakMessage="${breakMessage}"`);
 	}
 
 	const review = inBreak && reviewLabel && isJuryBreak(breakType)
@@ -493,15 +270,12 @@ export function getScoreboardData(fopName = 'A', options = {}) {
 	return {
 		scoreboardName: 'Attempt Board',
 		competition,
-		currentAttempt,
-		plates,
-		barWeight,
-		platform: platform ? {
-			name: platform.name,
-			hasCollar: (platform.nbC_2_5 || 0) > 0
-		} : null,
-		// Full platform plate configuration for PlatesElement component
-		platformPlates: platform ? { ...platform, useCollars } : null,
+		board: owlcmsAttemptBoard({
+			fopName, fopUpdate, databaseState, translations, breakTitle, breakMessage, review, instance,
+			athletes: competitionHub.getSessionAthletes({ fopName }) || [],
+			style: isOwlcmsStyle(options.style) ? options.style : 'nogrid',
+			options: { showPlates, threeDPlates }
+		}),
 		timer,
 		breakTimer,
 		decision,
@@ -530,9 +304,7 @@ export function getScoreboardData(fopName = 'A', options = {}) {
 			showTimer, 
 			showDecisions, 
 			showJuryVotes,
-			juryCardSeconds,
-			showFlag: !!currentAttempt?.flagUrl, 
-			showPicture: !!currentAttempt?.pictureUrl 
+			juryCardSeconds
 		},
 		status,
 		message,
@@ -540,3 +312,6 @@ export function getScoreboardData(fopName = 'A', options = {}) {
 		learningMode
 	};
 }
+
+/** a copy of an instance has its own style sheets */
+export const copiedFiles = copiedAttemptBoardFiles;

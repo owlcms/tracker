@@ -6,3 +6,5 @@ import './copied/Results.js';
 import './copied/ResultsMulti.js';
 import './copied/ResultsStartList.js';
 import './copied/ResultsMedals.js';
+import './copied/Ticker.js';
+import './copied/AttemptBoard.js';

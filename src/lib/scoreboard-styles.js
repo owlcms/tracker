@@ -48,6 +48,9 @@ const instance = (folder, style, options) => ({ folder, name: LABELS[style], opt
 /** The instances of a scoreboard that only has the styles of OWLCMS. The first one has the address of the scoreboard. */
 export const owlcmsInstances = ({ nogrid = [], public: forPublic = [] } = {}) => [instance('nogrid', 'nogrid', nogrid), instance('public', 'public', forPublic)];
 
+/** The same for one that had settings before it had styles: the first one keeps them. */
+export const owlcmsInstancesWithSettings = () => [instance('default', 'nogrid', []), instance('public', 'public', [])];
+
 /**
  * The instances that a scoreboard comes with. The one that adapts to the screen is the first: it has the address and the
  * settings that the scoreboard had before there were styles. The others start as the same scoreboard does in OWLCMS.

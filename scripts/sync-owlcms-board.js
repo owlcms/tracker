@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 
 /**
- * Copies the results boards of OWLCMS (results, multiple age groups, start list, medals): their web components, and the style
- * sheets of the styles that the standard scoreboards offer. The boards are then the same as in OWLCMS. Run it when they change in OWLCMS:
+ * Copies the boards of OWLCMS (results, multiple age groups, start list, medals, attempt board): their web components, and the
+ * style sheets of the styles that the standard scoreboards offer. The boards are then the same as in OWLCMS. Run it when they change in OWLCMS:
  *
  *   npm run owlcms-board                    uses the OWLCMS repository in ../../owlcms_70
  *   OWLCMS_DIR=<folder> npm run owlcms-board
  *
  * The copies must not be edited: the changes are made in OWLCMS. Only the addresses of the files are changed here, and the
- * traces of the clock, which are for debugging.
+ * traces, which are for debugging. A style sheet that only imports that of another style is a copy of it.
  */
 
 import { createHash } from 'node:crypto';
@@ -19,12 +19,14 @@ import { fileURLToPath } from 'node:url';
 const TRACKER = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const OWLCMS = resolve(process.env.OWLCMS_DIR || join(TRACKER, '../../owlcms_70'));
 
-const BOARDS = ['Results.js', 'ResultsMulti.js', 'ResultsStartList.js', 'ResultsMedals.js'];
-const COMPONENTS = [...BOARDS, 'renderResultsAthleteRow.js', 'TimerElement.js', 'DecisionElement.js'];
+const BOARDS = ['Results.js', 'ResultsMulti.js', 'ResultsStartList.js', 'ResultsMedals.js', 'AttemptBoard.js'];
+const COMPONENTS = [...BOARDS, 'renderResultsAthleteRow.js', 'TimerElement.js', 'DecisionElement.js', 'Ticker.js'];
 const STYLES = ['nogrid', 'public'];
 // the ones that the boards use, and the ones that these import
-const SHEETS = ['colors.css', 'results.css', 'resultsCustomization.css', 'resultsMulti.css', 'resultsMultiCustomization.css', 'startListCustomization.css', 'resultsMedalsCustomization.css'];
+const SHEETS = ['colors.css', 'results.css', 'resultsCustomization.css', 'resultsMulti.css', 'resultsMultiCustomization.css', 'startListCustomization.css', 'resultsMedalsCustomization.css', 'attemptboard.css'];
 const MORE_SHEETS = { public: ['resultsDecisionSection.css'] };
+// the same for all the styles
+const SHARED_SHEETS = ['decision-lights.css', 'plates.css'];
 const LOGOS = ['left.png', 'right.png', 'owlcms-logo.svg'];
 
 const NOTICE = 'Copied from OWLCMS by scripts/sync-owlcms-board.js: do not edit';
@@ -55,11 +57,18 @@ const COMPONENT_CHANGES = {
 	...Object.fromEntries(BOARDS.map((name) => [name, [['src="local/logos/', `src="${ADDRESS}/logos/`], ['"./stylesheetHref.js"', '"../stylesheetHref.js"']]])),
 	// always silent: the sound is not loaded
 	'DecisionElement.js': [[' src="local/sounds/down.mp3"', ''], ['"./stylesheetHref.js"', '"../stylesheetHref.js"'], ['console.warn(', 'console.debug(']],
-	'TimerElement.js': [['console.warn(', 'console.debug(']]
+	'TimerElement.js': [['console.warn(', 'console.debug(']],
+	'Ticker.js': [['console.log(', 'console.debug(']]
 };
 
 // the logos of the competition when they were received from OWLCMS, and those that OWLCMS comes with if not
 const logo = (side) => [`url('../../logos/${side}.png')`, `var(--board-logo-${side}, url('${ADDRESS}/logos/${side}.png'))`];
+
+/** the file that has the rules of a style sheet, when it is nothing but an import of the one of another style */
+function sourceOf(file) {
+	const [, other] = /^\s*@import\s+"(\.\.\/\w+\/\w+\.css)";\s*$/.exec(readFileSync(file, 'utf8')) || [];
+	return other ? sourceOf(join(dirname(file), other)) : file;
+}
 
 rmSync(componentsFolder, { recursive: true, force: true });
 rmSync(staticFolder, { recursive: true, force: true });
@@ -71,10 +80,10 @@ const sheets = new Map();
 for (const style of STYLES) {
 	for (const sheet of [...SHEETS, ...(MORE_SHEETS[style] || [])]) {
 		const replacements = sheet === 'results.css' ? [logo('left'), logo('right')] : [];
-		sheets.set(`${style}/${sheet}`, changed(join(resources, 'css', style, sheet), replacements));
+		sheets.set(`${style}/${sheet}`, changed(sourceOf(join(resources, 'css', style, sheet)), replacements));
 	}
 }
-sheets.set('css/decision-lights.css', changed(join(resources, 'css/decision-lights.css')));
+for (const sheet of SHARED_SHEETS) sheets.set(`css/${sheet}`, changed(join(resources, 'css', sheet)));
 
 // so that the browsers do not use an older copy of a style sheet, nor of one that it imports
 const hash = createHash('sha256');

@@ -1,18 +1,10 @@
 /**
- * Attempt Board - Full screen display for current athlete
- * 
- * Matches the OWLCMS Attempt Board layout:
- * - Athlete name (last name, first name)
- * - Team name
- * - Start number in colored box
- * - Category
- * - Weight in kg (large, cyan)
- * - Barbell/plates visualization
- * - Attempt info (e.g., "C. & J. #2")
- * - Timer countdown (large, yellow/green)
- * - Decision lights (down signal or referee decisions), jury votes and review votes
- * - Jury Good Lift / No Lift card
+ * Attempt Board - Full screen display for the current athlete
+ *
+ * The board is the one of OWLCMS, with its style sheets: see docs-extra/standard/attempt-board.md
  */
+
+import { OWLCMS_STYLE_OPTION, owlcmsInstancesWithSettings } from '../../../lib/scoreboard-styles.js';
 
 export default {
 	name: 'Attempt Board',
@@ -25,7 +17,12 @@ export default {
 	// the athlete under review and the review label are computed on the server
 	refreshOnDecision: true,
 	
+	// one instance for each style. The user can make others, which have their own style sheets.
+	instances: true,
+	standardInstances: owlcmsInstancesWithSettings(),
+
 	options: [
+		OWLCMS_STYLE_OPTION,
 		{
 			key: 'language',
 			label: 'Language',

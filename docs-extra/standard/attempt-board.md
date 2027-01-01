@@ -1,6 +1,17 @@
 # Attempt Board
 
-Full-screen display showing the current athlete with weight, barbell plates visualization, timer, and referee decisions. Matches the OWLCMS Attempt Board layout.
+Full-screen display of the current athlete, with the weight, the plates, the clock and the decisions of the referees. It is the attempt board of OWLCMS, with its style sheets.
+
+## Styles
+
+| Style | Address |
+|---|---|
+| **No Grid** | `/attempt-board?fop=A` |
+| **Public** | `/attempt-board/public?fop=A` |
+
+The two are the same as the styles of OWLCMS with these names. They have the same layout, with different colors.
+
+Each style has its own settings. **Copy As New** makes another one, with its own style sheets: see [Changing the Style of a Scoreboard](../../docs/plugins/scoreboard-styles.md).
 
 ## Layout
 
@@ -16,20 +27,25 @@ Full-screen display showing the current athlete with weight, barbell plates visu
 └───────────────────────┴─────────────────────────┴───────────────┘
 ```
 
-- **Top section**: Athlete name (cyan), first name (white), team (italic)
+- **Top section**: last name, first name, team, and the flag and picture when there are some
 - **Middle left**: Start number in red box, category
 - **Middle center**: Barbell with plates visualization
 - **Middle right**: Attempt label (e.g., "C. & J. #2")
 - **Bottom left**: Weight in kg (large, cyan)
-- **Bottom center**: Plates continue
 - **Bottom right**: Timer (yellow when running)
+
+## Records
+
+A banner moves across the board, in place of the team and the flag, when the athlete attempts or breaks a record. It names the records. This needs OWLCMS 70: with an earlier version, the banner only says that there is a record.
+
+The `disableRecordHighlight` feature switch of OWLCMS turns the banner off here too. Personal bests are not announced.
 
 ## Decision Display
 
 When referees give decisions, the plates/timer area is replaced with:
 
 1. **Down signal**: Large green down arrow (▼)
-2. **Referee lights**: Three circles (white = good, red = no lift), or only the middle one for a single referee
+2. **Referee lights**: Three rectangles (white = good, red = no lift), or a circle for a single referee
 
 With OWLCMS 69 the cells are drawn from `decisionState`, as computed by OWLCMS (nothing is re-derived):
 
@@ -63,6 +79,8 @@ Bar weight is automatically determined by gender (20kg men, 15kg women) or platf
 
 | Setting | In the address | Default | |
 |---|---|---|---|
+| Style | `style` | that of the instance | `nogrid` or `public` |
+| Language | `lang` | `en` | the language of the texts |
 | Show Plates | `showPlates` | yes | the plates on the bar |
 | 3D Plates | `threeDPlates` | yes | |
 | Plates Gallery | `platesGallery` | no | the loading for any weight, to check the plates and the colors of the bars |
@@ -70,5 +88,3 @@ Bar weight is automatically determined by gender (20kg men, 15kg women) or platf
 | Show Decisions | `showDecisions` | yes | the lights of the referees |
 | Show Jury Votes | `showJuryVotes` | `auto` | `auto` follows the OWLCMS setting "jury decisions on attempt board" |
 | Jury Card Duration (seconds) | `juryCardSeconds` | 5 | 0: the decision of the jury is not shown |
-
-The page is at `/attempt-board?fop=A`.

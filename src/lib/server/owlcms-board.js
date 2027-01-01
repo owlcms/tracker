@@ -38,7 +38,7 @@ export const STYLES = {
 
 /** A text with values, as in Java: formatMessage, and the choices such as {0,choice,0#none|1#one|1<{0} done} */
 export function formatText(pattern, ...values) {
-	const text = String(pattern ?? '').replace(/\{(\d+),choice,((?:[^{}]|\{\d+\})*)\}/g, (_, index, choices) => {
+	const text = String(pattern ?? '').replace(/\{(\d+),\s*choice,((?:[^{}]|\{\d+\})*)\}/g, (_, index, choices) => {
 		const value = Number(values[index]);
 		let chosen = null;
 		for (const choice of choices.split('|')) {

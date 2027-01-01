@@ -1,7 +1,7 @@
 # Changing the Style of a Scoreboard
 
 You can have a scoreboard with your own colors, sizes and layout, without writing a plugin. This works for the **No Grid** and **Public** styles of the
-Standard Scoreboard, Lifting Order, Rankings, Multiple Age Groups, Start List and Medals.
+Standard Scoreboard, Lifting Order, Rankings, Multiple Age Groups, Start List, Medals and Attempt Board.
 
 ## Make a copy
 
@@ -34,6 +34,7 @@ Then look at the page, and ask for one change at a time. A screenshot helps.
 |---|---|
 | the colors: background, good and failed lifts, current and next athlete, medals | the variables of `colors.css` |
 | the size of the text, the width of the columns | the variables at the top of `results.css`. For Multiple Age Groups, `resultsMulti.css`, which imports `results.css`. |
+| the Attempt Board, except its colors | `attemptboard.css`. The columns and the rows are the grid of `.attemptBoard`, and the sizes are relative to the screen. |
 | anything else | the file with a name that ends with `Customization.css`. It is loaded last, so its rules win. |
 
 - The board is inside a shadow root: a style sheet of the page, or of the browser, has no effect on it. These files are the only way.

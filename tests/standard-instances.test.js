@@ -64,6 +64,16 @@ describe('the instances that come with a plugin', () => {
 		expect(registry.getDropinProblems()).toEqual([]);
 	});
 
+	it('are the two styles of OWLCMS for the attempt board, and the first one keeps the settings that it had', async () => {
+		expect(registry.pageType('attempt-board')).toBe('attempt-board/default');
+		mkdirSync(join(tracker, 'settings/attempt-board/default'), { recursive: true });
+		writeFileSync(join(tracker, 'settings/attempt-board/default/config-override.json5'), '{ "options": [{ "key": "showPlates", "default": false }] }');
+		await registry.refreshDropins();
+		expect(['default', 'public'].map((name) => option(`attempt-board/${name}`, 'style').default)).toEqual(['nogrid', 'public']);
+		expect(['default', 'public'].map((name) => option(`attempt-board/${name}`, 'showPlates').default)).toEqual([false, true]);
+		expect(registry.getDropinProblems()).toEqual([]);
+	});
+
 	it('cannot be deleted, nor have their names taken', async () => {
 		expect((await send('rankings/public', 'deleteInstance')).success).toBe(false);
 		for (const instanceName of ['Public', 'No Grid', 'nogrid']) expect((await send('rankings', 'createInstance', { instanceName })).success).toBe(instanceName === 'No Grid');
@@ -128,6 +138,13 @@ describe('the style sheets of a copy', () => {
 		expect(changedInOwlcms(instance(), list)).toEqual([]);
 		writeFileSync(join(files, 'original-results.css'), 'older');
 		expect(changedInOwlcms(instance(), list)).toEqual(['results.css']);
+	});
+
+	it('are those of the attempt board for its copies', async () => {
+		expect(await send('attempt-board/public', 'copyInstance', { instanceName: 'Hall' })).toMatchObject({ success: true });
+		const own = join(tracker, 'settings/attempt-board/hall/files');
+		expect(readdirSync(own).sort()).toEqual(['README.md', 'attemptboard.css', 'colors.css', 'original-attemptboard.css', 'original-colors.css', 'style-sheets.json']);
+		expect(readFileSync(join(own, 'attemptboard.css'), 'utf8')).toContain('.attemptBoard');
 	});
 
 	it('are not there for the style of the tracker', async () => {

@@ -77,6 +77,36 @@ export function sectionLightsCommand(refLights, votes = null) {
 	};
 }
 
+/**
+ * The lights of the attempt board: the down signal, the decision, or the votes of a review. The circles of the jury are
+ * properties of the element during a decision, and come with the votes of a review.
+ * @param {object} view see buildDecisionView
+ * @param {object} [decisionState] as sent by OWLCMS
+ */
+export function attemptBoardLightsCommand(view, decisionState = null) {
+	if (!view.shown) return { key: 'reset', payload: { mode: 'reset', showDecision: false } };
+	if (view.down) return { key: 'down', payload: { mode: 'down', singleRef: view.singleRef } };
+	const reviewVote = decisionState?.reviewVoteOpen === true || decisionState?.reviewVoteCalled === true;
+	if (reviewVote || view.refs.includes('voted')) {
+		// without the seven-person panel, only the jury votes again
+		const hideReferees = reviewVote && decisionState?.panelProcedure !== true && view.refs.every((ref) => ref === 'empty');
+		return {
+			key: `panel|${hideReferees}|${view.refs.join()}|${view.jury.join()}`,
+			payload: { mode: 'panel', singleRef: false, hideReferees, refStates: view.refs, juryStates: view.jury }
+		};
+	}
+	return {
+		key: `decision|${view.singleRef}|${view.refs.join()}`,
+		payload: lights(view.singleRef, view.refs.map((ref) => asBoolean(ref, 'white', 'red')))
+	};
+}
+
+/** Whether the attempt board shows the clock of a break: its time is known, started or not. See AbstractAttemptBoard.buildBreakState */
+export function attemptBoardBreakTimer(breakTimer, waiting = {}) {
+	const running = isCountingDown(breakTimer);
+	return { breakTimerRunning: running, breakTimerHasTime: running || (!waiting.indefinite && waiting.millis > 0) };
+}
+
 /** with a single referee, the light in the middle is used, whichever it was */
 function lights(singleRef, refs) {
 	const [ref1, ref2, ref3] = singleRef ? [null, refs[1] ?? refs[0] ?? refs[2], null] : refs;
