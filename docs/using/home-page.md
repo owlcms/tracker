@@ -90,9 +90,10 @@ The sections depend on how Tracker is started:
 
 | Tracker | Sections, in order |
 |---|---|
-| built-in, started with OWLCMS | Documents, Video, Jury, Team Scoreboards, Standard Scoreboards, Attempt Information, Checkpoints |
-| separate or remote | Standard Scoreboards, Team Scoreboards, Attempt Information, Documents, Video |
+| built-in, started with OWLCMS | Documents, Video, Jury, Team Scoreboards, Standard Scoreboards, Checkpoints |
+| separate or remote | Standard Scoreboards, Team Scoreboards, Documents, Video |
 
+A section is there only when it has a card. Attempt Information, for instance, is for the plugins that you add: none of the standard ones is in it.
 A separate Tracker does not list Jury and Checkpoints. To choose the sections, create `plugins/categories.json`:
 
 ```json
@@ -101,7 +102,7 @@ A separate Tracker does not list Jury and Checkpoints. To choose the sections, c
     "standard",
     "jury",
     { "category": "documents", "title": "Paperwork" },
-    { "category": "attempt-information", "hidden": true }
+    { "category": "team", "hidden": true }
   ]
 }
 ```

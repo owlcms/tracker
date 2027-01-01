@@ -19,7 +19,7 @@ export default {
 	// OWLCMS already has the translations of the name
 	nameKey: 'AttemptBoard',
 	description: 'Full-screen display of the current athlete, with the weight, plates, clock and decisions.',
-	category: 'attempt-information',
+	category: 'standard',
 	order: 30,
 	requiresPictures: false,
 	// the athlete under review and the review label are computed on the server

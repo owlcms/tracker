@@ -1,7 +1,7 @@
 export default {
 	name: 'Clock',
 	description: 'Full-screen clock of the platform: the time of the athlete, or the time of the break.',
-	category: 'attempt-information',
+	category: 'standard',
 	order: 40,
 
 	// each platform has its own page: /clock?fop=A

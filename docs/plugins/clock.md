@@ -78,9 +78,9 @@ If the folder does not exist, the version is not written as in the control panel
 > is the solution of this exercise.
 >
 > Each platform has its own page. It shows the clock in the middle of a black screen, in large yellow digits: the time of the athlete, or the time
-> of the break when there is one. It shows nothing between sessions. The card is in the Attempt Information section.
+> of the break when there is one. It shows nothing between sessions. The card is in the Standard Scoreboards section.
 
-In the OWLCMS menu, click **Plug-ins**, then open the **Attempt Information** section. The **Clock** card has the list of the platforms. Open one, and start the
+In the OWLCMS menu, click **Plug-ins**, then open the **Standard Scoreboards** section. The **Clock** card has the list of the platforms. Open one, and start the
 clock from the timekeeper page of OWLCMS. If the **Plug-ins** page was already open, reload it.
 
 There is nothing to compile or restart. If the card is not there, look for a message on the **Plug-ins** page, and give it to Claude as it is.

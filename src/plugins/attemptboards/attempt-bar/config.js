@@ -12,7 +12,7 @@ export default {
 	description: 'The current athlete in one bar, with the attempt, weight, clock or decisions, and the results underneath. Can be used as a video overlay.',
 	
 	// Category for grouping in the UI
-	category: 'attempt-information',
+	category: 'video',
 	
 	// on the home page, sort order within the category
 	order: 200,

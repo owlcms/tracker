@@ -79,7 +79,7 @@ This is the whole file:
 export default {
 	name: 'Clock',
 	description: 'Full-screen clock of the platform: the time of the athlete, or the time of the break.',
-	category: 'attempt-information',
+	category: 'standard',
 	order: 40,
 
 	// each platform has its own page: /clock?fop=A
@@ -127,7 +127,7 @@ The first part describes the card on the **Plug-ins** page:
 ```javascript
 	name: 'Clock',
 	description: 'Full-screen clock of the platform: the time of the athlete, or the time of the break.',
-	category: 'attempt-information',
+	category: 'standard',
 	order: 40,
 
 	// each platform has its own page: /clock?fop=A
@@ -138,7 +138,7 @@ The first part describes the card on the **Plug-ins** page:
 |---|---|
 | `name` | the title of the card |
 | `description` | the text under the title |
-| `category` | the section that has the card, here **Attempt Information** |
+| `category` | the section that has the card, here **Standard Scoreboards** |
 | `order` | the position of the card in the section: the smallest numbers are first |
 | `fopRequired: true` | each platform has its own page, so the card has the list of the platforms. *FOP*, field of play, is the name of a platform in the code. With `false`, there is one page for the whole competition, and a single **Open** button. |
 

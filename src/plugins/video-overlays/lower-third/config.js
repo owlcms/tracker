@@ -3,7 +3,7 @@ export default {
 	description: 'Video overlay with the current attempt, the athlete\'s results, the decisions and the jury reviews.',
 
 	// Category for grouping in the UI
-	category: 'attempt-information',
+	category: 'video',
 
 	// on the home page, sort order within the category
 	order: 100,
