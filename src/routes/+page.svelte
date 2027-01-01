@@ -11,7 +11,7 @@
   import UploadList from '$lib/components/UploadList.svelte';
   import OrderedList from '$lib/components/OrderedList.svelte';
   import {
-    chosenInstance, defaultOf, emptyDialogReason, hasPlatformSettings, hasUnsavedChanges, instancesOf, isSent, optionsInDialog, platformsToOpen,
+    chosenInstance, copyName, defaultOf, emptyDialogReason, hasPlatformSettings, hasUnsavedChanges, instancesOf, isSent, optionsInDialog, platformsToOpen,
     removedPlatforms, usesPlatforms
   } from '$lib/plugin-instances.js';
   import { fillText } from '$lib/home-texts.js';
@@ -364,8 +364,11 @@
 
   /** Copy As New: what is on the screen is saved under a new name. The dialog stays on the one it was opened for. */
   async function copyInstance() {
-    const { type, instanceName: current } = modalScoreboard;
-    const instanceName = window.prompt(t('Tracker.Home.CopyPrompt', current), current);
+    const { type, instanceName: current, instanceOf } = modalScoreboard;
+    const names = instancesOf(data.scoreboards, { type: instanceOf }).map((instance) => instance.instanceName);
+    const suggested = copyName(current, names, (original, number) => (number === 1
+      ? t('Tracker.Home.CopyName', original) : t('Tracker.Home.CopyNameNumbered', original, number)));
+    const instanceName = window.prompt(t('Tracker.Home.CopyPrompt', current), suggested);
     if (instanceName === null) return;
     const result = await callPluginAction(type, 'copyInstance', modalFop, {
       optionValues: { ...(scoreboardOptions[type]?.[modalFop] || {}), instanceName }, silent: true

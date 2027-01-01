@@ -6,7 +6,7 @@ Standard Scoreboard, Lifting Order, Rankings, Multiple Age Groups, Start List, M
 ## Make a copy
 
 1. On the home page, open the settings of the scoreboard to start from, such as **Rankings**, **Public**.
-2. Choose **Copy As New**, and give it a name, such as *Main Hall*.
+2. Choose **Copy As New**. The name suggested is *Copy of Public*: type a better one, such as *Main Hall*.
 
 The copy has its own address, such as `/rankings/main-hall`, and its own style sheets, in `settings/rankings/main-hall/files/`. What you change there
 changes only this scoreboard. An open page uses the changes at its next update.

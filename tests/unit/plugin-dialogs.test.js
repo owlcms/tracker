@@ -1,9 +1,28 @@
 import { describe, expect, it } from 'vitest';
-import { defaultOf, emptyDialogReason, hasPlatformSettings, optionsInDialog, platformsToOpen, removedPlatforms } from '../../src/lib/plugin-instances.js';
+import { copyName, defaultOf, emptyDialogReason, hasPlatformSettings, optionsInDialog, platformsToOpen, removedPlatforms } from '../../src/lib/plugin-instances.js';
 
 const logo = { key: 'logo' };
 const camera = { key: 'camera', perPlatform: true };
 const fops = ['A', 'B'];
+
+describe('the name suggested for a copy', () => {
+	const nameOf = (original, number) => (number === 1 ? `Copy of ${original}` : `Copy (${number}) of ${original}`);
+
+	it('is a new one', () => {
+		expect(copyName('Grid', ['No Grid', 'Grid'], nameOf)).toBe('Copy of Grid');
+		expect(copyName('Grid', ['Grid', 'copy of grid'], nameOf)).toBe('Copy (2) of Grid');
+		expect(copyName('Grid', ['Grid', 'Copy of Grid', 'Copy (2) of Grid'], nameOf)).toBe('Copy (3) of Grid');
+	});
+
+	it('is that of one more copy of the original when a copy is copied', () => {
+		expect(copyName('Copy of Grid', ['Grid', 'Copy of Grid'], nameOf)).toBe('Copy (2) of Grid');
+		expect(copyName('Copy (2) of Grid', ['Grid', 'Copy of Grid', 'Copy (2) of Grid'], nameOf)).toBe('Copy (3) of Grid');
+		expect(copyName('Copy of Copy of Grid', ['Grid', 'Copy of Copy of Grid'], nameOf)).toBe('Copy of Grid');
+		// where the number comes last
+		const numberLast = (original, number) => (number === 1 ? `${original} – kopia` : `${original} – kopia (${number})`);
+		expect(copyName('Hall (A) – kopia (2)', ['Hall (A) – kopia', 'Hall (A) – kopia (2)'], numberLast)).toBe('Hall (A) – kopia (3)');
+	});
+});
 
 describe('the settings dialogs of a plugin', () => {
 	it.each([['with instances', 'my-plugin'], ['without instances', null]])('%s: only the perPlatform options are in the dialog of a platform', (_, instanceOf) => {

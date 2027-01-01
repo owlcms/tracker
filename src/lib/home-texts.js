@@ -49,6 +49,8 @@ export const HOME_TEXTS = {
 	'Tracker.Home.CopyAsNew': 'Copy As New',
 	'Tracker.Home.CopyHelp': 'Save these settings and the files under a new name. You stay on {0}.',
 	'Tracker.Home.CopyPrompt': 'Copy {0} as:',
+	'Tracker.Home.CopyName': 'Copy of {0}',
+	'Tracker.Home.CopyNameNumbered': 'Copy ({1}) of {0}',
 	'Tracker.Home.Copied': '{0} was created. You are still editing {1}.',
 	'Tracker.Home.DownloadHelp': 'Download the settings and the files of {0} as a zip file, to unpack in the settings folder of another tracker',
 	'Tracker.Home.DeleteHelp': 'Delete {0}: its settings and its files',

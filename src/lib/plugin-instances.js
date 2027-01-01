@@ -12,6 +12,29 @@ export function chosenInstance(scoreboards, card, chosen) {
 	return instances.find((instance) => instance.type === chosen[card.type]) || instances[0] || null;
 }
 
+/**
+ * The name suggested for a copy of an instance: Copy of Grid, then Copy (2) of Grid when there is already one. The copy of a
+ * copy is one more copy of the original.
+ * @param {string} name the instance that is copied
+ * @param {string[]} taken the names of the instances of the same card
+ * @param {(original: string, number: number | string) => string} nameOf the name of the first copy, of the second one...
+ */
+export function copyName(name, taken, nameOf) {
+	// the same texts, to find the original in the name of a copy
+	const copies = [nameOf('\u0001', '\u0002'), nameOf('\u0001', 1)].map((text) => new RegExp(
+		`^${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace('\u0001', '(?<original>.+)').replace('\u0002', '\\d+')}$`, 'i'
+	));
+	let original = name;
+	for (let found = true; found;) {
+		found = copies.map((copy) => copy.exec(original)?.groups.original).find(Boolean);
+		original = found || original;
+	}
+	const used = new Set(taken.map((other) => other.toLowerCase()));
+	let number = 1;
+	while (used.has(nameOf(original, number).toLowerCase())) number++;
+	return nameOf(original, number);
+}
+
 /** Whether a plugin has a page for each platform. */
 export function usesPlatforms(scoreboard) {
 	return scoreboard?.fopRequired !== false && !scoreboard?.standalone;
