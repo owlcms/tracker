@@ -15,13 +15,14 @@ import {
 	getLiftingOrder,
 	getCompetitionStats
 } from '$lib/server/standard-scoreboard-helpers.js';
+import { withOwlcmsBoard } from '$lib/server/owlcms-board.js';
 
 /**
  * Get formatted scoreboard data for SSR/API (SERVER-SIDE ONLY)
  * Uses liftingOrderAthletes from UPDATE message (lifting order: next lifter first)
  */
 export function getScoreboardData(fopName = 'A', options = {}) {
-	return getSharedScoreboardData('lifting-order', fopName, options);
+	return withOwlcmsBoard('lifting-order', fopName, options, getSharedScoreboardData('lifting-order', fopName, options));
 }
 
 // Re-export shared functions for backwards compatibility

@@ -34,6 +34,9 @@ several competitions in advance. A set does not have to be a competition: it can
 - The **cogwheel** opens its settings. The dialog also has **Save**, **Copy As New**, **Download** and **Delete**.
 - **+** creates a new instance, from the standard files and settings.
 
+Some instances come with the plugin, such as the styles of the standard scoreboards: **Mobile-Responsive**, **No Grid** and **Public**. They are first
+in the list, and cannot be deleted. Their settings can be changed, and **Copy As New** makes another scoreboard with the same style.
+
 ## Settings of a platform
 
 Some settings differ from one platform to the other, such as the cameras of **Stream Control**. Such a plugin also has a cogwheel next to the

@@ -1,0 +1,35 @@
+/* Copied from OWLCMS by scripts/sync-owlcms-board.js: do not edit */
+@import "./resultsCustomization.css?v=5a8d7a953d45";
+
+:host {
+	display: block;
+	height: 100vh;
+	overflow: hidden;
+}
+
+.wrapper {
+	height: 100vh;
+	min-height: 0;
+	overflow-y: auto;
+	scrollbar-width: none;
+}
+
+.wrapper::-webkit-scrollbar {
+	display: none;
+}
+
+table.results.medals {
+	flex: 0 0 auto;
+	grid-template-rows: none;
+}
+
+.bottomSpacer {
+	flex: 1 0 var(--bottomSpacerHeight);
+	min-height: var(--bottomSpacerHeight);
+}
+
+* {
+	--startWidth: 0;
+	--startVisibility: hidden;
+	--medalSize: 1.4em;
+}

@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createDecisionSectionVotes } from '$lib/decision-section-votes.js';
+import { decisionSectionProperties, sectionLightsCommand } from '$lib/owlcms-board/board-state.js';
+import { computeDecisionBlockView } from '$lib/decision-block-display.js';
 
 const W = 'white';
 const R = 'red';
@@ -75,4 +77,14 @@ describe('the votes of a review', () => {
 		show(decision, sent([W, R, W]));
 		expect(show({ ...verdict, deliberationType: null }, sent([W, R, W])).jury).toEqual([]);
 	});
+});
+
+it('the OWLCMS board has the circles, and the lights of the panel', () => {
+	const state = { decisionBlock: { ...decision, refLights: { singleRef: false, refs: [W, W, R] } }, mode: 'CURRENT_ATHLETE' };
+	const view = computeDecisionBlockView(state);
+	const properties = (jury) => decisionSectionProperties(view, { ...state, votes: { jury, referees: null } });
+	expect(properties([W, R, W])).toMatchObject({ juryDecisions: [W, R, W], decisionSectionHideJuryLights: false, decisionSectionHideRefereeLights: false });
+	expect(properties([])).toMatchObject({ decisionSectionHideJuryLights: true });
+	expect(sectionLightsCommand(view.refLights, [V, E, E]).payload).toEqual({ mode: 'panel', refStates: [V, E, E] });
+	expect(sectionLightsCommand(view.refLights, [R, R, W]).payload).toMatchObject({ mode: 'decision', ref1: false, ref2: false, ref3: true });
 });

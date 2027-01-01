@@ -1,0 +1,196 @@
+/* Copied from OWLCMS by scripts/sync-owlcms-board.js: do not edit */
+:host {
+  display: flex;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+}
+
+:host(passive-decision-element) {
+  --decision-border-color: var(--lumo-contrast);
+}
+
+:host([size="large"]) {
+  --attempt-font-size: 25vh;
+}
+
+:host([size="x-large"]) {
+  --attempt-font-size: 40vh;
+}
+
+:host(:not([size])),
+:host([size="small"]) {
+  --attempt-font-size: 1.2em;
+}
+
+.decisionWrapper {
+  width: 100%;
+  height: 100%;
+  text-align: center;
+}
+
+.decisions {
+  height: 100%;
+  width: 100%;
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+}
+
+.decision {
+  border-radius: 5%;
+  border: var(--decision-border-width, 2px) solid var(--decision-border-color, white);
+  margin: 3%;
+  width: 30%;
+}
+
+.soloDecision {
+  border-radius: 50%;
+  border: var(--decision-border-width, 2px) solid var(--decision-border-color, white);
+  margin: 0;
+  padding: 0;
+  width: var(--solo-decision-size, var(--attempt-font-size, 20vh));
+  height: var(--solo-decision-size, var(--attempt-font-size, 20vh));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: calc(var(--solo-decision-size, var(--attempt-font-size, 20vh)) * 0.6);
+  line-height: 1;
+  color: black;
+  align-self: center;
+}
+
+.red {
+  background-color: red;
+}
+
+.white {
+  background-color: white;
+}
+
+.none {
+  background-color: var(--lumo-contrast-20pct);
+  border: var(--decision-border-width, 2px) dashed var(--decision-border-color, white);
+}
+
+/* seven-person panel review vote: the referee has voted, the vote is hidden until all seven are in */
+.decision.voted {
+  background-color: gray;
+}
+
+.invisible {
+  visibility: hidden;
+}
+
+.down {
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
+  font-weight: normal;
+  color: lime;
+  font-family: 'Arial Black', Arial, Helvetica, sans-serif;
+}
+
+/* referee decisions shown together with the jury: same look as the Jury Control page. Two rows of equal height,
+   the three referee rectangles fill the width, the jury circles are as tall as the rectangles and spread evenly
+   across the same width. */
+.decisionWrapper.withJury {
+  grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+  row-gap: 4%;
+  min-width: 0;
+  min-height: 0;
+}
+
+.withJury > .decisions,
+.withJury > .down {
+  grid-row: 1;
+  grid-column: 1;
+  min-height: 0;
+}
+
+.withJury > .decisions {
+  justify-content: space-between;
+  align-items: center;
+  box-sizing: border-box;
+  /* padding (rather than grid gap) so the rows breathe while the rectangles keep their row height reference */
+  padding-bottom: 1.5%;
+}
+
+.withJury .decision {
+  flex: 0 0 28%;
+  box-sizing: border-box;
+  width: 28%;
+  /* a little shorter than the circles: a full-height rectangle looks taller than a circle of the same height */
+  height: 90%;
+  margin: 0;
+}
+
+.withJury .soloDecision {
+  max-width: 100%;
+  max-height: 100%;
+  aspect-ratio: 1;
+  width: auto;
+  height: 100%;
+  align-self: center;
+}
+
+.juryDecisions {
+  grid-row: 2;
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  box-sizing: border-box;
+  padding-top: 1.5%;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+.juryLightSlot {
+  flex: 0 0 auto;
+  height: 100%;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.juryDecisions .juryLight {
+  width: auto;
+  height: 100%;
+  aspect-ratio: 1;
+  box-sizing: border-box;
+  border: 1px solid var(--decision-border-color, white);
+  border-radius: 50%;
+  color: gray;
+  background: none;
+}
+
+.juryDecisions .juryLight.empty {
+  border-color: transparent;
+}
+
+.juryDecisions .juryLight.white {
+  color: white;
+}
+
+.juryDecisions .juryLight.red {
+  color: red;
+}
+
+/* jury-only review vote: no referee boxes, the jury circles are centered */
+.decisionWrapper.withJury.juryOnly {
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.juryOnly > .juryDecisions {
+  grid-row: 1;
+  justify-content: center;
+  align-items: center;
+  gap: 6%;
+  padding-top: 0;
+}
+
+.juryOnly .juryLightSlot {
+  height: min(100%, 22vh);
+}

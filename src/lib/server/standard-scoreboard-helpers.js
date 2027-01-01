@@ -43,11 +43,11 @@ export { buildSessionInfo, buildAttemptLabel, inferGroupName, inferBreakMessage,
 const scoreboardCache = new Map();
 registerCache(scoreboardCache);
 
-function resolveFlagUrl(source, teamName = source?.teamName) {
+export function resolveFlagUrl(source, teamName = source?.teamName) {
 	return teamName ? getFlagUrl(teamName, true) : null;
 }
 
-function hasFeatureSwitch(databaseState, featureName) {
+export function hasFeatureSwitch(databaseState, featureName) {
 	const featureSwitches = databaseState?.config?.featureSwitches;
 	if (typeof featureSwitches === 'string') {
 		return featureSwitches
@@ -64,7 +64,7 @@ function hasFeatureSwitch(databaseState, featureName) {
 	return false;
 }
 
-function getLeadersHeader(databaseState, lang) {
+export function getLeadersHeader(databaseState, lang) {
 	const translationKey = hasFeatureSwitch(databaseState, 'medalistsAsLeaders')
 		? 'Leaders'
 		: 'Leaders.PreviousGroups';
@@ -443,7 +443,7 @@ export function getScoreboardData(scoreboardType, fopName = 'A', options = {}) {
 /**
  * Get athlete entries based on data source
  */
-function getAthleteEntries(dataSource, fopName, fopUpdate) {
+export function getAthleteEntries(dataSource, fopName, fopUpdate) {
 	let entries = [];
 	
 	try {
@@ -533,7 +533,7 @@ function stripToDisplayFields(athlete) {
 	};
 }
 
-function buildRankContext(databaseState, lang) {
+export function buildRankContext(databaseState, lang) {
 	const rankLabels = resolveRankLabels((key) => competitionHub.translate(key, lang));
 	const categoryByCode = buildCategoryLookup(databaseState?.ageGroups);
 	const athleteByKey = new Map();
@@ -551,7 +551,7 @@ function buildRankContext(databaseState, lang) {
 	};
 }
 
-function localizeEntryRanks(entry, rankContext) {
+export function localizeEntryRanks(entry, rankContext) {
 	if (!entry || !rankContext) {
 		return entry;
 	}
@@ -695,7 +695,7 @@ function sortByRank(athletes) {
 /**
  * Extract leaders from fopUpdate
  */
-function extractLeaders(fopUpdate, rankContext = null) {
+export function extractLeaders(fopUpdate, rankContext = null) {
 	if (!fopUpdate?.leaders || !Array.isArray(fopUpdate.leaders)) return [];
 	
 	return fopUpdate.leaders

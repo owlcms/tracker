@@ -4,6 +4,8 @@
  * Metadata for the "Standard Scoreboard" scoreboard
  */
 
+import { STYLE_OPTIONS, styleInstances } from '../../../lib/scoreboard-styles.js';
+
 export default {
 	// Display name
 	name: 'Standard Scoreboard',
@@ -19,9 +21,15 @@ export default {
 
 	// Whether this scoreboard requires athlete pictures
 	requiresPictures: false,
+
+	// The scoreboard comes with one instance for each style.
+	// The user can make others, with the options that they need.
+	instances: true,
+	standardInstances: styleInstances(),
 	
 	// User-configurable options
 	options: [
+		...STYLE_OPTIONS,
 		{
 			key: 'language',
 			label: 'Language',

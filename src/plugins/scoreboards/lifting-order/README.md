@@ -10,6 +10,9 @@ This scoreboard displays the current lifter and upcoming lifting order with a co
 - **Attempt tracking** with symbols: ✓ (good), ✗ (failed), − (not lifted)
 - **Category separators** (horizontal spacer rows when `athlete.isSpacer === true`)
 
+This is the **Mobile-Responsive** style. The **No Grid** and **Public** styles are the results board of OWLCMS itself, copied in `src/lib/owlcms-board/` by
+`npm run owlcms-board`: run it again when the board or its style sheets change in OWLCMS. See `src/lib/server/owlcms-board.js`.
+
 **Note:** `lifting-order` is a display-focused scoreboard. It is *not* an extension-capable base — for examples of `delegateTo` and extension patterns see `src/plugins/teams/team-scoreboard/`.
 ## Current Implementation Summary
 

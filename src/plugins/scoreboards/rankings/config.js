@@ -3,6 +3,8 @@
  * Shows athletes sorted by total (highest first) for the current session
  */
 
+import { STYLE_OPTIONS, styleInstances } from '../../../lib/scoreboard-styles.js';
+
 export default {
 	name: 'Rankings',
 	// OWLCMS already has the translations of the name
@@ -17,8 +19,14 @@ export default {
 
 	// Whether this scoreboard requires athlete pictures
 	requiresPictures: false,
+
+	// The scoreboard comes with one instance for each style.
+	// The user can make others, with the options that they need. In OWLCMS, the leaders are not shown with the rankings.
+	instances: true,
+	standardInstances: styleInstances([{ key: 'showLeaders', default: false }]),
 	
 	options: [
+		...STYLE_OPTIONS,
 		{
 			key: 'language',
 			label: 'Language',
