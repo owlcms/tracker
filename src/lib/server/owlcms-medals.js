@@ -11,6 +11,7 @@ import {
 } from '@owlcms/tracker-core/utils';
 import { competitionHub } from './competition-hub.js';
 import { boardRow, boardTexts, className, competitionLogos, formatText, isOn, isTrue, STYLES } from './owlcms-board.js';
+import { columnProperties, columnRules, sizes } from './owlcms-display-options.js';
 import { ownStyleSheets, withStyleSheets } from './instance-style-sheets.js';
 import { buildRankContext, hasFeatureSwitch } from './standard-scoreboard-helpers.js';
 import { isOwlcmsStyle } from '../scoreboard-styles.js';
@@ -99,7 +100,8 @@ function askForRanks(fopName, { sessionName, ready, databaseState }) {
  */
 export function medalsBoard(fopName, options = {}, instance = null) {
 	const style = isOwlcmsStyle(options.style) ? options.style : 'nogrid';
-	const { video, sizeOverride, twOverride } = STYLES[style];
+	const { video } = STYLES[style];
+	const abbreviated = isTrue(options.abbreviatedName);
 	const lang = options.lang || options.language || 'en';
 	const translate = (key, ...values) => formatText(competitionHub.translate(key, lang), ...values);
 	const fopUpdate = competitionHub.getFopUpdate({ fopName }) || {};
@@ -150,7 +152,7 @@ export function medalsBoard(fopName, options = {}, instance = null) {
 			sinclairRank: rank('bestLifter', participation.bestAthleteRank)
 		};
 		return {
-			...boardRow(entry, { category: category.categoryName, highlighted: false, anyFlag: true, medals, translate }),
+			...boardRow(entry, { category: category.categoryName, highlighted: false, anyFlag: true, medals, abbreviated, translate }),
 			classname: '',
 			...(withFlags ? {} : { flagURL: '', flagClass: '' })
 		};
@@ -191,8 +193,7 @@ export function medalsBoard(fopName, options = {}, instance = null) {
 			platformName: className(fopName),
 			darkMode: 'dark',
 			teamWidthClass: rows.some(({ teamName }) => teamName.trim().length > 6) ? 'wideTeams' : 'narrowTeams',
-			sizeOverride,
-			twOverride,
+			...sizes(STYLES[style], options),
 			colorOverride: '',
 			video,
 			t: boardTexts(databaseState, lang),
@@ -218,8 +219,10 @@ export function medalsBoard(fopName, options = {}, instance = null) {
 			showMedalKgUp: showMedalScore && isOn(options.showKgDelta, isTrue(fopUpdate.showKgDelta)),
 			medalScoringName: scoringTitle(medalSystems, lang),
 			showSinclair,
-			showSinclairRank: isTrue(fopUpdate.showSinclairRank)
+			showSinclairRank: isTrue(fopUpdate.showSinclairRank),
+			...columnProperties(options)
 		},
+		columnRules: columnRules(options),
 		waitingBreak: {},
 		logos: competitionLogos()
 	};

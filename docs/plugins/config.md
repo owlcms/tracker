@@ -75,7 +75,7 @@ Each option is a field of the dialog that the **Settings** button opens. Its val
 | `type` | Field | Value |
 |---|---|---|
 | `text` | text | text |
-| `number` | number, with `min` and `max` | number |
+| `number` | number, with `min`, `max` and `step` (`step: 0.05` for decimals). With `optional: true`, the user can empty the field | number |
 | `boolean` | checkbox | `true` or `false` |
 | `color` | color picker | `'#1e3a8a'` |
 | `select` | list; the choices are in `options` | the choice |
@@ -88,7 +88,7 @@ Each option is a field of the dialog that the **Settings** button opens. Its val
 | `label`, `description` | the name of the field, and the help under it |
 | `choiceLabels` | what is shown for the choices of a select: `{ left: 'Left', right: 'Right' }` |
 | `options: 'dynamic:locales'` | for a select: the languages of OWLCMS. Name this option `language`. |
-| `visibleWhen` | shows the option only for some values of the others: `visibleWhen: { design: 'angled' }`. All of them must match. A hidden option keeps its value. |
+| `visibleWhen` | shows the option only for some values of the others: `visibleWhen: { design: 'angled' }`. All of them must match. Several values can be given for one: `{ design: ['angled', 'flat'] }`. A hidden option keeps its value. |
 | `hidden` | `true` for an option that is not in the dialog, because the plugin has it on its own page. See [below](#settings-on-the-page-of-the-plugin). |
 | `disabledBy` | the key of a checkbox: the option is disabled when it is not checked |
 | `group`, `groupLabel` | puts the options that have the same `group` in a tab of their own |

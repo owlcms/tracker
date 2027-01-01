@@ -3,6 +3,17 @@
 You can have a scoreboard with your own colors, sizes and layout, without writing a plugin. This works for the **No Grid**, **Grid**, **Public** and **Transparent** styles of the
 Standard Scoreboard, Lifting Order, Rankings, Multiple Age Groups, Start List, Medals and Attempt Board.
 
+## Sizes and columns
+
+The size of the text, the width of the teams and the columns do not need a copy. They are in the settings of each style, on the home page:
+
+- **Font Size** and **Team Column Width**: if empty, they are those of the style. In the address of the page, they can also have the names used by OWLCMS: `?em=1.2&tw=8`.
+- **Abbreviated First Name**: a name of 45 characters or more has the initials of the first names.
+- The **Columns** tab shows or hides each of the optional columns. **As in the style** leaves it to OWLCMS and to the style sheets. On a screen held upright, **Show** has no effect on
+  most columns, because the style chooses those that there is room for.
+
+The settings also work with the style sheets of a copy, and win over them.
+
 ## Make a copy
 
 1. On the home page, open the settings of the scoreboard to start from, such as **Rankings**, **Public**.

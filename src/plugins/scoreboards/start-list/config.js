@@ -1,4 +1,4 @@
-import { OWLCMS_STYLE_OPTION, owlcmsInstances } from '../../../lib/scoreboard-styles.js';
+import { OWLCMS_STYLE_OPTION, START_LIST_DISPLAY_OPTIONS, owlcmsInstances } from '../../../lib/scoreboard-styles.js';
 
 export default {
 	name: 'Start List',
@@ -22,6 +22,7 @@ export default {
 			options: 'dynamic:locales',
 			default: 'en',
 			description: 'Language of the texts'
-		}
+		},
+		...START_LIST_DISPLAY_OPTIONS
 	]
 };

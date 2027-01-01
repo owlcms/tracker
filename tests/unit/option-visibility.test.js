@@ -15,6 +15,11 @@ describe('option visibility', () => {
 		expect(isOptionVisible(option, undefined)).toBe(false);
 	});
 
+	it('matches any of several values', () => {
+		const option = { visibleWhen: { style: ['grid', 'public'] } };
+		expect(['grid', 'public', 'responsive', undefined].map((style) => isOptionVisible(option, { style }))).toEqual([true, true, false, false]);
+	});
+
 	it('shows unconditional options and only the option matching the selected mode', () => {
 		const options = [
 			{ key: 'shared' },

@@ -4,7 +4,7 @@
  * Metadata for the "Lifting Order" scoreboard
  */
 
-import { STYLE_OPTIONS, styleInstances } from '../../../lib/scoreboard-styles.js';
+import { DISPLAY_OPTIONS, STYLE_OPTIONS, styleInstances } from '../../../lib/scoreboard-styles.js';
 
 export default {
 	// Display name
@@ -74,6 +74,7 @@ export default {
 			type: 'boolean',
 			default: true,
 			description: 'Show the referee decisions and the jury decision at the bottom'
-		}
+		},
+		...DISPLAY_OPTIONS
 	]
 };

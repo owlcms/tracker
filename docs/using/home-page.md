@@ -18,6 +18,7 @@ In the dialog:
 
 - **Open** shows the page with what is on the screen, saved or not. When there are several platforms, there is one button for each, such as
   **Open A** and **Open B**.
+- What you choose stays in use without being saved: the buttons of the card, and the dialog when you open it again, have it until the home page is loaded again.
 - **Save as Defaults** keeps the values for the next times.
 
 ## Cards with a list: several sets of settings
@@ -31,7 +32,7 @@ several competitions in advance. A set does not have to be a competition: it can
 ```
 
 - The **list** selects the instance. The buttons of the card open that one.
-- The **cogwheel** opens its settings. The dialog also has **Save**, **Copy As New**, **Download** and **Delete**.
+- The **cogwheel** opens its settings. The dialog also has **Save**, **Copy As New**, **Download** and **Delete**. With **Credentials**, what is not saved is forgotten when the dialog closes.
 - **+** creates a new instance, from the standard files and settings.
 
 Some instances come with the plugin, such as the styles of the standard scoreboards: **Mobile-Responsive**, **No Grid**, **Grid**, **Public** and **Transparent**. They are first

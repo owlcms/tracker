@@ -9,6 +9,7 @@ const TEXTS = {
 	'Scoreboard.GroupLiftType': 'Session {0} {1}',
 	'Scoreboard.DescriptionLiftTypeFormat': '{0} {1}',
 	'Scoreboard.AttemptsDone': '{0,choice,0#no attempts|1#one attempt|1<{0} attempts} done.',
+	AbbreviatedNameFormat: '{0}, {1}',
 	AttemptBoard_attempt_number: 'attempt {0}',
 	Snatch: 'Snatch',
 	Clean_and_Jerk: 'Clean & Jerk'
@@ -116,6 +117,53 @@ describe('the styles', () => {
 	it('say which lift it is, and how many are done in the warmup area', () => {
 		expect(board('session-results').properties).toMatchObject({ groupInfo: 'Session 1 Snatch', liftsDone: ' \u2013 4 attempts done.', attempt: 'attempt 2' });
 		expect(board('session-results', { style: 'public' }).properties.liftsDone).toBe('');
+	});
+});
+
+describe('the sizes, the columns and the names', () => {
+	const sizesOf = (options) => {
+		const { sizeOverride, twOverride } = board('session-results', options).properties;
+		return [sizeOverride, twOverride];
+	};
+
+	it('are those of the style when nothing is chosen', () => {
+		expect(sizesOf({ style: 'transparent', fontSize: '', teamWidth: null })).toEqual([' --tableFontSize:1.35em;', '--clubWidth:9em;']);
+		expect(sizesOf({ fontSize: 'red;' })).toEqual(['', '']);
+		expect(board('session-results', { columnBirth: 'auto' }).columnRules).toBe('');
+		state.fopUpdate.showLiftRanks = 'true';
+		expect(board('session-results', { columnLiftRanks: 'auto' }).properties.showLiftRanks).toBe(true);
+	});
+
+	it('have the sizes of the settings, or of an address of OWLCMS', () => {
+		expect(sizesOf({ style: 'transparent', fontSize: 1.2, teamWidth: 8 })).toEqual([' --tableFontSize:1.2em;', '--clubWidth:8em;']);
+		expect(sizesOf({ fontSize: 1.2, em: '1.5', tw: '10.5' })).toEqual([' --tableFontSize:1.5em;', '--clubWidth:10.5em;']);
+	});
+
+	it('show and hide the columns', () => {
+		state.fopUpdate.showLiftRanks = 'true';
+		const { columnRules, properties } = board('session-results', { columnBirth: 'hide', columnCustom1: 'show', columnBodyWeight: 'show', columnLiftRanks: 'hide' });
+		expect(columnRules).toContain('--birthWidth: 0px !important');
+		expect(columnRules).toMatch(/orientation: landscape[^@]*--custom1Width: max-content/);
+		// the component has its own rules to show these
+		expect(columnRules).not.toContain('bodyWeight');
+		expect(properties).toMatchObject({ showBodyWeight: true, showLiftRanks: false });
+	});
+
+	it('have initials for the first names of a long name only', () => {
+		const [lastName, firstName] = ['Montgomery-Featherstonehaugh', 'Jean-François Maximilien'];
+		const fullName = `${lastName.toUpperCase()}, ${firstName}`;
+		Object.assign(state.startOrder[1], { lastName, firstName, fullName });
+		state.fopUpdate.fullName = fullName;
+		const names = (options) => {
+			const { athletes, fullName: top } = board('session-results', options).properties;
+			return [athletes[1].fullName, athletes[2].fullName, top];
+		};
+		const short = 'MONTGOMERY-FEATHERSTONEHAUGH, J.-F. M.';
+		expect(names({})).toEqual(['ATHLETE 1', fullName, fullName]);
+		expect(names({ abbreviatedName: true })).toEqual(['ATHLETE 1', short, short]);
+		const data = { status: 'ready', currentAttempt: { fullName }, decisionBlock: { athlete: { fullName } } };
+		expect(withOwlcmsBoard('session-results', 'A', { style: 'nogrid', abbreviatedName: true }, data))
+			.toMatchObject({ currentAttempt: { fullName: short }, decisionBlock: { athlete: { fullName: short } } });
 	});
 });
 

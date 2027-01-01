@@ -14,6 +14,7 @@ import {
 	ageGroupColumns, buildRankContext, extractLeaders, getAthleteEntries, getLeadersHeader, hasFeatureSwitch, localizeEntryRanks, resolveFlagUrl
 } from './standard-scoreboard-helpers.js';
 import { isOwlcmsStyle } from '../scoreboard-styles.js';
+import { columnProperties, columnRules, displayName, sizes } from './owlcms-display-options.js';
 import { ownStyleSheets, withStyleSheets } from './instance-style-sheets.js';
 
 // Competition.SHORT_TEAM_LENGTH
@@ -88,15 +89,16 @@ function boardAttempt(attempt, highlighted) {
 const isOutOfCompetition = (entry) => String(entry.individualEligibilityStatus || '').startsWith('OOC');
 
 /** A row of the board. `medals` has the class of the medals won, for the rankings of a category that is finished. */
-export function boardRow(entry, { category, highlighted, anyFlag, medals = {}, translate }) {
+export function boardRow(entry, { category, highlighted, anyFlag, medals = {}, abbreviated = false, translate }) {
 	const teamName = entry.teamName || '';
+	const fullName = displayName(entry, abbreviated, translate);
 	const flag = resolveFlagUrl(entry);
 	// OWLCMS sends the class without its first space
 	const highlight = highlighted && entry.classname ? ` ${entry.classname.trim()}` : '';
 	const text = (value) => value ?? '';
 	return {
 		startNumber: text(entry.startNumber),
-		fullName: isOutOfCompetition(entry) && entry.fullName ? translate('Scoreboard.Extra/Invited', entry.fullName) : text(entry.fullName),
+		fullName: isOutOfCompetition(entry) && fullName ? translate('Scoreboard.Extra/Invited', fullName) : fullName,
 		classname: highlight + (isOutOfCompetition(entry) ? ' outOfCompetition' : ''),
 		category,
 		subCategory: text(entry.subCategory),
@@ -232,11 +234,12 @@ export function competitionLogos() {
  * @param {string} fopName
  * @param {object} options those of the scoreboard; `style` is one of those of OWLCMS
  * @param {object} [instance] the instance of the plugin, which can have its own style sheets
- * @returns {{ element: string, properties: object, attributes: object, waitingBreak: object, logos: boolean }}
+ * @returns {{ element: string, properties: object, attributes: object, columnRules: string, waitingBreak: object, logos: boolean }}
  */
 export function owlcmsBoard(type, fopName, options = {}, instance = null) {
 	const { element = RESULTS_ELEMENT, boardClass, source, titleKey, titleEnd = ': ', ranking = false, ageGroupRanks = false } = BOARDS[type];
-	const { publicDisplay, video, sizeOverride, twOverride } = STYLES[options.style];
+	const { publicDisplay, video } = STYLES[options.style];
+	const abbreviated = isTrue(options.abbreviatedName);
 	// the audience, in the venue or not, as opposed to the warmup area
 	const forAudience = publicDisplay || video;
 	const lang = options.lang || options.language || 'en';
@@ -269,7 +272,7 @@ export function owlcmsBoard(type, fopName, options = {}, instance = null) {
 	// BaseResults.updateGroupInfo
 	const sessionName = fopUpdate.sessionName || '';
 	const columns = ageGroupRanks ? ageGroupColumns(entries, sessionName, { rankContext, databaseState, absent: '&nbsp;', inProgress: '&ndash;' }) : null;
-	const row = (entry, more) => ({ ...boardRow(entry, { anyFlag, translate, ...more }), ...columns?.ranksOf(entry) });
+	const row = (entry, more) => ({ ...boardRow(entry, { anyFlag, abbreviated, translate, ...more }), ...columns?.ranksOf(entry) });
 	const athletes = entries.flatMap((entry, index) => [
 		...(separated(entry, entries[index - 1]) ? [{ isSpacer: true }] : []),
 		row(entry, { category: categoryName(entry), highlighted, medals: medals(entry) })
@@ -299,6 +302,7 @@ export function owlcmsBoard(type, fopName, options = {}, instance = null) {
 	const breakTitle = [inferGroupName(fopUpdate, lang), breakMessage].filter(Boolean).join(' &ndash; ');
 	const attemptNumber = Number(fopUpdate.attemptNumber) || 0;
 	const recordKind = fopUpdate.recordKind || 'none';
+	const currentName = current ? displayName({ ...current, fullName: fopUpdate.fullName || '' }, abbreviated, translate) : fopUpdate.fullName || '';
 	const showMedalScore = isTrue(fopUpdate.showMedalScore);
 
 	return {
@@ -314,8 +318,7 @@ export function owlcmsBoard(type, fopName, options = {}, instance = null) {
 			platformName: className(fopName),
 			darkMode: 'dark',
 			teamWidthClass: wideTeams ? 'wideTeams' : 'narrowTeams',
-			sizeOverride,
-			twOverride,
+			...sizes(STYLES[options.style], options),
 			colorOverride: '',
 			video,
 			t: boardTexts(databaseState, lang),
@@ -323,7 +326,7 @@ export function owlcmsBoard(type, fopName, options = {}, instance = null) {
 			competitionName: fopUpdate.competitionName || databaseState?.competition?.name || '',
 			currentAttempt: isOn(options.showCurrentAttempt, !forAudience),
 			startNumber: fopUpdate.startNumber ?? '',
-			fullName: inBreak ? breakTitle : fopUpdate.fullName || '',
+			fullName: inBreak ? breakTitle : currentName,
 			teamName: inBreak ? '' : fopUpdate.teamName || '',
 			attempt: inBreak || !attemptNumber ? '' : translate('AttemptBoard_attempt_number', ((attemptNumber - 1) % 3) + 1),
 			weight: inBreak && ceremonyType ? '' : fopUpdate.weight ?? '',
@@ -349,6 +352,7 @@ export function owlcmsBoard(type, fopName, options = {}, instance = null) {
 			scoringName: fopUpdate.scoringName || '',
 			showSinclair: isTrue(fopUpdate.showSinclair),
 			showSinclairRank: isTrue(fopUpdate.showSinclairRank),
+			...columnProperties(options),
 
 			leaders: leaders.length > 0 ? leaders : null,
 			categoryName: current?.category || '',
@@ -366,9 +370,26 @@ export function owlcmsBoard(type, fopName, options = {}, instance = null) {
 
 			showDecisionSection: isOn(options.showDecisionSection, forAudience || isTrue(fopUpdate.decisionSectionOnWarmupScoreboard))
 		},
+		columnRules: columnRules(options),
 		// what the clock of the break shows when its countdown is not running
 		waitingBreak: { indefinite: isTrue(fopUpdate.indefiniteBreak), millis: Number(fopUpdate.breakMillisRemaining) || 0 },
 		logos: competitionLogos()
+	};
+}
+
+/** the decision section also has the name of the athlete */
+function withShortNames(data, type, fopName, options) {
+	const lang = options.lang || options.language || 'en';
+	const translate = (key, ...values) => formatText(competitionHub.translate(key, lang), ...values);
+	const entries = getAthleteEntries(BOARDS[type].source, fopName, competitionHub.getFopUpdate({ fopName }) || {});
+	const short = (athlete) => {
+		const entry = athlete?.fullName && entries.find((candidate) => candidate?.fullName === athlete.fullName);
+		return entry ? { ...athlete, fullName: displayName(entry, true, translate) } : athlete;
+	};
+	return {
+		...data,
+		...(data.currentAttempt ? { currentAttempt: short(data.currentAttempt) } : {}),
+		...(data.decisionBlock?.athlete ? { decisionBlock: { ...data.decisionBlock, athlete: short(data.decisionBlock.athlete) } } : {})
 	};
 }
 
@@ -376,7 +397,8 @@ export function owlcmsBoard(type, fopName, options = {}, instance = null) {
 export function withOwlcmsBoard(type, fopName, options, data, instance = null) {
 	if (!isOwlcmsStyle(options?.style) || data.status === 'waiting') return data;
 	const { sortedAthletes, liftingOrderAthletes, startOrderAthletes, leaders, records, ageGroups, ...others } = data;
-	return { ...others, board: owlcmsBoard(type, fopName, options, instance) };
+	const shown = isTrue(options.abbreviatedName) ? withShortNames(others, type, fopName, options) : others;
+	return { ...shown, board: owlcmsBoard(type, fopName, options, instance) };
 }
 
 /** The files of a copy of an instance of a standard scoreboard, for the `copiedFiles` of its helpers.data.js */

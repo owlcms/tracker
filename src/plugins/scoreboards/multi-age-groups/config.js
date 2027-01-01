@@ -1,4 +1,4 @@
-import { STYLE_OPTIONS, styleInstances } from '../../../lib/scoreboard-styles.js';
+import { DISPLAY_OPTIONS, STYLE_OPTIONS, styleInstances } from '../../../lib/scoreboard-styles.js';
 
 export default {
 	name: 'Scoreboard, Multiple Age Groups',
@@ -57,6 +57,7 @@ export default {
 			type: 'boolean',
 			default: true,
 			description: 'Show the referee decisions and the jury decision at the bottom'
-		}
+		},
+		...DISPLAY_OPTIONS
 	]
 };

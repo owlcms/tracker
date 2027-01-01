@@ -36,6 +36,69 @@ export const OWLCMS_STYLE_OPTION = {
 	options: OWLCMS_STYLES, choiceLabels: OWLCMS_LABELS, default: 'nogrid'
 };
 
+const COLUMN_LABELS = {
+	columnStart: 'Start Number',
+	columnCategory: 'Category',
+	columnBirth: 'Year of Birth',
+	columnBodyWeight: 'Body Weight',
+	columnCustom1: 'Additional Info 1',
+	columnCustom2: 'Additional Info 2',
+	columnBest: 'Best Lifts',
+	columnLiftRanks: 'Lift Ranks',
+	columnTotalRank: 'Total Rank',
+	columnBestScore: 'Best Athlete Score',
+	columnBestScoreRank: 'Best Athlete Rank'
+};
+const START_LIST_COLUMNS = ['columnStart', 'columnCategory', 'columnBirth', 'columnBodyWeight', 'columnCustom1', 'columnCustom2'];
+
+// the style that adapts to the screen has its own sizes and columns
+const WITH_OWLCMS_STYLE = { style: OWLCMS_STYLES };
+
+const displayOptions = (columns) => [
+	{
+		key: 'fontSize',
+		label: "Font Size ('em' units)",
+		type: 'number',
+		min: 0.1,
+		step: 0.05,
+		optional: true,
+		visibleWhen: WITH_OWLCMS_STYLE,
+		description: 'If empty, the size is that of the style. On a screen held upright, the style can have its own size.'
+	},
+	{
+		key: 'teamWidth',
+		label: 'Team Column Width ("em" units)',
+		type: 'number',
+		min: 0.5,
+		step: 0.5,
+		optional: true,
+		visibleWhen: WITH_OWLCMS_STYLE,
+		description: 'If empty, the width is that of the style.'
+	},
+	{
+		key: 'abbreviatedName',
+		label: 'Abbreviated First Name',
+		type: 'boolean',
+		default: false,
+		visibleWhen: WITH_OWLCMS_STYLE,
+		description: 'Use initials for the first names when the name is very long'
+	},
+	...columns.map((key) => ({
+		key,
+		label: COLUMN_LABELS[key],
+		type: 'select',
+		options: ['auto', 'show', 'hide'],
+		choiceLabels: { auto: 'As in the style', show: 'Show', hide: 'Hide' },
+		default: 'auto',
+		group: 'columns',
+		visibleWhen: WITH_OWLCMS_STYLE
+	}))
+];
+
+/** The sizes and the optional columns of the OWLCMS styles, for the config.js of a scoreboard: see server/owlcms-display-options.js */
+export const DISPLAY_OPTIONS = displayOptions(Object.keys(COLUMN_LABELS));
+export const START_LIST_DISPLAY_OPTIONS = displayOptions(START_LIST_COLUMNS);
+
 /** in OWLCMS, a feature switch shows the decision section on the warmup scoreboards */
 const DECISIONS_AS_IN_OWLCMS = {
 	key: 'showDecisionSection',

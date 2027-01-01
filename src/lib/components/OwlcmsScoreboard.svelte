@@ -67,6 +67,16 @@
 
 	$: if (ready && element && board) draw(board, mode, view, votes, data);
 
+	// the rules for the columns, after those of the style sheets
+	let columnSheet;
+	function showColumns(rules = '') {
+		const root = element.shadowRoot;
+		if (!root || (!rules && !columnSheet)) return;
+		columnSheet ||= new CSSStyleSheet();
+		columnSheet.replaceSync(rules);
+		if (!root.adoptedStyleSheets.includes(columnSheet)) root.adoptedStyleSheets = [...root.adoptedStyleSheets, columnSheet];
+	}
+
 	async function draw(board, mode, view, votes, data) {
 		for (const name of ['ranking-order', 'always-category-header']) {
 			if (board.attributes[name]) element.setAttribute(name, board.attributes[name]);
@@ -75,6 +85,7 @@
 		Object.assign(element, board.properties, decisionSectionProperties(view, {
 			votes, decisionBlock: data.decisionBlock, breakTimer: data.breakTimer, mode, athlete: data.currentAttempt, breakText: data.decisionBlockBreakText
 		}), { mode, decisionVisible: data.decision?.visible === true });
+		showColumns(board.columnRules);
 		await element.updateComplete;
 		if (!element) return;
 

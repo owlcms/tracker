@@ -14,12 +14,17 @@ export const MESSAGE_PREFIX = 'Tracker.Message.';
 /** the English texts that OWLCMS already has under its own keys, with the same meaning */
 export const EXISTING_TEXTS = {
 	'Add': 'Add',
+	'Abbreviated First Name': 'DisplayParameters.Abbreviated',
+	'Additional Info 1': 'Custom1.Title',
+	'Additional Info 2': 'Custom2.Title',
 	'All': 'Tracker.Home.All',
 	'Athlete': 'Athlete',
 	'Athletes': 'Athletes',
+	'Body Weight': 'BodyWeight',
 	'Break': 'Break',
 	'Break Timer': 'BreakButton.Caption',
 	'Cancel': 'Cancel',
+	'Category': 'Category',
 	'Challenge': 'PublicMsg.CHALLENGE',
 	'Checkpoints': 'Tracker.Card.checkpoints.name',
 	'Clean & Jerk': 'Clean_and_Jerk',
@@ -30,6 +35,7 @@ export const EXISTING_TEXTS = {
 	'Download': 'Download',
 	'Error': 'Error',
 	'Event': 'RecordEvent.EventTitle',
+	"Font Size ('em' units)": 'DisplayParameters.FontSizeLabel',
 	'Gender': 'Gender',
 	'Export Results': 'Tracker.Home.ExportResults',
 	'Export the team results to Excel': 'Tracker.Home.ExportHelp',
@@ -60,13 +66,17 @@ export const EXISTING_TEXTS = {
 	'Show Records': 'DisplayParameters.ShowRecords',
 	'Snatch': 'Snatch',
 	'Start': 'Simulation.Start',
+	'Start Number': 'StartNumber',
 	'Status': 'RecordEvent.Status',
 	'Stop': 'Simulation.Stop',
+	'Team Column Width ("em" units)': 'DisplayParameters.TeamSizeLabel',
 	'Team Points': 'Championship.TeamPoints',
 	'Technical Officials': 'TechnicalOfficials',
 	'Time': 'Books.Time',
+	'Total Rank': 'TotalRank',
 	'Upload': 'Tracker.Home.Upload',
 	'Women': 'Gender.Women',
+	'Year of Birth': 'YearOfBirth',
 	'Yes': 'Tracker.Home.Yes'
 };
 

@@ -9,6 +9,7 @@
   - Each style has its own settings. **Copy As New** makes another one under a name of your choice.
   - A copy of one of the OWLCMS styles has its own style sheets. You or an AI agent such as Claude can change them without changing any other scoreboard. See [Changing the style of a scoreboard](https://github.com/owlcms/tracker/blob/main/docs/plugins/scoreboard-styles.md).
   - The addresses are `/rankings/nogrid`, `/rankings/grid`, `/rankings/public` and `/rankings/transparent`. `/rankings` is still the Mobile-Responsive style, and keeps the settings that you saved.
+- 4.1.0: **The OWLCMS styles have settings for the sizes and the columns**: font size, width of the teams, initials for the first names of very long names, and a **Columns** tab to show or hide each of the optional columns. For the scoreboards, the start list and the medals. See [Sizes and columns](https://github.com/owlcms/tracker/blob/main/docs/plugins/scoreboard-styles.md#sizes-and-columns).
 - 4.1.0: New card: **Scoreboard, Multiple Age Groups**, in the same styles. It shows the rank of each athlete in each of their age groups. On a phone or a tablet held upright, **Mobile-Responsive** only shows the final ranks.
 - 4.1.0: New cards: **Start List** and **Medals**, in the four OWLCMS styles.
   - **Medals** shows the finished categories of the session or, during a medal ceremony, those of the ceremony.
@@ -18,6 +19,7 @@
   - It now has the record banner. With OWLCMS 70, the banner names the records; with an earlier version, it only says that there is one.
   - `/attempt-board` is the **No Grid** style, and keeps the settings that you saved. The others are at `/attempt-board/grid`, `/attempt-board/public` and `/attempt-board/transparent`.
 - 4.1.0: Home page: the Attempt Board is in the Standard Scoreboards section. The Attempt Bar and the Lower Third are in the Video section. Their addresses have not changed.
+- 4.1.0: Home page: what you choose in the settings of a scoreboard is used each time it is opened, from the dialog or from the card, without having to save it. It is forgotten when the home page is loaded again.
 - 4.1.0: **Copy As New** suggests a new name, such as *Copy of Public*, then *Copy (2) of Public*, instead of the name of the original.
 - 4.1.0: Fix: The settings saved for the leaders and the records of the Standard Scoreboard, Lifting Order and Rankings are used. Only those in the address of the page were.
 - For plugin authors: a plugin can come with instances that are ready to use (`standardInstances`). See [Instances and settings](https://github.com/owlcms/tracker/blob/main/docs/plugins/instances.md).

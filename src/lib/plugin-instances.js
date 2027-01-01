@@ -83,8 +83,21 @@ export function hasUnsavedChanges(options, values = {}, saved = {}) {
 	return options.some(({ key }) => (values[key] ?? '') !== (saved[key] ?? ''));
 }
 
-/** Whether a value is given to the server. An empty text, choice or password is one: it replaces what is saved. */
+/**
+ * Whether what is chosen in the dialog is used by the next pages that are opened, saved or not, as long as the home page is not
+ * loaded again. An instance without platforms, such as a competition of the credentials, goes back to what is saved.
+ */
+export const keepsChoices = (scoreboard) => !scoreboard?.instanceOf || usesPlatforms(scoreboard);
+
+/** What was chosen and not saved. `saved` is what the dialog started from. Passwords are only used once they are saved. */
+export function unsavedChoices(options = [], values = {}, saved = {}) {
+	return Object.fromEntries(options.filter((option) => option.type !== 'password' && option.key in values && hasUnsavedChanges([option], values, saved))
+		.map(({ key }) => [key, values[key]]));
+}
+
+/** Whether a value is given to the server. An empty text, choice, password or optional number is one: it replaces what is saved. */
 export function isSent(option, value) {
+	if (option?.type === 'number' && option.optional) return value !== undefined;
 	if (value === undefined || value === null) return false;
 	return value !== '' || Boolean(option && option.type !== 'number');
 }

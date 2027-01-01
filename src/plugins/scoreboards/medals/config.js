@@ -1,4 +1,4 @@
-import { OWLCMS_STYLE_OPTION, owlcmsInstances } from '../../../lib/scoreboard-styles.js';
+import { DISPLAY_OPTIONS, OWLCMS_STYLE_OPTION, owlcmsInstances } from '../../../lib/scoreboard-styles.js';
 
 export default {
 	name: 'Medals',
@@ -36,6 +36,7 @@ export default {
 			type: 'boolean',
 			default: true,
 			description: 'Show the kilograms needed to move up one rank among the medals'
-		}
+		},
+		...DISPLAY_OPTIONS
 	]
 };

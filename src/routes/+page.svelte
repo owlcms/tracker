@@ -11,8 +11,8 @@
   import UploadList from '$lib/components/UploadList.svelte';
   import OrderedList from '$lib/components/OrderedList.svelte';
   import {
-    chosenInstance, copyName, defaultOf, emptyDialogReason, hasPlatformSettings, hasUnsavedChanges, instancesOf, isSent, optionsInDialog, platformsToOpen,
-    removedPlatforms, usesPlatforms
+    chosenInstance, copyName, defaultOf, emptyDialogReason, hasPlatformSettings, hasUnsavedChanges, instancesOf, isSent, keepsChoices, optionsInDialog, platformsToOpen,
+    removedPlatforms, unsavedChoices, usesPlatforms
   } from '$lib/plugin-instances.js';
   import { fillText } from '$lib/home-texts.js';
   import { keepWhileWaiting } from '$lib/home-page-data.js';
@@ -262,6 +262,26 @@
     return `${scoreboard.name} — ${fop ? `${t('Platform')} ${fop}` : t('Tracker.Home.Settings')}`;
   }
 
+  // what is saved, from which the values of scoreboardOptions were made
+  let savedValues = {};
+
+  /** the values for a dialog and its pages: what is saved, with what was chosen since and is not saved */
+  function startValues(scoreboard, fop = '') {
+    const { type } = scoreboard;
+    const saved = getOptionDefaults(scoreboard, fop);
+    const chosen = scoreboard.instanceOf && keepsChoices(scoreboard)
+      ? unsavedChoices(scoreboard.options, scoreboardOptions[type]?.[fop], savedValues[type]?.[fop]) : {};
+    savedValues[type] = { ...savedValues[type], [fop]: saved };
+    return { ...saved, ...chosen };
+  }
+
+  /** an instance can be saved from elsewhere: its card then has the new values, and keeps what was chosen here */
+  function followSaved(scoreboards) {
+    for (const scoreboard of scoreboards || []) {
+      if (!scoreboard.instanceOf || !keepsChoices(scoreboard) || !savedValues[scoreboard.type]) continue;
+      if (hasUnsavedChanges(scoreboard.options || [], getOptionDefaults(scoreboard), savedValues[scoreboard.type][''])) resetToSaved(scoreboard);
+    }
+  }
   // Initialize default options for each scoreboard once the data is available
   let defaultsInitialized = false;
   $: if (!defaultsInitialized && data.scoreboards?.length) {
@@ -270,22 +290,23 @@
     data.scoreboards.forEach((scoreboard) => {
       initialOptions[scoreboard.type] = {};
 
-      initialOptions[scoreboard.type][''] = getOptionDefaults(scoreboard);
+      initialOptions[scoreboard.type][''] = startValues(scoreboard);
 
       data.fops?.forEach((fop) => {
-        initialOptions[scoreboard.type][fop] = getOptionDefaults(scoreboard, fop);
+        initialOptions[scoreboard.type][fop] = startValues(scoreboard, fop);
       });
     });
 
     scoreboardOptions = initialOptions;
     defaultsInitialized = true;
   }
+  $: if (defaultsInitialized) followSaved(data.scoreboards);
   
   async function openOptionsModal(scoreboard, fop) {
     modalGeneration++;
     const optionKey = fop ?? '';
 
-    // the options of an instance are always those that are saved: they can have been changed from elsewhere
+    // the saved options of an instance can have been changed from elsewhere
     if (scoreboard.instanceOf) {
       const generation = modalGeneration;
       await invalidateAll();
@@ -320,11 +341,11 @@
     }
   }
   
-  /** forget what was typed for an instance: its card and its options start from what is saved */
+  /** an instance starts again from what is saved. What was chosen is kept for the next pages, or forgotten: see keepsChoices */
   function resetToSaved(scoreboard) {
     const { [scoreboard.type]: _typed, ...others } = scoreboardOptions;
     const contexts = Object.keys(_typed || {});
-    scoreboardOptions = { ...others, [scoreboard.type]: Object.fromEntries(['', ...contexts].map((fop) => [fop, getOptionDefaults(scoreboard, fop)])) };
+    scoreboardOptions = { ...others, [scoreboard.type]: Object.fromEntries([...new Set(['', ...contexts])].map((fop) => [fop, startValues(scoreboard, fop)])) };
   }
 
   function closeModal() {
@@ -388,6 +409,10 @@
     const result = await callPluginAction(type, 'deleteInstance', '', { optionValues: {} });
     if (!result?.success) return;
     closeModal();
+    // another one can have the same name later
+    const { [type]: _deleted, ...others } = scoreboardOptions;
+    scoreboardOptions = others;
+    delete savedValues[type];
     await invalidateAll();
   }
 
@@ -642,9 +667,10 @@
     };
   });
 
-  /** the address on a card: an instance is opened with what is saved, whatever was typed in its options */
-  function getCardUrl(scoreboard, fop) {
-    if (!scoreboard.instanceOf) return getScoreboardUrl(scoreboard.type, fop);
+  /** the address on a card: with what was chosen in the dialog, unless the plugin only opens what is saved */
+  $: getCardUrl = (scoreboard, fop) => cardUrl(scoreboard, fop, scoreboardOptions);
+  function cardUrl(scoreboard, fop, _options) {
+    if (keepsChoices(scoreboard)) return getScoreboardUrl(scoreboard.type, fop);
     return `/${scoreboard.type}${fop && scoreboard.fopRequired !== false ? `?fop=${encodeURIComponent(fop)}` : ''}`;
   }
 
@@ -669,8 +695,8 @@
       const defaultValue = optionConfig?.default;
       
       // Only include in URL if value is different from default; a field that was emptied is different too
-      if (value !== defaultValue && isSent(optionConfig, value)) {
-        params.append(urlName(key), value);
+      if ((value ?? '') !== (defaultValue ?? '') && isSent(optionConfig, value)) {
+        params.append(urlName(key), value ?? '');
       }
     });
     
@@ -765,7 +791,7 @@
     Object.entries(options).forEach(([key, value]) => {
       const optionConfig = data.scoreboards.find((scoreboard) => scoreboard.type === pluginType)?.options?.find((option) => option.key === key);
       if (isSent(optionConfig, value)) {
-        bodyValues[key] = value;
+        bodyValues[key] = value ?? '';
       }
     });
     
@@ -1482,6 +1508,7 @@
                           bind:value={scoreboardOptions[modalScoreboard.type][modalFop][option.key]}
                           min={option.min}
                           max={option.max}
+                          step={option.step}
                           disabled={isOptionDisabled(option, scoreboardOptions[modalScoreboard.type][modalFop])}
                         />
                       {:else}
