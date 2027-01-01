@@ -3,7 +3,7 @@
 # Plugins are statically bundled via Vite import.meta.glob at build time
 
 # Stage 1: Builder
-FROM node:22-alpine AS builder
+FROM node:26-alpine AS builder
 
 WORKDIR /build
 
@@ -53,7 +53,7 @@ RUN node scripts/generate-version.js && npm run build:bundle
 RUN find build/client -name '*.gz' -delete && find build/client -name '*.br' -delete
 
 # Stage 2: Runtime
-FROM node:22-alpine
+FROM node:26-alpine
 
 WORKDIR /app
 
