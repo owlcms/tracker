@@ -1,7 +1,7 @@
 # Sidecar Tracker and Drop-in Plugins
 
-Status: December 2026. Target: owlcms 70. Steps 1 and 2 of the [order of the work](#order-of-the-work) are implemented. The plugin loader was tried in a scratch copy (see
-[Trial](#trial)). Points marked *proposed*, and the [open points](#open-points), still need a decision.
+Status: January 2027. Target: owlcms 70. Steps 1, 2 and most of step 4 of the [order of the work](#order-of-the-work) are implemented; step 3 and the cloud are not. The
+plugin loader was first tried in a scratch copy (see [Trial](#trial)). Points marked *proposed*, and the [open points](#open-points), still need a decision.
 
 ## Goals
 
@@ -79,6 +79,7 @@ Files that users have today are moved once. The release notes give this table:
 The address of the pages does not change: `/local/<name>.html`. Tracker looks in `cache/`, then in `plugins/pages/`. The
 files that the user uploads to a plugin are in the `files/` folder of its instance, and are at `/local/<plugin>/files/<name>`,
 or `/local/<plugin>/<instance>/files/<name>`.
+The files of the [themes](#themes) are at `/local/css/<theme>/`.
 Nothing else in `plugins/` or `settings/`, and nothing in `cache/plugins/`, can be read at a `/local/` address.
 
 The `img("name")` function of the credential cards is removed, with its folder `local/img`. No standard template uses it.
@@ -123,13 +124,14 @@ the cloud, is built without Jury and Checkpoints: they belong on the computer of
 | Section | Plugins | Position in the sidecar | Position in a separate Tracker |
 |---|---|---|---|
 | Documents | credentials, medal count, referee assignments, books when added | 1 | 4 |
-| Video | celebrations, OBS when added | 2 | 5 |
+| Video | celebrations, attempt bar, lower third, OBS when added | 2 | 5 |
 | Jury | replays | 3 | 6 |
 | Team Scoreboards | team rankings, team scoreboard | 4 | 2 |
-| Standard Scoreboards | standard scoreboard, lifting order, rankings | 5 | 1 |
-| Attempt Information | attempt board, attempt bar, lower third | 6 | 3 |
+| Standard Scoreboards | standard scoreboard, lifting order, rankings, multiple age groups, start list, medals, scoreboard with start list and medals, attempt board | 5 | 1 |
+| Attempt Information | none of the standard ones: for the plugins of the user that are in this section | 6 | 3 |
 | Checkpoints | checkpoints | 7 | 7 |
 
+- A section without a plugin is not shown.
 - Hidden means not listed: the pages still open at their address, and extensions can use them.
 - Users choose the sections to show, in both installations. The choice is kept in `plugins/categories.json`, which wins over
   the table above. The home page has a dialog for it (*proposed*); the file can also be edited.
@@ -164,6 +166,8 @@ The user does not see the template on the home page.
 - A plugin declares `instances: true` in its `config.js`. The addresses are `/<plugin>/<instance>`, such as
   `/credentials/<competition>`. The plugin itself has no page. Two plugins can have instances with the same name. OBS declares
   `instances: 'OBS'` because its code is in a subfolder, and its addresses start with the name of its folder.
+- The seven scoreboards that have themes also declare `instances: true`. They come with an instance for each standard theme
+  (`standardInstances`), which the user does not delete. See [Themes](#themes).
 - The other plugins have a single instance, in `settings/<plugin>/default/`. It is made when something is saved or uploaded, or from the
   `template/` folder of the plugin when there is one. The user does not see the word `default`.
 - An instance has no code, only settings and files. The folders are read again when the home page or a page is opened, so an
@@ -182,6 +186,31 @@ The user does not see the template on the home page.
 - An update of OBS replaces `plugins/OBS/`. The competitions are in `settings/OBS/`, and stay.
 
 Extensions stay as they are for the plugins that others change with code, such as `teams/team-scoreboard`.
+
+## Themes
+
+A theme is how the scoreboards look. As in owlcms, the scoreboards share it. The seven that have themes are the standard scoreboard, the lifting order, the rankings,
+the multiple age groups, the start list, the medals and the attempt board.
+
+owlcms stays as delivered: the customization is done in Tracker. What owlcms has, such as its logos, is used when Tracker has nothing else.
+
+| What | Where |
+|---|---|
+| standard themes: No Grid, Grid, Public, Transparent | in the release, copied from owlcms during development (`npm run owlcms-board`) |
+| style sheets of a theme of the user, or changes to a standard one | `settings/themes/<name>/css/` |
+| logos, backgrounds and videos of a theme | `settings/themes/<name>/assets/` |
+| a style sheet for one scoreboard only | `files/` of its instance |
+
+- **Order.** The file of the instance is used first, then that of `settings/themes/`, then that of the release. Grid is a layer over No Grid, and Transparent over
+  Public, as in owlcms.
+- **Addresses.** They are those of owlcms, `/local/css/<name>/`, so a theme made for owlcms works without changes, except for the pictures that owlcms does not send.
+- **Assets** have the same names in all the themes, such as `logoLeft` and `background`, so that other plugins can use them. `logoLeft`, `logoRight` and
+  `logoFooter` are the logos of owlcms when the theme has none.
+- **Theme or settings.** The colors, pictures and layout are in the theme. The columns, the sizes, the leaders and the records are settings of each instance, and win over the theme.
+- **Copy As New** copies the settings of a scoreboard. The copy has the same theme. **New Theme** makes a theme.
+- Since they are in `settings/`, the themes are kept on updates and included in zips. **Download** of an instance includes its theme.
+
+`docs/plugins/scoreboard-themes.md` describes how to make one. What remains is in the [open points](#open-points).
 
 ## Saved settings
 
@@ -281,7 +310,7 @@ Books and OBS are tested by putting links to their repositories in `owlcms/track
 - **Books are delivered as source,** so that they can be edited on site.
 - **OBS is delivered compiled.** What changes from meet to meet is in the instances, read at run time.
 
-`scripts/compile-plugin.mjs` prepares a compiled plugin. It translates each `page.svelte` to `page.svelte.js`, keeps the other
+`scripts/compile-plugin.mjs` (*not written yet*) prepares a compiled plugin. It translates each `page.svelte` to `page.svelte.js`, keeps the other
 files, and leaves out tests and documentation. It does not hide the rest of the code. `$lib` imports are linked by the loader.
 
 Translated pages depend on the internals of Svelte. A compiled plugin therefore works only with the Svelte version it was
@@ -359,7 +388,7 @@ The sidecar runs next to owlcms in the cloud. These points must be solved:
 | Node | the owlcms image has only Java |
 | Port | only one is open; the sidecar needs a second port or host name |
 | User's plugins | the `local` zip uploaded to owlcms is not for Tracker. Another way to send `tracker/plugins` and `tracker/settings` is needed |
-| Restarts | the disk is lost. `tracker/plugins` and `tracker/settings` must be kept elsewhere. Losing `cache/` does no harm |
+| Restarts | the disk is lost. `tracker/plugins` and `tracker/settings` must be kept elsewhere: see [Persistent files on fly.io](../fly-volume/fly-volume.md). Losing `cache/` does no harm |
 | Memory | the machine has 1 GB, and Java can take 75% of it. The memory used by Tracker has not been measured |
 | PDFs | there is no Chrome |
 
@@ -401,23 +430,37 @@ Not tried: a full session with a real owlcms, a real OBS connection, memory use,
 
 ## Order of the work
 
-1. **Folders.** Fetched resources go to `cache/`. Templates and saved settings are read from `settings/`. The control panel
+1. **Folders** (implemented). Fetched resources go to `cache/`. Templates and saved settings are read from `settings/`. The control panel
    copies `plugins/` and `settings/`.
    *Done when* a template and a setting survive an update, and deleting `cache/` loses nothing after owlcms reconnects.
-2. **Loader,** with source plugins and errors on the home page.
+2. **Loader** (implemented), with source plugins and errors on the home page.
    *Done when* the tests of the trial pass with both books in a released Tracker.
-3. **Compiled plugins:** the script, `plugin.json`, and the changes to OBS.
+3. **Compiled plugins** (not started): the script, `plugin.json`, and the changes to OBS.
    *Done when* a compiled OBS and the extension of a meet run a session with a real OBS.
-4. **Sidecar** in the owlcms zip, started and stopped by the control panel with owlcms.
-   The sections hidden by default, and the choice of sections.
+4. **Sidecar** in the owlcms zip, started and stopped by the control panel with owlcms (implemented).
+   The dialog to choose the sections (not started).
    *Done when* a zip saved with books installs on another computer and prints.
-5. **Cloud.**
+5. **Cloud** (not started).
 
 The folders are defined in `src/lib/server/folders.js`. The extensions that are still
 in `extensions/` are also read, until they are all moved to `plugins/`.
 
-A separate Tracker for owlcms 70 needs a tracker-core release from `dev70`. The sidecar does not.
-
 ## Open points
 
-1. In the cloud, is a second port or host name possible, and how is `tracker/plugins` sent and kept?
+### Themes
+
+1. **Themes in the lists.** Today, a new theme is used by making a copy of each scoreboard and choosing the theme in its settings. *Proposed*: each theme of
+   `settings/themes/` is listed for the seven scoreboards without making copies. Copies remain, for other settings with the same theme.
+2. **New Theme** is in the settings of one scoreboard, although a theme is for all of them. *Proposed*: move it to the bottom of the home page, where other actions for
+   all of Tracker can be added.
+3. **Open Themes Directory**, also at the bottom of the home page (*proposed*). Only when the browser is on the computer of Tracker: elsewhere the folder cannot be opened.
+4. **Upload and download of themes**, for a Tracker on another computer or in the cloud. They must ask for the control panel token, which Tracker
+   [does not receive](../fly-volume/fly-volume.md#control-panel-token). Nothing is done before that.
+5. **Import from owlcms.** The folder is copied by hand. An action for it is not planned for now.
+6. **Theme in Stream Control and Celebrations.** They could use the assets of a theme. In Stream Control, each competition has a copy of the standard graphics: one that the
+   user did not change must not hide that of the theme.
+
+### Others
+
+7. In the cloud, is a second port or host name possible for the sidecar? How its files are kept is in [Persistent files on fly.io](../fly-volume/fly-volume.md).
+8. The points marked *proposed* above: the dialog for the sections, `plugin.json`, `reload: 'restart'`, and zips without the competition data.
