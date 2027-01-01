@@ -23,12 +23,18 @@ A theme is a folder that all the scoreboards share, as in OWLCMS. Yours are in `
 | `settings/themes/<name>/css/` | the style sheets |
 | `settings/themes/<name>/assets/` | the logos, the backgrounds and the videos |
 
-1. On the home page, open the settings of a scoreboard to start from, such as **Rankings**, **Public**.
-2. Choose **Copy As New**, and type a name, such as *Main Hall*. The copy has its own address, such as `/rankings/main-hall`, and its own settings.
-3. In the settings of the copy, choose **New Theme** next to the list of themes, and type a name, such as *Blue*. Then choose **Save**.
+1. On the home page, open the **Standard Scoreboards** section. At the bottom, choose **New Theme**.
+2. Type a name, such as *Blue*, and select the theme to start from, such as **Public**.
 
-*Blue* is now in the list of themes of all the scoreboards and of the attempt board, in the copies that you make. Its style sheets are in `settings/themes/Blue/css/`. What you
-change there changes all the scoreboards that have this theme. An open page uses the changes at its next update.
+*Blue* is now in the list of each scoreboard and of the attempt board, after the themes that come with Tracker. Its addresses are `/rankings/blue`, `/medals/blue` and so on. Each
+scoreboard has its own settings for it, which start as those of the theme that you started from.
+
+The style sheets are in `settings/themes/Blue/css/`. What you change there changes all the scoreboards that have this theme. An open page uses the changes at its next update.
+
+**Open Themes Directory**, next to **New Theme**, opens `settings/themes/`. It is only there when the browser is on the computer of Tracker. A folder that you add is a
+theme as soon as the home page is opened again.
+
+To have other settings with the same theme, such as other columns in another room, use **Copy As New** in the settings of the scoreboard. The copy has its own name and address.
 
 Each style sheet starts with the import of the same one of the theme that you started from. Keep this line first, and add what is different after it:
 
@@ -41,7 +47,7 @@ Each style sheet starts with the import of the same one of the theme that you st
 ```
 
 A style sheet that is not in the folder is that of the theme that you started from, so you can delete those that you do not change.
-To delete a theme, delete its folder. The scoreboards that still have it are shown in **No Grid**.
+To delete a theme, delete its folder. It is then no longer in the lists. The settings that you saved for it stay, and are shown in **No Grid** until you delete them.
 
 ### Logos, backgrounds and videos
 

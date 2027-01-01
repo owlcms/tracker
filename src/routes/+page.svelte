@@ -847,8 +847,46 @@
     }
   }
 
+  // New Theme: its dialog, with the name and the theme to start from; null when it is closed
+  let newTheme = null;
+
+  function openNewTheme() {
+    newTheme = { name: '', theme: data.themes[0].value };
+  }
+
+  /** the actions on the themes, which all the scoreboards share */
+  async function callThemeAction(action, values = {}) {
+    let result;
+    try {
+      const response = await fetch('/api/themes', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-tracker-language': data.language },
+        body: JSON.stringify({ ...values, action })
+      });
+      result = await response.json();
+    } catch (error) {
+      result = { success: false, message: t('Tracker.Home.ErrorMessage', error.message) };
+    }
+    if (result.success) showToast(result.message, 'success', 8000);
+    else showToast(result.message || t('Tracker.Home.ActionFailed'), 'error', 8000);
+    return result;
+  }
+
+  async function createTheme() {
+    const result = await callThemeAction('create', newTheme);
+    if (!result.success) return;
+    newTheme = null;
+    // it is now in the list of each scoreboard
+    await invalidateAll();
+  }
+
+  function focusOnOpen(element) {
+    element.focus();
+  }
+
   function handleWindowKeydown(event) {
     if (event.key !== 'Escape') return;
+    newTheme = null;
     if (showModal) {
       closeModal();
     }
@@ -1256,12 +1294,50 @@
                 {/if}
               {/each}
             </div>
+            <!-- the themes are for all the scoreboards of this section -->
+            {#if section.category === 'standard'}
+              <div class="section-actions">
+                <button type="button" class="lumo-btn lumo-btn-secondary" on:click={openNewTheme}>{t('Tracker.Option.action.createTheme')}</button>
+                {#if data.canOpenFolders}
+                  <button type="button" class="lumo-btn lumo-btn-secondary" on:click={() => callThemeAction('openFolder')}>{t('Tracker.Home.OpenThemes')}</button>
+                {/if}
+              </div>
+            {/if}
           {/if}
         </section>
       {/each}
     </div>
     {/if}
   </main>
+
+  {#if newTheme}
+    <div class="lumo-dialog-backdrop">
+      <div class="lumo-dialog lumo-dialog-sm" role="dialog" aria-modal="true" aria-labelledby="new-theme-title">
+        <div class="lumo-dialog-header">
+          <h3 id="new-theme-title" class="lumo-dialog-title">{t('Tracker.Option.action.createTheme')}</h3>
+        </div>
+        <form id="new-theme-form" class="lumo-dialog-body new-theme" on:submit|preventDefault={createTheme}>
+          <div class="lumo-field">
+            <label for="new-theme-name">{t('Tracker.Option.action.createTheme.prompt')}</label>
+            <input id="new-theme-name" type="text" required maxlength="80" bind:value={newTheme.name} use:focusOnOpen />
+          </div>
+          <div class="lumo-field">
+            <label for="new-theme-start">{t('Tracker.Home.ThemeStart')}</label>
+            <select id="new-theme-start" bind:value={newTheme.theme}>
+              {#each data.themes as theme (theme.value)}
+                <option value={theme.value}>{theme.label}</option>
+              {/each}
+            </select>
+            <p class="lumo-field-helper">{t('Tracker.Option.action.createTheme.help')}</p>
+          </div>
+        </form>
+        <div class="lumo-dialog-footer">
+          <button type="button" class="lumo-btn lumo-btn-tertiary" on:click={() => { newTheme = null; }}>{t('Cancel')}</button>
+          <button type="submit" form="new-theme-form" class="lumo-btn lumo-btn-primary">{t('Add')}</button>
+        </div>
+      </div>
+    </div>
+  {/if}
 
   <!-- Options Modal -->
   {#if showModal && modalScoreboard}
@@ -1693,6 +1769,19 @@
   }
 
   .categories-stack {
+    display: flex;
+    flex-direction: column;
+    gap: var(--lumo-space-m);
+  }
+
+  .section-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--lumo-space-s);
+    padding: 0 var(--lumo-space-l) var(--lumo-space-l);
+  }
+
+  .new-theme {
     display: flex;
     flex-direction: column;
     gap: var(--lumo-space-m);

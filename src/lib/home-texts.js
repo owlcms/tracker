@@ -66,6 +66,12 @@ export const HOME_TEXTS = {
 	'Tracker.Home.Remove': 'Remove {0}',
 	'Tracker.Home.ChooseItem': 'Choose an item…',
 	'Tracker.Home.InvalidList': 'Invalid {0}: {1}',
+	// the themes, at the bottom of the standard scoreboards
+	'Tracker.Option.action.createTheme': 'New Theme',
+	'Tracker.Option.action.createTheme.prompt': 'Name of the new theme:',
+	'Tracker.Option.action.createTheme.help': 'Make a theme of your own, which starts the same as the one selected. All the scoreboards can use it.',
+	'Tracker.Home.ThemeStart': 'Start from',
+	'Tracker.Home.OpenThemes': 'Open Themes Directory',
 	// what the notifications say
 	'Tracker.Home.ActionDone': 'Done',
 	'Tracker.Home.ActionFailed': 'This could not be done',

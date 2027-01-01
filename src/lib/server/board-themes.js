@@ -171,6 +171,28 @@ logoCeremonies, logoFooter, background, sponsorsFooter, sponsorsFull, welcome, c
 When logoLeft, logoRight or logoFooter is not here, it is header_left, header_right or footer_left of local/logos in OWLCMS.
 `;
 
+/** What is in the folder of the themes, for a user who opens it */
+const FOLDER_README = `# The themes of the scoreboards
+
+Each folder here is a theme, and is in the list of all the scoreboards, under its name. New Theme, under the Standard
+Scoreboards on the home page of the tracker, makes one. To delete a theme, delete its folder.
+
+- <name>/css/ has its style sheets.
+- <name>/assets/ has its logos, backgrounds and videos.
+
+A theme made for OWLCMS can be used: copy its folder from local/css, and name it css. For example, local/css/myTheme becomes myTheme/css here.
+
+See https://github.com/owlcms/tracker/blob/main/docs/plugins/scoreboard-themes.md
+`;
+
+/** The folder of the themes, which is created with an explanation when there is none yet. */
+export function preparedThemesFolder() {
+	const file = join(themesFolder(), 'README.md');
+	mkdirSync(themesFolder(), { recursive: true });
+	if (!existsSync(file)) writeFileSync(file, FOLDER_README);
+	return themesFolder();
+}
+
 /**
  * Make a theme of the user. From one that comes with the tracker, it has style sheets that only import those of that theme, so
  * that it follows the next versions of the tracker; from another theme of the user, it has the same files.

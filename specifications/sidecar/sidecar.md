@@ -167,7 +167,7 @@ The user does not see the template on the home page.
   `/credentials/<competition>`. The plugin itself has no page. Two plugins can have instances with the same name. OBS declares
   `instances: 'OBS'` because its code is in a subfolder, and its addresses start with the name of its folder.
 - The seven scoreboards that have themes also declare `instances: true`. They come with an instance for each standard theme
-  (`standardInstances`), which the user does not delete. See [Themes](#themes).
+  (`standardInstances`), then one for each theme of the user (`theme-instances.js`). The user does not delete them. See [Themes](#themes).
 - The other plugins have a single instance, in `settings/<plugin>/default/`. It is made when something is saved or uploaded, or from the
   `template/` folder of the plugin when there is one. The user does not see the word `default`.
 - An instance has no code, only settings and files. The folders are read again when the home page or a page is opened, so an
@@ -207,7 +207,11 @@ owlcms stays as delivered: the customization is done in Tracker. What owlcms has
 - **Assets** have the same names in all the themes, such as `logoLeft` and `background`, so that other plugins can use them. `logoLeft`, `logoRight` and
   `logoFooter` are the logos of owlcms when the theme has none.
 - **Theme or settings.** The colors, pictures and layout are in the theme. The columns, the sizes, the leaders and the records are settings of each instance, and win over the theme.
-- **Copy As New** copies the settings of a scoreboard. The copy has the same theme. **New Theme** makes a theme.
+- **In the lists.** Each folder of `settings/themes/` that has a `css` folder is listed for the seven scoreboards, such as `/rankings/blue` for *Blue*. An instance that the user made
+  with the name of the theme is used for it; if it has another theme, it stays as it is, and the theme is not listed for that scoreboard.
+- **Copy As New** copies the settings of a scoreboard. The copy has the same theme.
+- **New Theme**, at the bottom of the Standard Scoreboards section, makes a theme. **Open Themes Directory** opens `settings/themes/`. It is only shown when the browser is on the computer of Tracker:
+  elsewhere the folder cannot be opened.
 - Since they are in `settings/`, the themes are kept on updates and included in zips. **Download** of an instance includes its theme.
 
 `docs/plugins/scoreboard-themes.md` describes how to make one. What remains is in the [open points](#open-points).
@@ -449,18 +453,14 @@ in `extensions/` are also read, until they are all moved to `plugins/`.
 
 ### Themes
 
-1. **Themes in the lists.** Today, a new theme is used by making a copy of each scoreboard and choosing the theme in its settings. *Proposed*: each theme of
-   `settings/themes/` is listed for the seven scoreboards without making copies. Copies remain, for other settings with the same theme.
-2. **New Theme** is in the settings of one scoreboard, although a theme is for all of them. *Proposed*: move it to the bottom of the home page, where other actions for
-   all of Tracker can be added.
-3. **Open Themes Directory**, also at the bottom of the home page (*proposed*). Only when the browser is on the computer of Tracker: elsewhere the folder cannot be opened.
-4. **Upload and download of themes**, for a Tracker on another computer or in the cloud. They must ask for the control panel token, which Tracker
+1. **Upload and download of themes**, for a Tracker on another computer or in the cloud. They must ask for the control panel token, which Tracker
    [does not receive](../fly-volume/fly-volume.md#control-panel-token). Nothing is done before that.
-5. **Import from owlcms.** The folder is copied by hand. An action for it is not planned for now.
-6. **Theme in Stream Control and Celebrations.** They could use the assets of a theme. In Stream Control, each competition has a copy of the standard graphics: one that the
+2. **Import from owlcms.** The folder is copied by hand. An action for it is not planned for now.
+3. **Theme in Stream Control and Celebrations.** They could use the assets of a theme. The buttons for the themes are then no longer only for the standard scoreboards, and need
+   another place on the home page. In Stream Control, each competition has a copy of the standard graphics: one that the
    user did not change must not hide that of the theme.
 
 ### Others
 
-7. In the cloud, is a second port or host name possible for the sidecar? How its files are kept is in [Persistent files on fly.io](../fly-volume/fly-volume.md).
-8. The points marked *proposed* above: the dialog for the sections, `plugin.json`, `reload: 'restart'`, and zips without the competition data.
+4. In the cloud, is a second port or host name possible for the sidecar? How its files are kept is in [Persistent files on fly.io](../fly-volume/fly-volume.md).
+5. The points marked *proposed* above: the dialog for the sections, `plugin.json`, `reload: 'restart'`, and zips without the competition data.

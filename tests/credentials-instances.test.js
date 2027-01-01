@@ -45,7 +45,7 @@ afterAll(() => {
 });
 
 const run = (type, action, options = {}) => registry.getScoreboard(type).handleAction({ action, options });
-const get = (name, type = CUP) => route.GET({ params: { plugin: type, file: name }, request: new Request('http://localhost/') });
+const get = (name, type = CUP) => route.GET({ params: { plugin: type, file: name }, request: new Request('http://localhost/'), getClientAddress: () => '127.0.0.1' });
 const saved = (type, key) => registry.getScoreboard(type).config.options.find((option) => option.key === key).default;
 
 /** an action as the home page sends it */

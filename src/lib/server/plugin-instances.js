@@ -10,7 +10,7 @@
  * in an instance.
  *
  * A plugin with instances can come with some, in `standardInstances`. They are there without a folder, which is created when
- * something is saved, and they cannot be deleted.
+ * something is saved, and they cannot be deleted. The scoreboards also have one for each theme of the user: see theme-instances.js.
  */
 
 import AdmZip from 'adm-zip';
@@ -74,7 +74,8 @@ const settingsOf = (folder) => {
  * The instances of a plugin: those that come with it, in the order of its config.js, then those that the user made. The
  * signature changes when the settings of an instance do.
  * @param {string} plugin
- * @param {Array<{ folder: string, name: string }>} [standard] the instances that come with the plugin
+ * @param {Array<{ folder: string, name: string, version?: string }>} [standard] the instances that come with the plugin. The
+ * version changes when what is declared does.
  * @returns {Array<{ folderName: string, folder: string, name: string, signature: string, standard?: object, error?: string }>}
  */
 export function listInstances(plugin, standard = []) {
@@ -83,7 +84,7 @@ export function listInstances(plugin, standard = []) {
 		...standard.map((declared) => {
 			const folder = join(settingsFolder(), plugin, declared.folder);
 			const own = saved.find(({ folderName }) => folderName === declared.folder);
-			return { folderName: declared.folder, folder, signature: folder, ...own, name: declared.name, standard: declared };
+			return { folderName: declared.folder, folder, ...own, signature: `${own?.signature || folder}|${declared.version || ''}`, name: declared.name, standard: declared };
 		}),
 		...saved.filter(({ folderName }) => !standard.some(({ folder }) => folder === folderName))
 	];
@@ -106,6 +107,15 @@ function savedInstances(plugin) {
 			return { ...instance, error: `${SETTINGS_FILE} cannot be read: ${error.message}` };
 		}
 	});
+}
+
+/** What is saved for an option of an instance, or undefined when there is nothing, or when its settings cannot be read */
+export function savedValue(plugin, folderName, key) {
+	try {
+		return readSettings(settingsOf(join(settingsFolder(), plugin, folderName))).options.find((option) => option.key === key)?.default;
+	} catch {
+		return undefined;
+	}
 }
 
 /** The files in a folder, to copy them: [{ name, content }] */

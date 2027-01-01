@@ -209,7 +209,7 @@ describe('the instance given to the functions of a plugin', () => {
 		const { competitionHub } = await import('$lib/server/competition-hub.js');
 		const ageGroup = (championshipName, active = true) => ({ championshipName, active });
 		const state = vi.spyOn(competitionHub, 'getDatabaseState').mockReturnValue({ ageGroups: [ageGroup('U15'), ageGroup('Senior'), ageGroup('U15'), ageGroup('Masters', false)] });
-		const page = await home({ url: new URL('http://localhost/'), cookies: { get: () => undefined }, request: new Request('http://localhost/') });
+		const page = await home({ url: new URL('http://localhost/'), cookies: { get: () => undefined }, request: new Request('http://localhost/'), getClientAddress: () => '127.0.0.1' });
 		state.mockRestore();
 		expect(page.scoreboards.find((scoreboard) => scoreboard.type === 'book').options[0].options).toEqual(['U15', 'Senior']);
 	});
@@ -220,7 +220,7 @@ describe('the instance given to the functions of a plugin', () => {
 		await registry.refreshDropins();
 		const { load } = await import('../src/routes/[...plugin=plugin]/+page.server.js');
 		const { load: home } = await import('../src/routes/+page.server.js');
-		const pages = [await load({ params: { plugin: 'book' }, url: new URL('http://localhost/book?fop=A') }), await home({ url: new URL('http://localhost/'), cookies: { get: () => undefined }, request: new Request('http://localhost/') })];
+		const pages = [await load({ params: { plugin: 'book' }, url: new URL('http://localhost/book?fop=A') }), await home({ url: new URL('http://localhost/'), cookies: { get: () => undefined }, request: new Request('http://localhost/'), getClientAddress: () => '127.0.0.1' })];
 		for (const page of pages) expect(JSON.stringify(page)).not.toContain(JSON.stringify(tracker).slice(1, -1));
 	});
 });
@@ -353,7 +353,7 @@ describe('an option with an upload', () => {
 		expect(readFileSync(join(files, 'a.PNG'), 'utf8')).toBe('png');
 		const { GET } = await import('../src/routes/local/[...plugin]/files/[file]/+server.js');
 		for (const plugin of ['board', 'board/more']) {
-			expect((await GET({ params: { plugin, file: 'a.PNG' }, request: new Request('http://localhost/') })).status, plugin).toBe(200);
+			expect((await GET({ params: { plugin, file: 'a.PNG' }, request: new Request('http://localhost/'), getClientAddress: () => '127.0.0.1' })).status, plugin).toBe(200);
 		}
 	});
 

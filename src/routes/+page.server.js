@@ -1,6 +1,8 @@
 import { owlcmsPlatforms, scoreboardRegistry } from '$lib/server/scoreboard-registry.js';
 import { competitionHub } from '$lib/server/competition-hub.js';
-import { withCustomThemes } from '$lib/server/board-themes.js';
+import { customThemes, withCustomThemes } from '$lib/server/board-themes.js';
+import { isFromThisComputer } from '$lib/server/open-file.js';
+import { OWLCMS_THEME_OPTION } from '$lib/scoreboard-themes.js';
 import { withUploadButton } from '$lib/plugin-upload.js';
 import { activeChampionshipNames } from '$lib/server/championships.js';
 import { isBuiltInTracker, loadLandingPageCategories } from '$lib/server/landing-page-categories.js';
@@ -14,7 +16,7 @@ import versionInfo from '$lib/server/version.json';
 /**
  * Landing page - discovers available scoreboards and FOPs
  */
-export async function load({ url, cookies, request }) {
+export async function load({ url, cookies, request, getClientAddress }) {
 	const language = homePageLanguage({
 		requested: languageIn(url.searchParams),
 		saved: cookies.get(LANGUAGE_COOKIE),
@@ -43,9 +45,9 @@ export async function load({ url, cookies, request }) {
 			// an instance has the name given by the user, and the name of the plugin that it is for
 			const card = sb.config.instanceOf && scoreboardRegistry.getScoreboard(sb.config.instanceOf);
 			const texts = textsOf(card || sb);
-			// one that comes with the plugin has a name to translate
+			// one that comes with the plugin has a name to translate; that of a theme of the user is as typed
 			const standardInstance = sb.config.standardInstance || null;
-			const instanceName = standardInstance
+			const instanceName = standardInstance && !sb.config.ofTheme
 				? translatedText(sb.config.instanceName, language, sb.translations)
 				: sb.config.instanceName || null;
 
@@ -58,7 +60,7 @@ export async function load({ url, cookies, request }) {
 				hasInstances: Boolean(sb.config.instances), // One card, with a choice of settings
 				instanceOf: sb.config.instanceOf || null, // The type of the card that this instance is on
 				instanceName,
-				standardInstance, // 1, 2... for those that come with the plugin: they are first, and cannot be deleted
+				standardInstance, // 1, 2... for those that come with the plugin or with a theme: they are first, and cannot be deleted
 				order: sb.config.order || 999,
 				fopRequired: sb.config.fopRequired !== false, // Default to true if not specified
 				standalone: sb.config.standalone || false, // Plugin works without OWLCMS data
@@ -158,8 +160,16 @@ export async function load({ url, cookies, request }) {
 		}
 	}
 
+	// the themes that a new one can start from
+	const themes = [
+		...OWLCMS_THEME_OPTION.options.map((theme) => ({ value: theme, label: translatedText(OWLCMS_THEME_OPTION.choiceLabels[theme], language) })),
+		...customThemes().map((theme) => ({ value: theme, label: theme }))
+	];
+
 	return {
 		scoreboards,
+		themes,
+		canOpenFolders: isFromThisComputer({ request, getClientAddress }),
 		dropinProblems: scoreboardRegistry.getDropinProblems(),
 		landingPageCategories,
 		fops: availableFOPs,

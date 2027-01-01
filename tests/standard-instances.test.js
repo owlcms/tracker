@@ -7,6 +7,10 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 // Vitest does not let its modules use the import of Node
 vi.mock('../src/lib/server/native-import.js', () => ({ importFile: (address) => import(/* @vite-ignore */ address) }));
 
+// nothing is opened on this computer by the tests
+const opened = vi.hoisted(() => []);
+vi.mock('../src/lib/server/open-file.js', async (original) => ({ ...(await original()), openWithDefaultApplication: async (path) => { opened.push(path); } }));
+
 // a tracker of its own: the user's settings are found from the current folder
 const before = process.cwd();
 const tracker = realpathSync(mkdtempSync(join(tmpdir(), 'tracker-standard-instances-')));
@@ -33,6 +37,12 @@ beforeEach(async () => {
 const send = async (plugin, action, values = {}) => {
 	const url = new URL(`http://tracker.test/api/plugin-action?${new URLSearchParams({ plugin, action })}`);
 	return (await actions.POST({ url, request: new Request(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(values) }) })).json();
+};
+const sendThemes = async (values, { address = '127.0.0.1', headers = {} } = {}) => {
+	const { POST } = await import('../src/routes/api/themes/+server.js');
+	const request = new Request('http://tracker.test/api/themes', { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(values) });
+	const answer = await POST({ request, getClientAddress: () => address });
+	return { status: answer.status, ...(await answer.json()) };
 };
 const option = (type, key) => registry.getScoreboard(type).config.options.find((candidate) => candidate.key === key);
 
@@ -171,17 +181,17 @@ describe('the themes of the scoreboards', () => {
 	});
 
 	it('can be made by the user, from the one that is selected', async () => {
-		await send('rankings/public', 'copyInstance', { instanceName: 'Hall' });
-		expect(await send('rankings/hall', 'createTheme', { themeName: 'paPublic', theme: 'public' })).toMatchObject({ success: true, optionValues: { theme: 'paPublic' } });
+		expect(await sendThemes({ action: 'create', name: 'paPublic', theme: 'public' })).toMatchObject({ success: true, name: 'paPublic' });
 		expect(readFileSync(join(folder, 'paPublic/css/colors.css'), 'utf8')).toMatch(/^@import "\.\.\/public\/colors\.css";/);
 		// those that import the others are left to the theme that it is made from, and have its changes
 		expect(readdirSync(join(folder, 'paPublic/css'))).toEqual(expect.not.arrayContaining(['resultsMulti.css', 'startListCustomization.css', 'resultsMedalsCustomization.css']));
 		expect(await text('paPublic', 'startListCustomization.css')).toMatch(/^.*\n?@import "resultsCustomization\.css/);
 		expect(themes.customThemes()).toEqual(['paPublic']);
 		expect(themes.baseTheme('paPublic')).toBe('public');
-		for (const themeName of ['papublic', 'Public', 'responsive', '', '../x', 'a.b']) expect((await send('rankings/hall', 'createTheme', { themeName, theme: 'public' })).success).toBe(false);
-		expect((await send('rankings/hall', 'createTheme', { themeName: 'other', theme: 'responsive' })).success).toBe(false);
-		expect((await send('credentials', 'createTheme', { themeName: 'other', theme: 'public' })).success).toBe(false);
+		// the last ones have the address of another one
+		for (const name of ['papublic', 'Public', 'responsive', '', undefined, '../x', 'a.b', 'default', 'paPublic -']) expect((await sendThemes({ action: 'create', name, theme: 'public' })).success).toBe(false);
+		// a page of another site cannot send JSON
+		expect((await sendThemes({ action: 'create', name: 'other', theme: 'public' }, { headers: { 'content-type': 'text/plain' } })).status).toBe(415);
 		expect(readdirSync(folder)).toEqual(['paPublic']);
 	});
 
@@ -207,6 +217,85 @@ describe('the themes of the scoreboards', () => {
 		expect(offered.find(({ key }) => key === 'theme').options).toEqual(['responsive', 'nogrid', 'grid', 'public', 'transparent', 'paPublic']);
 		expect(offered.find(({ key }) => key === 'fontSize').visibleWhen.theme).toContain('paPublic');
 		expect(options.find(({ key }) => key === 'theme').options).not.toContain('paPublic');
+	});
+
+	it('are in the list of each scoreboard, without copies', async () => {
+		write('paPublic/css/colors.css', '@import "../public/colors.css";');
+		write('assets only/assets/logoLeft.svg', '<svg/>');
+		await registry.refreshDropins();
+		const plugins = ['start-order', 'lifting-order', 'rankings', 'multi-age-groups', 'start-list', 'medals', 'attempt-board'];
+		for (const plugin of plugins) {
+			const { config } = registry.getScoreboard(`${plugin}/papublic`);
+			expect(config).toMatchObject({ instanceName: 'paPublic', ofTheme: true });
+			expect(config.standardInstance).toBeGreaterThan(registry.getScoreboard(`${plugin}/transparent`).config.standardInstance);
+			expect(option(`${plugin}/papublic`, 'theme')).toMatchObject({ default: 'paPublic', hidden: true });
+			expect(registry.getScoreboard(`${plugin}/assets-only`)).toBeUndefined();
+			expect(existsSync(join(tracker, 'settings', plugin))).toBe(false);
+		}
+		expect(registry.getScoreboard('credentials/papublic')).toBeUndefined();
+		// with the same options as the theme that it is made from
+		expect(option('rankings/papublic', 'showCurrentAttempt').default).toBe(false);
+		write('paPublic/css/colors.css', '@import "../nogrid/colors.css";');
+		await registry.refreshDropins();
+		expect(option('rankings/papublic', 'showCurrentAttempt').default).toBe(true);
+		// the address of a plugin is still that of its first instance
+		expect(registry.pageType('rankings')).toBe('rankings/default');
+		rmSync(join(folder, 'paPublic'), { recursive: true });
+		await registry.refreshDropins();
+		for (const plugin of plugins) expect(registry.getScoreboard(`${plugin}/papublic`)).toBeUndefined();
+	});
+
+	it('have settings in each list, which stay when the theme is deleted', async () => {
+		write('paPublic/css/colors.css', '');
+		await registry.refreshDropins();
+		expect((await send('rankings/papublic', 'saveOptions', { showLeaders: true, theme: 'paPublic' })).success).toBe(true);
+		expect(option('rankings/papublic', 'showLeaders').default).toBe(true);
+		expect((await send('rankings/papublic', 'deleteInstance')).success).toBe(false);
+		expect((await send('rankings', 'createInstance', { instanceName: 'paPublic' })).success).toBe(false);
+		expect((await send('medals', 'createInstance', { instanceName: 'paPublic' })).success).toBe(false);
+		rmSync(join(folder, 'paPublic'), { recursive: true });
+		await registry.refreshDropins();
+		expect(option('rankings/papublic', 'showLeaders').default).toBe(true);
+		expect((await send('rankings/papublic', 'deleteInstance')).success).toBe(true);
+	});
+
+	it('use the copies that were made for them, and leave those that have another theme', async () => {
+		await send('rankings/public', 'copyInstance', { instanceName: 'paPublic', theme: 'paPublic', showLeaders: true });
+		await send('medals/public', 'copyInstance', { instanceName: 'paPublic', theme: 'grid' });
+		expect(registry.getScoreboard('rankings/papublic').config.ofTheme).toBeUndefined();
+		write('paPublic/css/colors.css', '');
+		await registry.refreshDropins();
+		expect(registry.getScoreboard('rankings/papublic').config.ofTheme).toBe(true);
+		expect(option('rankings/papublic', 'showLeaders').default).toBe(true);
+		expect(registry.getScoreboard('medals/papublic').config.ofTheme).toBeUndefined();
+		expect(option('medals/papublic', 'theme').default).toBe('grid');
+	});
+
+	it('say when two have the same address', async () => {
+		write('pa TV/css/colors.css', '');
+		write('pa-TV/css/colors.css', '');
+		write('default/css/colors.css', '');
+		await registry.refreshDropins();
+		expect(registry.getDropinProblems().map(({ plugin }) => plugin).sort()).toEqual(['settings/themes/default', 'settings/themes/pa-TV']);
+		expect(option('rankings/default', 'theme').default).toBe('responsive');
+	});
+
+	it('have a folder that can be opened from the computer of the tracker only', async () => {
+		const { networkInterfaces } = await import('node:os');
+		const own = Object.values(networkInterfaces()).flat().find(({ family, internal }) => family === 'IPv4' && !internal)?.address;
+		for (const from of [{ address: '192.0.2.7' }, { headers: { 'x-forwarded-for': '192.0.2.7' } }]) expect((await sendThemes({ action: 'openFolder' }, from)).status).toBe(403);
+		vi.stubEnv('FLY_APP_NAME', 'tracker');
+		expect((await sendThemes({ action: 'openFolder' })).status).toBe(403);
+		vi.unstubAllEnvs();
+		expect(opened).toEqual([]);
+		for (const address of ['127.0.0.1', '::1', '::ffff:127.0.0.1', own].filter(Boolean)) expect(await sendThemes({ action: 'openFolder' }, { address })).toMatchObject({ success: true });
+		expect(new Set(opened)).toEqual(new Set([folder]));
+		expect(readFileSync(join(folder, 'README.md'), 'utf8')).toMatch('local/css/myTheme becomes myTheme/css');
+		expect(themes.customThemes()).toEqual([]);
+		// what the user writes there stays
+		writeFileSync(join(folder, 'README.md'), 'ours');
+		await sendThemes({ action: 'openFolder' });
+		expect(readFileSync(join(folder, 'README.md'), 'utf8')).toBe('ours');
 	});
 
 	it('have addresses that change when a file does', () => {

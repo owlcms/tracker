@@ -13,14 +13,8 @@ export const isOwlcmsTheme = (theme) => OWLCMS_THEMES.includes(theme);
 /** whether a theme is for the boards of OWLCMS: those of OWLCMS, and those of the user. See server/board-themes.js */
 export const isBoardTheme = (theme) => Boolean(theme) && theme !== 'responsive';
 
-/** the user can add themes, which are then in the list */
-const WITH_CUSTOM_THEMES = {
-	customThemes: true,
-	actions: [{
-		action: 'createTheme', label: 'New Theme', title: 'Make a theme of your own, which starts the same as the one selected. All the scoreboards can use it.',
-		prompt: { key: 'themeName', question: 'Name of the new theme:' }
-	}]
-};
+/** the user can add themes, which are then in the list, and have an instance of each scoreboard: see server/theme-instances.js */
+const WITH_CUSTOM_THEMES = { customThemes: true };
 
 /** the options that go with the themes, for the config.js of a scoreboard */
 export const THEME_OPTIONS = [

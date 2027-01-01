@@ -22,6 +22,7 @@
 
 import { messageText } from '../message-texts.js';
 import { filesOfTheme } from './board-themes.js';
+import { themeInstancesOf } from './theme-instances.js';
 import { bumpCacheEpoch } from './cache-epoch.js';
 import { competitionHub } from './competition-hub.js';
 import { userPluginPath } from './folders.js';
@@ -432,7 +433,14 @@ class ScoreboardRegistry {
 		const present = new Set();
 		for (const core of this.getAllScoreboards().filter(({ config }) => config?.instances)) {
 			const plugin = instancesNameOf(core);
-			for (const { folderName, folder, name, signature, error, standard } of listInstances(plugin, standardInstancesOf(core))) {
+			const themes = themeInstancesOf(plugin, core.config);
+			for (const { theme, message } of themes.refused) {
+				const problem = { plugin: `settings/themes/${theme}`, message };
+				// the same for all the scoreboards
+				if (!this.refusedInstances.some((other) => other.plugin === problem.plugin)) this.refusedInstances.push(problem);
+			}
+			const declared = [...standardInstancesOf(core), ...themes.instances];
+			for (const { folderName, folder, name, signature, error, standard } of listInstances(plugin, declared)) {
 				const type = `${plugin}/${folderName}`;
 				if (error) {
 					this.refusedInstances.push({ plugin: `settings/${type}`, message: error });
@@ -447,7 +455,7 @@ class ScoreboardRegistry {
 					helpersModule: null,
 					configModule: { default: {
 						name: `${name} - ${core.config.name}`, instanceOf: core.type, instanceName: name, delegateTo: core.pluginPath,
-						...(standard ? { standardInstance: standardInstancesOf(core).indexOf(standard) + 1, options: standard.options } : {})
+						...(standard ? { standardInstance: declared.indexOf(standard) + 1, ofTheme: Boolean(standard.ofTheme), options: standard.options } : {})
 					} }
 				});
 				this.instanceSignatures.set(type, signature);
@@ -495,7 +503,7 @@ class ScoreboardRegistry {
 	async deleteInstance(type) {
 		const source = this.instanceAt(type);
 		if (!source) return { success: false, message: `${type} is not an instance` };
-		if (source.config.standardInstance) return { success: false, message: `${type} comes with the plugin and cannot be deleted` };
+		if (source.config.standardInstance) return { success: false, message: `${type} comes with ${source.config.ofTheme ? 'its theme' : 'the plugin'} and cannot be deleted` };
 		const result = deleteInstance(source.instance);
 		if (result.success) await this.refreshDropins();
 		return result;
@@ -517,7 +525,7 @@ class ScoreboardRegistry {
 
 	/** the folder names that a new instance cannot have, whether or not something was saved there */
 	reservedNames(core) {
-		return standardInstancesOf(core).map(({ folder }) => folder);
+		return [...standardInstancesOf(core), ...themeInstancesOf(instancesNameOf(core), core.config).instances].map(({ folder }) => folder);
 	}
 
 	/**

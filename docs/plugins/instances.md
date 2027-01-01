@@ -65,6 +65,7 @@ options: [
 - The address of the plugin is that of the first one: `/rankings` is `/rankings/default`. With `default` as its `folder`, a plugin that had no instances
   keeps its address and its saved settings.
 - The settings folder is created when something is saved.
+- The standard scoreboards also have one for each theme that the user makes, after these. See [Changing the theme of a scoreboard](scoreboard-themes.md).
 
 ## Settings of each platform
 

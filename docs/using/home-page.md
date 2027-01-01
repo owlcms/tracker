@@ -36,8 +36,16 @@ several competitions in advance. A set does not have to be a competition: it can
 - **+** creates a new instance, from the standard files and settings.
 
 Some instances come with the plugin, such as the themes of the standard scoreboards: **Mobile-Responsive**, **No Grid**, **Grid**, **Public** and **Transparent**. They are first
-in the list, and cannot be deleted. Their settings can be changed, and **Copy As New** makes another scoreboard with the same theme. In the
-settings of a copy, **New Theme** makes a theme of your own, which all the scoreboards can use and which you or Claude can change: see [Changing the theme of a scoreboard](../plugins/scoreboard-themes.md).
+in the list, and cannot be deleted. Their settings can be changed, and **Copy As New** makes another scoreboard with the same theme.
+
+## Themes of your own
+
+At the bottom of the **Standard Scoreboards** section:
+
+- **New Theme** makes a theme, which you or Claude can change. It is then in the list of each of the standard scoreboards.
+- **Open Themes Directory** opens the folder of your themes. It is only there when the browser is on the computer of Tracker.
+
+See [Changing the theme of a scoreboard](../plugins/scoreboard-themes.md).
 
 ## A scoreboard for the whole session
 

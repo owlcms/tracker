@@ -10,7 +10,6 @@
  * it (see template-files.js).
  */
 
-import { spawn } from 'child_process';
 import { readFileSync, statSync } from 'fs';
 import path from 'path';
 import { competitionHub } from '$lib/server/competition-hub.js';
@@ -18,6 +17,7 @@ import { waitingMessage } from '$lib/server/home-page-texts.js';
 import { translatedText } from '$lib/server/plugin-texts.js';
 import { messageText } from '$lib/message-texts.js';
 import { savePluginFile } from '$lib/server/plugin-files.js';
+import { isOnDesktop, openWithDefaultApplication } from '$lib/server/open-file.js';
 import { BACKGROUND_TYPES, backgroundOf, listTemplates, templateFile } from './template-files.js';
 import { buildLayout } from './xlsx-layout.js';
 import { evaluateTemplate, hasExpression, splitTemplate } from './expressions.js';
@@ -255,24 +255,6 @@ function backgroundUploads(instance) {
 	};
 }
 
-/** Open a file with the default application of the computer running the tracker. */
-function openWithDefaultApplication(file) {
-	const [command, args] =
-		process.platform === 'darwin'
-			? ['open', [file]]
-			: process.platform === 'win32'
-				? ['cmd', ['/c', 'start', '', file]]
-				: ['xdg-open', [file]];
-	return new Promise((resolve, reject) => {
-		const child = spawn(command, args, { detached: true, stdio: 'ignore' });
-		child.once('error', reject);
-		child.once('spawn', () => {
-			child.unref();
-			resolve();
-		});
-	});
-}
-
 /** Key of the Template option the action applies to (athletes by default). */
 function selectedTemplateOption(options) {
 	return TEMPLATE_OPTIONS.includes(options.templateOption) ? options.templateOption : TEMPLATE_OPTIONS[0];
@@ -321,7 +303,7 @@ export async function handleAction({ action, options = {}, instance }) {
 		}
 
 		case 'openTemplate': {
-			if (process.env.DOCKER || process.env.FLY_APP_NAME) {
+			if (!isOnDesktop()) {
 				return { success: false, message: messageText('OpenElsewhere') };
 			}
 			const file = templateFile(instance, selected());
