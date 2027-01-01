@@ -483,8 +483,12 @@ class ScoreboardRegistry {
 			.filter(({ key }) => !stored.entries.has(key)).map((option) => [option.key, option.default]));
 		const { payload } = savedOptionEntries(source.config.options, stored.entries, { ...declared, ...values }, fop);
 		const core = this.scoreboards.get(source.config.instanceOf);
+		const sourceFiles = filesIn(source.instance.filesFolder);
+		// what the plugin adds to a copy, such as style sheets of its own
+		const options = { ...Object.fromEntries(source.config.options.map((option) => [option.key, option.default])), ...values };
+		const files = helpersAt(core.pluginPath)?.copiedFiles?.({ options, files: sourceFiles }) ?? sourceFiles;
 		const result = createInstance(instancesNameOf(core), {
-			name, files: filesIn(source.instance.filesFolder), reserved: this.reservedNames(core), saved: settingsContent({ ...payload, platforms: stored.platforms }, source.config.options, owlcmsPlatforms())
+			name, files, reserved: this.reservedNames(core), saved: settingsContent({ ...payload, platforms: stored.platforms }, source.config.options, owlcmsPlatforms())
 		});
 		if (result.success) await this.refreshDropins();
 		return result;

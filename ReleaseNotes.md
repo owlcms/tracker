@@ -6,6 +6,7 @@
 ## 4.1
 - 4.1.0: **The Standard Scoreboard, Lifting Order and Rankings have a choice of styles.** The card of each has a list with three: **Mobile-Responsive**, which is the scoreboard as it was, **No Grid** and **Public**, which are the same as in OWLCMS.
   - Each style has its own settings. **Copy As New** makes another one under a name of your choice.
+  - A copy of **No Grid** or **Public** has its own style sheets. You or an AI agent such as Claude can change them without changing any other scoreboard. See [Changing the style of a scoreboard](https://github.com/owlcms/tracker/blob/main/docs/plugins/scoreboard-styles.md).
   - The addresses are `/rankings/nogrid` and `/rankings/public`. `/rankings` is still the Mobile-Responsive style, and keeps the settings that you saved.
 - 4.1.0: New card: **Scoreboard, Multiple Age Groups**, in the same three styles. It shows the rank of each athlete in each of their age groups. On a phone or a tablet held upright, **Mobile-Responsive** only shows the final ranks.
 - 4.1.0: New cards: **Start List** and **Medals**, in the **No Grid** and **Public** styles. They are the same as in OWLCMS.

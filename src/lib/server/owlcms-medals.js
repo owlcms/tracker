@@ -11,6 +11,7 @@ import {
 } from '@owlcms/tracker-core/utils';
 import { competitionHub } from './competition-hub.js';
 import { boardRow, boardTexts, className, competitionLogos, formatText, isOn, isTrue, STYLES } from './owlcms-board.js';
+import { ownStyleSheets, withStyleSheets } from './instance-style-sheets.js';
 import { buildRankContext, hasFeatureSwitch } from './standard-scoreboard-helpers.js';
 import { isOwlcmsStyle } from '../scoreboard-styles.js';
 
@@ -94,8 +95,9 @@ function askForRanks(fopName, { sessionName, ready, databaseState }) {
  * What the page needs for the medals.
  * @param {string} fopName
  * @param {object} options those of the scoreboard; `style` is one of those of OWLCMS
+ * @param {object} [instance]
  */
-export function medalsBoard(fopName, options = {}) {
+export function medalsBoard(fopName, options = {}, instance = null) {
 	const style = isOwlcmsStyle(options.style) ? options.style : 'nogrid';
 	const { publicDisplay, sizeOverride } = STYLES[style];
 	const lang = options.lang || options.language || 'en';
@@ -185,6 +187,7 @@ export function medalsBoard(fopName, options = {}) {
 		attributes: {},
 		properties: {
 			stylesDir: style,
+			ownSheets: ownStyleSheets(instance, style),
 			platformName: className(fopName),
 			darkMode: 'dark',
 			teamWidthClass: rows.some(({ teamName }) => teamName.trim().length > 6) ? 'wideTeams' : 'narrowTeams',
@@ -223,9 +226,12 @@ export function medalsBoard(fopName, options = {}) {
 }
 
 /** The data of the page of the medals. The finished categories are also shown when there is no session on the platform. */
-export function withMedalsBoard(fopName, options, data) {
+export function withMedalsBoard(fopName, options, data, instance = null) {
 	if (!competitionHub.getDatabaseState()?.athletes?.length) return data;
 	const { sortedAthletes, liftingOrderAthletes, startOrderAthletes, leaders, records, ...others } = data;
-	const board = medalsBoard(fopName, options);
+	const board = medalsBoard(fopName, options, instance);
 	return { ...others, status: 'ready', message: null, mode: board.properties.mode, board };
 }
+
+/** The files of a copy of an instance: see copiedFiles in helpers.data.js */
+export const copiedMedalsFiles = (copied) => withStyleSheets(ELEMENT, copied);

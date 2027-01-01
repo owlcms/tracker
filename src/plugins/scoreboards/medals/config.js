@@ -9,7 +9,7 @@ export default {
 	order: 370,
 	requiresPictures: false,
 
-	// one instance for each style. The user can make others.
+	// one instance for each style. The user can make others, which have their own style sheets.
 	instances: true,
 	standardInstances: owlcmsInstances(),
 

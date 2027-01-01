@@ -15,15 +15,18 @@ import {
 	getLiftingOrder,
 	getCompetitionStats
 } from '$lib/server/standard-scoreboard-helpers.js';
-import { withOwlcmsBoard } from '$lib/server/owlcms-board.js';
+import { copiedBoardFiles, withOwlcmsBoard } from '$lib/server/owlcms-board.js';
 
 /**
  * Get formatted scoreboard data for SSR/API (SERVER-SIDE ONLY)
  * Uses startOrderAthletes from UPDATE message (standard order: category, lot number)
  */
-export function getScoreboardData(fopName = 'A', options = {}) {
-	return withOwlcmsBoard('session-results', fopName, options, getSharedScoreboardData('session-results', fopName, options));
+export function getScoreboardData(fopName = 'A', options = {}, { instance = null } = {}) {
+	return withOwlcmsBoard('session-results', fopName, options, getSharedScoreboardData('session-results', fopName, options), instance);
 }
+
+/** a copy of an instance has its own style sheets */
+export const copiedFiles = copiedBoardFiles('session-results');
 
 // Re-export shared functions for backwards compatibility
 export { getDatabaseState, getFopUpdate, getTopAthletes, getTeamRankings, getAthletesByCategory, getLiftingOrder, getCompetitionStats };

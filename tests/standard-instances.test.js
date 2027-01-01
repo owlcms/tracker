@@ -1,4 +1,4 @@
-import { mkdtempSync, readdirSync, realpathSync, rmSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import AdmZip from 'adm-zip';
@@ -85,5 +85,53 @@ describe('the instances that come with a plugin', () => {
 		expect(option('rankings/main-hall', 'showCurrentAttempt').default).toBe(false);
 		expect(option('rankings/main-hall', 'showLeaders').default).toBe(true);
 		expect((await send('rankings/main-hall', 'deleteInstance')).success).toBe(true);
+	});
+});
+
+describe('the style sheets of a copy', () => {
+	const files = join(settings, '../medals/hall/files');
+	const text = (name) => readFileSync(join(files, name), 'utf8');
+	const sheets = async () => (await import('../src/lib/server/instance-style-sheets.js'));
+	const instance = () => registry.getScoreboard('medals/hall').instance;
+	beforeEach(async () => {
+		expect(await send('medals/public', 'copyInstance', { instanceName: 'Hall' })).toMatchObject({ success: true });
+	});
+
+	it('are all those of the board, with the ones that they import and the originals', () => {
+		const names = ['colors.css', 'results.css', 'resultsCustomization.css', 'resultsMedalsCustomization.css'];
+		expect(readdirSync(files).sort()).toEqual(['README.md', ...names, ...names.map((name) => `original-${name}`), 'style-sheets.json'].sort());
+		expect(text('resultsMedalsCustomization.css')).toMatch(/^@import "resultsCustomization\.css";/);
+		expect(text('results.css')).toBe(text('original-results.css'));
+	});
+
+	it('are used by the copy and by no other', async () => {
+		const { ownStyleSheets } = await sheets();
+		const own = ownStyleSheets(instance(), 'public');
+		expect(own).toMatchObject({ url: '/local/medals/hall/files', names: expect.arrayContaining(['colors.css']) });
+		expect(ownStyleSheets(instance(), 'nogrid')).toBe(null);
+		expect(ownStyleSheets(registry.getScoreboard('medals/public').instance, 'public')).toBe(null);
+		// one that was deleted is that of OWLCMS
+		rmSync(join(files, 'colors.css'));
+		expect(ownStyleSheets(instance(), 'public').names).not.toContain('colors.css');
+	});
+
+	it('keep their changes when the copy is copied', async () => {
+		writeFileSync(join(files, 'colors.css'), ':root {}');
+		expect(await send('medals/hall', 'copyInstance', { instanceName: 'Hall 2' })).toMatchObject({ success: true });
+		expect(readFileSync(join(files, '../../hall-2/files/colors.css'), 'utf8')).toBe(':root {}');
+	});
+
+	it('say which ones OWLCMS has changed since, whatever the user has changed', async () => {
+		const { changedInOwlcms } = await sheets();
+		const list = JSON.parse(text('style-sheets.json'));
+		writeFileSync(join(files, 'colors.css'), ':root {}');
+		expect(changedInOwlcms(instance(), list)).toEqual([]);
+		writeFileSync(join(files, 'original-results.css'), 'older');
+		expect(changedInOwlcms(instance(), list)).toEqual(['results.css']);
+	});
+
+	it('are not there for the style of the tracker', async () => {
+		expect(await send('rankings/default', 'copyInstance', { instanceName: 'Plain' })).toMatchObject({ success: true });
+		expect(readdirSync(join(settings, 'plain/files'))).toEqual([]);
 	});
 });

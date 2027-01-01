@@ -14,6 +14,7 @@ import {
 	ageGroupColumns, buildRankContext, extractLeaders, getAthleteEntries, getLeadersHeader, hasFeatureSwitch, localizeEntryRanks, resolveFlagUrl
 } from './standard-scoreboard-helpers.js';
 import { isOwlcmsStyle } from '../scoreboard-styles.js';
+import { ownStyleSheets, withStyleSheets } from './instance-style-sheets.js';
 
 // Competition.SHORT_TEAM_LENGTH
 const SHORT_TEAM_LENGTH = 6;
@@ -228,9 +229,10 @@ export function competitionLogos() {
  * @param {'session-results'|'lifting-order'|'rankings'|'multi-age-groups'|'start-list'} type
  * @param {string} fopName
  * @param {object} options those of the scoreboard; `style` is one of those of OWLCMS
+ * @param {object} [instance] the instance of the plugin, which can have its own style sheets
  * @returns {{ element: string, properties: object, attributes: object, waitingBreak: object, logos: boolean }}
  */
-export function owlcmsBoard(type, fopName, options = {}) {
+export function owlcmsBoard(type, fopName, options = {}, instance = null) {
 	const { element = RESULTS_ELEMENT, boardClass, source, titleKey, titleEnd = ': ', ranking = false, ageGroupRanks = false } = BOARDS[type];
 	const { publicDisplay, sizeOverride } = STYLES[options.style];
 	const lang = options.lang || options.language || 'en';
@@ -303,6 +305,7 @@ export function owlcmsBoard(type, fopName, options = {}) {
 		},
 		properties: {
 			stylesDir: options.style,
+			ownSheets: ownStyleSheets(instance, options.style),
 			scoreboardType: boardClass,
 			platformName: className(fopName),
 			darkMode: 'dark',
@@ -366,8 +369,11 @@ export function owlcmsBoard(type, fopName, options = {}) {
 }
 
 /** The data of a standard scoreboard, for its style: with the styles of OWLCMS, the board has its own rows. */
-export function withOwlcmsBoard(type, fopName, options, data) {
+export function withOwlcmsBoard(type, fopName, options, data, instance = null) {
 	if (!isOwlcmsStyle(options?.style) || data.status === 'waiting') return data;
 	const { sortedAthletes, liftingOrderAthletes, startOrderAthletes, leaders, records, ageGroups, ...others } = data;
-	return { ...others, board: owlcmsBoard(type, fopName, options) };
+	return { ...others, board: owlcmsBoard(type, fopName, options, instance) };
 }
+
+/** The files of a copy of an instance of a standard scoreboard, for the `copiedFiles` of its helpers.data.js */
+export const copiedBoardFiles = (type) => (copied) => withStyleSheets(BOARDS[type].element || RESULTS_ELEMENT, copied);

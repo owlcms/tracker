@@ -6,9 +6,9 @@
  * (/_app/immutable/assets/..., see assetsInlineLimit in vite.config.js).
  */
 
-import { existsSync, readFileSync } from 'node:fs';
-import { basename, dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { readFileSync } from 'node:fs';
+import { basename, join } from 'node:path';
+import { bundledFile } from './bundled-file.js';
 import { isFileName } from './plugin-files.js';
 import { filesIn } from './plugin-instances.js';
 
@@ -25,19 +25,4 @@ export function templateFiles(pluginPath, pluginFolder = '') {
 	const folder = `../../plugins/${pluginPath}/template/`;
 	return Object.entries(bundled).filter(([path]) => path.startsWith(folder) && isFileName(basename(path)))
 		.map(([path, url]) => ({ name: basename(path), content: readFileSync(bundledFile(url)) }));
-}
-
-/** The path of an asset of the build, given its address. */
-function bundledFile(url) {
-	const relative = decodeURIComponent(url.split('?')[0]).replace(/^\/+/, '');
-	const candidates = [join(process.cwd(), relative), join(process.cwd(), 'build', 'client', relative)];
-	// from this module (build/server/chunks/...), up to the folder that has client/ or server/
-	let folder = dirname(fileURLToPath(import.meta.url));
-	for (let i = 0; i < 6; i++) {
-		candidates.push(join(folder, 'client', relative), join(folder, 'server', relative), join(folder, relative));
-		folder = dirname(folder);
-	}
-	const file = candidates.find((candidate) => existsSync(candidate));
-	if (!file) throw new Error(`${relative} is missing from this tracker`);
-	return file;
 }
