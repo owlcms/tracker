@@ -134,6 +134,41 @@ describe('the themes of the scoreboards', () => {
 		expect(addresses('results-template', 'public')).toBe(null);
 	});
 
+	it('are layers, as in OWLCMS: Grid has the changes to No Grid, and Transparent those to Public', async () => {
+		const grid = await text('grid', 'colors.css');
+		write('nogrid/colors.css', '/* ours */');
+		for (const element of ['results-template', 'resultsfull-template', 'startlist-template', 'resultsmedals-template', 'attempt-board-template']) {
+			expect(addresses(element, 'grid').colors).toMatch('/local/css/grid/colors.css?v=');
+			// only the attempt board of Transparent has something of No Grid
+			expect(addresses(element, 'transparent') === null).toBe(element !== 'attempt-board-template');
+		}
+		expect(grid).not.toMatch('@import');
+		expect(await text('grid', 'colors.css')).toMatch(/@import "\.\.\/nogrid\/colors\.css/);
+		write('public/results.css', '/* ours */');
+		expect(addresses('results-template', 'transparent').results).toMatch('/local/css/transparent/results.css?v=');
+		expect(await text('transparent', 'results.css')).toMatch(/@import "\.\.\/public\/results\.css[^]*background: transparent/);
+		// the multiple age groups import it from their theme
+		expect(await text('transparent', 'resultsMulti.css')).toMatch(/@import url\('results\.css[^]*resultsDecisionSection\.css[^]*background: transparent/);
+		expect((await get('transparent', 'resultsDecisionSection.css')).status).toBe(200);
+		// the attempt board of Public is that of No Grid
+		rmSync(css, { recursive: true });
+		write('nogrid/attemptboard.css', '/* ours */');
+		expect(addresses('attempt-board-template', 'transparent')).not.toBe(null);
+		expect(addresses('results-template', 'public')).toBe(null);
+		expect(await text('transparent', 'attemptboard.css')).toMatch(/@import "\.\.\/nogrid\/attemptboard\.css/);
+	});
+
+	it('can be made from a layer, and have all their style sheets used', async () => {
+		for (const theme of ['grid', 'transparent']) {
+			expect(themes.createTheme(`my ${theme}`, theme).success).toBe(true);
+			expect(themes.baseTheme(`my ${theme}`)).toBe(theme);
+			expect(readdirSync(join(css, `my ${theme}`)).sort()).toEqual(['README.md', 'attemptboard.css', 'colors.css', 'results.css', 'resultsCustomization.css', 'resultsMultiCustomization.css']);
+			expect(await text(`my ${theme}`, 'resultsMulti.css')).toMatch(/@import url\('results\.css/);
+			expect(await text(`my ${theme}`, 'startListCustomization.css')).toMatch(/@import "resultsCustomization\.css/);
+			expect(await text(`my ${theme}`, 'startListCustomization.css')).not.toMatch(/@import "\.\./);
+		}
+	});
+
 	it('can be made by the user, from the one that is selected', async () => {
 		await send('rankings/public', 'copyInstance', { instanceName: 'Hall' });
 		expect(await send('rankings/hall', 'createTheme', { themeName: 'paPublic', theme: 'public' })).toMatchObject({ success: true, optionValues: { theme: 'paPublic' } });

@@ -5,7 +5,7 @@
 
 const OWLCMS_LABELS = { nogrid: 'No Grid', grid: 'Grid', public: 'Public', transparent: 'Transparent' };
 const LABELS = { responsive: 'Mobile-Responsive', ...OWLCMS_LABELS };
-const OWLCMS_THEMES = Object.keys(OWLCMS_LABELS);
+export const OWLCMS_THEMES = Object.keys(OWLCMS_LABELS);
 
 /** whether a theme is one of those that come from OWLCMS */
 export const isOwlcmsTheme = (theme) => OWLCMS_THEMES.includes(theme);

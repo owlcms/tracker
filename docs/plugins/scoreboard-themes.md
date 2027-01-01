@@ -47,7 +47,12 @@ Copy its folder from `local/css/` of OWLCMS to `settings/css/`. For example, `lo
 ### Change one of the themes that come with Tracker
 
 Put the style sheet in a folder with the name of the theme: `settings/css/nogrid/`, `grid`, `public` or `transparent`. For example, `settings/css/nogrid/results.css` is
-used by all the scoreboards in No Grid, instead of the one that comes with Tracker. The themes that start from No Grid also get it. To start from the original, import it with its full address:
+used by all the scoreboards in No Grid, instead of the one that comes with Tracker. Your themes that start from No Grid also get it.
+
+As in OWLCMS, Grid is a layer over No Grid, and Transparent is a layer over Public. What you change in `settings/css/nogrid/` is also in Grid, and what you change in
+`settings/css/public/` is also in Transparent. The Attempt Board of Public and Transparent is that of No Grid, with other colors.
+
+To start from the original, import it with its full address:
 
 ```css
 @import "/owlcms-board/nogrid/results.css";

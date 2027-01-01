@@ -1,7 +1,7 @@
 <script>
 	/**
 	 * A standard scoreboard in one of the themes of OWLCMS: the results board that OWLCMS has for it, in a shadow root with its own style sheets.
-	 * Nothing of the board is themed from here, and its themes do not go out of it.
+	 * Nothing of the board is styled from here, and its styles do not go out of it.
 	 */
 	import { onDestroy, onMount, tick } from 'svelte';
 	import { computeDecisionBlockView } from '$lib/decision-block-display.js';

@@ -8,12 +8,12 @@
  *   OWLCMS_DIR=<folder> npm run owlcms-board
  *
  * The copies must not be edited: the changes are made in OWLCMS. Only the addresses of the files are changed here, and the
- * traces, which are for debugging. Each theme is complete: what its style sheets import from another theme is brought in.
+ * traces, which are for debugging. As in OWLCMS, Grid imports the style sheets of No Grid, and Transparent those of Public.
  */
 
 import { createHash } from 'node:crypto';
 import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { basename, dirname, join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const TRACKER = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -24,8 +24,7 @@ const COMPONENTS = [...BOARDS, 'renderResultsAthleteRow.js', 'TimerElement.js', 
 const THEMES = ['nogrid', 'grid', 'public', 'transparent'];
 // the ones that the boards use, and the ones that these import
 const SHEETS = ['colors.css', 'results.css', 'resultsCustomization.css', 'resultsMulti.css', 'resultsMultiCustomization.css', 'startListCustomization.css', 'resultsMedalsCustomization.css', 'attemptboard.css'];
-// those of transparent are made from those of public
-const MORE_SHEETS = { public: ['public/resultsDecisionSection.css'], transparent: ['public/resultsDecisionSection.css'] };
+const MORE_SHEETS = { public: ['resultsDecisionSection.css'] };
 // the same for all the themes
 const SHARED_SHEETS = ['decision-lights.css', 'plates.css'];
 const LOGOS = ['left.png', 'right.png', 'owlcms-logo.svg'];
@@ -38,13 +37,9 @@ const componentsFolder = join(TRACKER, 'src/lib/owlcms-board/copied');
 const staticFolder = join(TRACKER, 'static/owlcms-board');
 const resources = join(OWLCMS, 'shared/src/main/resources');
 
-/** the text of a file, with that of the style sheets of the other themes that it imports */
-const rulesOf = (file) => readFileSync(file, 'utf8').replace(/\r\n/g, '\n')
-	.replace(/@import\s+"(\.\.\/\w+\/\w+\.css)";/g, (_, other) => rulesOf(join(dirname(file), other)).trimEnd());
-
 /** the text of a file, with replacements that must all be found */
 function changed(file, replacements = []) {
-	let text = rulesOf(file);
+	let text = readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
 	for (const [from, to] of replacements) {
 		if (!text.includes(from)) throw new Error(`${file} has changed: ${from} was not found`);
 		text = text.replaceAll(from, to);
@@ -77,10 +72,10 @@ for (const name of COMPONENTS) {
 }
 const sheets = new Map();
 for (const theme of THEMES) {
-	for (const source of [...SHEETS.map((sheet) => `${theme}/${sheet}`), ...(MORE_SHEETS[theme] || [])]) {
-		const sheet = basename(source);
-		const replacements = sheet === 'results.css' ? [logo('left'), logo('right')] : [];
-		sheets.set(`${theme}/${sheet}`, changed(join(resources, 'css', source), replacements));
+	for (const sheet of [...SHEETS, ...(MORE_SHEETS[theme] || [])]) {
+		// Grid and Transparent have the logos of the theme that they import
+		const replacements = sheet === 'results.css' && ['nogrid', 'public'].includes(theme) ? [logo('left'), logo('right')] : [];
+		sheets.set(`${theme}/${sheet}`, changed(join(resources, 'css', theme, sheet), replacements));
 	}
 }
 for (const sheet of SHARED_SHEETS) sheets.set(`css/${sheet}`, changed(join(resources, 'css', sheet)));

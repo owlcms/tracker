@@ -26,7 +26,7 @@ export const cacheFolder = () => resolve('cache');
 /** The folders whose files are at the /local/ addresses, in order. */
 export const localAssetFolders = () => [cacheFolder(), join(pluginsFolder(), 'pages')];
 
-/** Whether an address is that of a style sheet, /local/css/<style>/<name>. It has a route of its own. */
+/** Whether an address is that of a style sheet, /local/css/<theme>/<name>. It has a route of its own. */
 const isThemeFileAddress = (pathname) => /^\/local\/css\/[^/]+\/[^/]+$/.test(pathname.split('?')[0]);
 
 /** Whether a /local/ address has a route of its own, when it is not that of a file in these folders */
