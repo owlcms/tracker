@@ -3,6 +3,9 @@
 
 > #### ⚠ It is recommended to update OWLCMS to the latest stable version when updating Tracker.
 
+## 4.1
+- 4.1.0: Fix: The settings saved for the leaders and the records of the Standard Scoreboard, Lifting Order and Rankings are used. Only those in the address of the page were.
+
 ## 4.0
 - 4.0.0: OWLCMS 70 adds a `tracker` folder next to `database` and `local`, and opens it with the **Plug-ins** menu entry. A separate Tracker can still be used.
   - A Tracker build is present in the `tracker` folder.

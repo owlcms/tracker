@@ -6,6 +6,7 @@
 	import StandardScoreboard from '$lib/components/StandardScoreboard.svelte';
 	
 	export let data = {};
+	export let options = {};
 </script>
 
-<StandardScoreboard {data} />
+<StandardScoreboard {data} {options} />

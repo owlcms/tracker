@@ -10,6 +10,7 @@
 	
 	// Props passed from parent route
 	export let data = {};
+	export let options = {};
 	
 	// Timer state using reusable timer logic (not used directly, but kept for compatibility)
 	let timerState = { seconds: 0, isRunning: false, isWarning: false, display: '0:00' };
@@ -118,35 +119,20 @@
 	// Use displayMode from server (computed by shared timer-decision-helpers)
 	$: displayMode = data.displayMode || 'none';
 	
-	// Read showLeaders from URL parameter (default: true)
-	$: showLeadersParam = $page.url.searchParams.get('showLeaders');
-	$: showLeaders = showLeadersParam !== 'false';  // Default true unless explicitly set to false
+	// What to show: everything, unless the address of the page or the settings of the scoreboard say otherwise
+	$: isShown = (key) => String($page.url.searchParams.get(key) ?? options[key] ?? data.options?.[key]) !== 'false';
+	$: showLeaders = isShown('showLeaders');
 	$: hasLeaders = data.leaders && data.leaders.length > 0;
-	
-	// Read showRecords from URL parameter (default: true)
-	$: showRecordsParam = $page.url.searchParams.get('showRecords');
-	$: showRecords = showRecordsParam !== 'false';  // Default true unless explicitly set to false
+	$: showRecords = isShown('showRecords');
 	$: hasRecords = (data.records && data.records.length > 0) || !!data.personalRecords;
-
-	// Decision block line (visible by default; can be disabled via showDecisionSection=false)
-	$: showDecisionSectionParam = $page.url.searchParams.get('showDecisionSection');
-	$: showDecisionSection = showDecisionSectionParam !== null
-		? showDecisionSectionParam !== 'false'
-		: data.options?.showDecisionSection !== false;
-
-	// Top bar referee decisions (default true for now: shown at both top and bottom when decision section is on)
-	$: showTopDecisionsParam = $page.url.searchParams.get('showTopDecisions');
-	$: showTopDecisions = showTopDecisionsParam !== null
-		? showTopDecisionsParam !== 'false'
-		: data.options?.showTopDecisions !== false;
-
-	// Read vFill from URL parameter (default: true) - controls elastic spacer row
+	$: showDecisionSection = isShown('showDecisionSection');
+	// the decisions of the referees in the top bar, also when the decision section has them
+	$: showTopDecisions = isShown('showTopDecisions');
 	// vFill=true: 1fr elastic row pushes leaders to bottom
 	// vFill=false: 1.5em fixed height spacer
-	$: vFillParam = $page.url.searchParams.get('vFill');
-	$: vFill = vFillParam !== 'false';  // Default true unless explicitly set to false
+	$: vFill = isShown('vFill');
 	
-	// Compute grid template rows based on showLeaders URL parameter and available leaders
+	// Compute grid template rows based on showLeaders and available leaders
 	// vFill controls whether the spacer row is elastic (1fr) or fixed (1.5em)
 	$: spacerSize = vFill ? '1fr' : '1.5em';
 	$: computedGridTemplateRows = (() => {
