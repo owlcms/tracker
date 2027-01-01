@@ -99,10 +99,10 @@ describe('the instances that come with a plugin', () => {
 });
 
 describe('the themes of the scoreboards', () => {
-	const css = join(tracker, 'settings/css');
+	const folder = join(tracker, 'settings/themes');
 	const write = (path, text) => {
-		mkdirSync(join(css, path, '..'), { recursive: true });
-		writeFileSync(join(css, path), text);
+		mkdirSync(join(folder, path, '..'), { recursive: true });
+		writeFileSync(join(folder, path), text);
 	};
 	let themes;
 	let route;
@@ -124,7 +124,7 @@ describe('the themes of the scoreboards', () => {
 	});
 
 	it('can be changed for all the scoreboards, one style sheet at a time', async () => {
-		write('nogrid/results.css', '/* ours */');
+		write('nogrid/css/results.css', '/* ours */');
 		for (const element of ['results-template', 'startlist-template', 'resultsmedals-template']) expect(addresses(element, 'nogrid').results).toMatch('/local/css/nogrid/results.css?v=');
 		expect(await text('nogrid', 'results.css')).toBe('/* ours */');
 		// the multiple age groups import it
@@ -136,7 +136,7 @@ describe('the themes of the scoreboards', () => {
 
 	it('are layers, as in OWLCMS: Grid has the changes to No Grid, and Transparent those to Public', async () => {
 		const grid = await text('grid', 'colors.css');
-		write('nogrid/colors.css', '/* ours */');
+		write('nogrid/css/colors.css', '/* ours */');
 		for (const element of ['results-template', 'resultsfull-template', 'startlist-template', 'resultsmedals-template', 'attempt-board-template']) {
 			expect(addresses(element, 'grid').colors).toMatch('/local/css/grid/colors.css?v=');
 			// only the attempt board of Transparent has something of No Grid
@@ -144,15 +144,15 @@ describe('the themes of the scoreboards', () => {
 		}
 		expect(grid).not.toMatch('@import');
 		expect(await text('grid', 'colors.css')).toMatch(/@import "\.\.\/nogrid\/colors\.css/);
-		write('public/results.css', '/* ours */');
+		write('public/css/results.css', '/* ours */');
 		expect(addresses('results-template', 'transparent').results).toMatch('/local/css/transparent/results.css?v=');
 		expect(await text('transparent', 'results.css')).toMatch(/@import "\.\.\/public\/results\.css[^]*background: transparent/);
 		// the multiple age groups import it from their theme
 		expect(await text('transparent', 'resultsMulti.css')).toMatch(/@import url\('results\.css[^]*resultsDecisionSection\.css[^]*background: transparent/);
 		expect((await get('transparent', 'resultsDecisionSection.css')).status).toBe(200);
 		// the attempt board of Public is that of No Grid
-		rmSync(css, { recursive: true });
-		write('nogrid/attemptboard.css', '/* ours */');
+		rmSync(folder, { recursive: true });
+		write('nogrid/css/attemptboard.css', '/* ours */');
 		expect(addresses('attempt-board-template', 'transparent')).not.toBe(null);
 		expect(addresses('results-template', 'public')).toBe(null);
 		expect(await text('transparent', 'attemptboard.css')).toMatch(/@import "\.\.\/nogrid\/attemptboard\.css/);
@@ -162,7 +162,8 @@ describe('the themes of the scoreboards', () => {
 		for (const theme of ['grid', 'transparent']) {
 			expect(themes.createTheme(`my ${theme}`, theme).success).toBe(true);
 			expect(themes.baseTheme(`my ${theme}`)).toBe(theme);
-			expect(readdirSync(join(css, `my ${theme}`)).sort()).toEqual(['README.md', 'attemptboard.css', 'colors.css', 'results.css', 'resultsCustomization.css', 'resultsMultiCustomization.css']);
+			expect(readdirSync(join(folder, `my ${theme}`)).sort()).toEqual(['README.md', 'assets', 'css']);
+			expect(readdirSync(join(folder, `my ${theme}`, 'css')).sort()).toEqual(['attemptboard.css', 'colors.css', 'results.css', 'resultsCustomization.css', 'resultsMultiCustomization.css']);
 			expect(await text(`my ${theme}`, 'resultsMulti.css')).toMatch(/@import url\('results\.css/);
 			expect(await text(`my ${theme}`, 'startListCustomization.css')).toMatch(/@import "resultsCustomization\.css/);
 			expect(await text(`my ${theme}`, 'startListCustomization.css')).not.toMatch(/@import "\.\./);
@@ -172,34 +173,35 @@ describe('the themes of the scoreboards', () => {
 	it('can be made by the user, from the one that is selected', async () => {
 		await send('rankings/public', 'copyInstance', { instanceName: 'Hall' });
 		expect(await send('rankings/hall', 'createTheme', { themeName: 'paPublic', theme: 'public' })).toMatchObject({ success: true, optionValues: { theme: 'paPublic' } });
-		expect(readFileSync(join(css, 'paPublic/colors.css'), 'utf8')).toMatch(/^@import "\.\.\/public\/colors\.css";/);
+		expect(readFileSync(join(folder, 'paPublic/css/colors.css'), 'utf8')).toMatch(/^@import "\.\.\/public\/colors\.css";/);
 		// those that import the others are left to the theme that it is made from, and have its changes
-		expect(readdirSync(join(css, 'paPublic'))).toEqual(expect.not.arrayContaining(['resultsMulti.css', 'startListCustomization.css', 'resultsMedalsCustomization.css']));
+		expect(readdirSync(join(folder, 'paPublic/css'))).toEqual(expect.not.arrayContaining(['resultsMulti.css', 'startListCustomization.css', 'resultsMedalsCustomization.css']));
 		expect(await text('paPublic', 'startListCustomization.css')).toMatch(/^.*\n?@import "resultsCustomization\.css/);
 		expect(themes.customThemes()).toEqual(['paPublic']);
 		expect(themes.baseTheme('paPublic')).toBe('public');
 		for (const themeName of ['papublic', 'Public', 'responsive', '', '../x', 'a.b']) expect((await send('rankings/hall', 'createTheme', { themeName, theme: 'public' })).success).toBe(false);
 		expect((await send('rankings/hall', 'createTheme', { themeName: 'other', theme: 'responsive' })).success).toBe(false);
 		expect((await send('credentials', 'createTheme', { themeName: 'other', theme: 'public' })).success).toBe(false);
-		expect(readdirSync(css)).toEqual(['paPublic']);
+		expect(readdirSync(folder)).toEqual(['paPublic']);
 	});
 
 	it('can be made from another one of the user', async () => {
-		write('paPublic/colors.css', '@import "../public/colors.css";\n* { --a: 1 }');
-		write('paPublic/body.png', 'picture');
+		write('paPublic/css/colors.css', '@import "../public/colors.css";\n* { --a: 1 }');
+		write('paPublic/assets/background.png', 'picture');
 		expect(themes.createTheme('paTV', 'paPublic').success).toBe(true);
-		expect(readdirSync(join(css, 'paTV')).sort()).toEqual(['README.md', 'body.png', 'colors.css']);
+		expect(readdirSync(join(folder, 'paTV')).sort()).toEqual(['README.md', 'assets', 'css']);
+		expect(['css', 'assets'].map((part) => readdirSync(join(folder, 'paTV', part)))).toEqual([['colors.css'], ['background.png']]);
 	});
 
 	it('are made from the theme of OWLCMS that they import, not from another one of the user', () => {
-		write('paTV/colors.css', '@import "../paPublic/colors.css";');
-		write('paTV/resultsMulti.css', "@import url('../transparent/resultsMulti.css');");
+		write('paTV/css/colors.css', '@import "../paPublic/colors.css";');
+		write('paTV/css/resultsMulti.css', "@import url('../transparent/resultsMulti.css');");
 		expect(themes.baseTheme('paTV')).toBe('transparent');
 		expect(themes.baseTheme('deleted')).toBe('nogrid');
 	});
 
 	it('are offered on the home page, with the settings of the boards', () => {
-		write('paPublic/colors.css', '');
+		write('paPublic/css/colors.css', '');
 		const { options } = registry.getScoreboard('rankings/default').config;
 		const offered = themes.withCustomThemes(options);
 		expect(offered.find(({ key }) => key === 'theme').options).toEqual(['responsive', 'nogrid', 'grid', 'public', 'transparent', 'paPublic']);
@@ -208,14 +210,14 @@ describe('the themes of the scoreboards', () => {
 	});
 
 	it('have addresses that change when a file does', () => {
-		write('paPublic/colors.css', '');
+		write('paPublic/css/colors.css', '');
 		const before = addresses('attempt-board-template', 'paPublic');
-		utimesSync(join(css, 'paPublic/colors.css'), new Date(), new Date(Date.now() + 5000));
+		utimesSync(join(folder, 'paPublic/css/colors.css'), new Date(), new Date(Date.now() + 5000));
 		expect(addresses('attempt-board-template', 'paPublic')).not.toEqual(before);
 	});
 
 	it('give nothing outside their folders', async () => {
-		write('paPublic/colors.css', '');
+		write('paPublic/css/colors.css', '');
 		for (const [theme, file] of [['paPublic', '../../x.css'], ['..', 'colors.css'], ['deleted', 'colors.css'], ['nogrid', 'none.css']]) expect((await get(theme, file)).status).toBe(404);
 	});
 
@@ -229,12 +231,55 @@ describe('the themes of the scoreboards', () => {
 		expect(addresses('resultsmedals-template', 'public', 'medals/public')).toBe(null);
 	});
 
+	it('have their logos, backgrounds and videos, of any type', async () => {
+		const assets = await import('../src/routes/local/css/[theme]/assets/[file]/+server.js');
+		const { hasOwnRoute } = await import('../src/lib/server/folders.js');
+		const asset = async (theme, file, headers = {}) => {
+			const answer = await assets.GET({ params: { theme, file }, request: new Request('http://tracker.test/', { headers }) });
+			return [answer.status, answer.headers.get('content-type'), answer.status < 400 ? await answer.text() : null];
+		};
+		write('paPublic/assets/logoLeft.svg', '<svg/>');
+		write('paPublic/assets/goodLift.svg', '<svg/>');
+		write('paPublic/assets/goodLift.webm', 'video');
+		expect(await asset('paPublic', 'logoLeft.svg')).toEqual([200, 'image/svg+xml', '<svg/>']);
+		// the style sheet does not have to change when a logo has another type
+		for (const name of ['logoLeft', 'logoLeft.png']) expect(await asset('paPublic', name)).toEqual([200, 'image/svg+xml', '<svg/>']);
+		expect(await asset('paPublic', 'goodLift')).toEqual([200, 'video/webm', 'video']);
+		expect(await asset('paPublic', 'goodLift.webm', { range: 'bytes=0-1' })).toEqual([206, 'video/webm', 'vi']);
+		for (const [theme, file] of [['paPublic', 'noLift'], ['paPublic', '../css/colors.css'], ['..', 'logoLeft'], ['deleted', 'goodLift']]) expect((await asset(theme, file))[0]).toBe(404);
+		expect(hasOwnRoute('/local/css/paPublic/assets/logoLeft.svg?v=1')).toBe(true);
+		// without style sheets, it is not a theme for the scoreboards
+		expect(themes.customThemes()).toEqual([]);
+	});
+
+	it('have the logos of OWLCMS when they do not have their own', async () => {
+		const { themeAsset } = await import('../src/lib/server/theme-assets.js');
+		const received = join(tracker, 'cache/logos');
+		mkdirSync(received, { recursive: true });
+		for (const name of ['header_left.png', 'left.svg', 'right.svg', 'background.png']) writeFileSync(join(received, name), name);
+		expect(themeAsset('paPublic', 'logoLeft.png')).toBe(join(received, 'header_left.png'));
+		expect(themeAsset('paPublic', 'logoRight')).toBe(join(received, 'right.svg'));
+		expect(themeAsset('paPublic', 'background')).toBe(null);
+		write('paPublic/assets/logoLeft.jpg', 'ours');
+		expect(themeAsset('paPublic', 'logoLeft.png')).toBe(join(folder, 'paPublic/assets/logoLeft.jpg'));
+		rmSync(received, { recursive: true });
+	});
+
+	it('say how to write the addresses, in the files of a new one', () => {
+		expect(themes.createTheme('Blue', 'public').success).toBe(true);
+		const read = (name) => readFileSync(join(folder, 'Blue', name), 'utf8');
+		for (const name of ['css/colors.css', 'README.md']) expect(read(name)).toMatch(/url\("assets\/[^]*Do not write \.\.\/assets\//);
+		expect(read('css/attemptboard.css')).toMatch('url("assets/background.png")');
+		expect(read('README.md')).toMatch('logoLeft, logoRight, logoMain');
+	});
+
 	it('come with a scoreboard that is downloaded', async () => {
-		write('paPublic/colors.css', '/* ours */');
+		write('paPublic/css/colors.css', '/* ours */');
+		write('paPublic/assets/logoLeft.svg', '<svg/>');
 		await send('rankings/public', 'copyInstance', { instanceName: 'Hall', theme: 'paPublic' });
 		const url = new URL('http://tracker.test/api/plugin-action?plugin=rankings/hall&action=downloadInstance');
 		const answer = await actions.POST({ url, request: new Request(url, { method: 'POST' }) });
 		const names = new AdmZip(Buffer.from(await answer.arrayBuffer())).getEntries().map(({ entryName }) => entryName);
-		expect(names.sort()).toEqual(['css/paPublic/colors.css', 'rankings/hall/config-override.json5']);
+		expect(names.sort()).toEqual(['rankings/hall/config-override.json5', 'themes/paPublic/assets/logoLeft.svg', 'themes/paPublic/css/colors.css']);
 	});
 });

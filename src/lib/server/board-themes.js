@@ -2,13 +2,15 @@
  * The themes of the boards of OWLCMS, and where their style sheets are. As in OWLCMS, a theme is a folder that all the
  * scoreboards share:
  *
- *   settings/css/<theme>/          the themes of the user, and the changes to those that come with the tracker
+ *   settings/themes/<theme>/css/   the themes of the user, and the changes to those that come with the tracker
  *   owlcms-board/<theme>/          the themes that come with the tracker: nogrid, grid, public and transparent
  *   settings/<plugin>/<instance>/files/   a style sheet that is there is used by that scoreboard only, whatever its theme
  *
  * A style sheet is at /local/css/<theme>/<name>, as in OWLCMS. One that a theme of the user does not have is that of the theme
  * that it is made from. It has the address of the theme that is used: what it imports can then be a style sheet of the user.
  * As in OWLCMS, Grid is a layer over No Grid, and Transparent over Public: what the user changes in one is also in the other.
+ *
+ * The pictures of a theme are at /local/css/<theme>/assets/<name>: see theme-assets.js.
  *
  * See docs/plugins/scoreboard-themes.md.
  */
@@ -19,9 +21,10 @@ import { messageText } from '../message-texts.js';
 import { SHEETS_VERSION } from '../owlcms-board/copied/sheetsVersion.js';
 import { isOwlcmsTheme, OWLCMS_THEMES } from '../scoreboard-themes.js';
 import { bundledFile } from './bundled-file.js';
-import { settingsFolder } from './folders.js';
+import { themesFolder } from './folders.js';
 import { isFileName } from './plugin-files.js';
 import { filesIn } from './plugin-instances.js';
+import { assetsFolder } from './theme-assets.js';
 
 const DEFAULT_THEME = 'nogrid';
 
@@ -37,19 +40,18 @@ const SHEETS = {
 	'attempt-board-template': ['colors', 'attemptboard']
 };
 
-const themesFolder = () => join(settingsFolder(), 'css');
-const folderOf = (theme) => join(themesFolder(), theme);
+const folderOf = (theme) => join(themesFolder(), theme, 'css');
 const isThemeName = (name) => /^[\p{L}\p{N}][\p{L}\p{M}\p{N} _-]{0,79}$/u.test(name) && name.trim() === name;
 const IMPORT = /@import\s+(?:url\()?["']([^"'?]+)/g;
 const IMPORT_OF_THEME = /@import\s+"\.\.\/(\w+)\/(\w+\.css)[^"]*";/g;
 const importsOf = (text) => [...text.matchAll(IMPORT)].map(([, address]) => address);
 
-/** The themes of the user, by name: their folders in settings/css */
-export function customThemes() {
-	if (!existsSync(themesFolder())) return [];
-	return readdirSync(themesFolder(), { withFileTypes: true }).filter((entry) => entry.isDirectory() && isThemeName(entry.name) && !isOwlcmsTheme(entry.name))
-		.map(({ name }) => name).sort((a, b) => a.localeCompare(b));
-}
+/** the folders in settings/themes */
+const themeFolders = () => (existsSync(themesFolder()) ? readdirSync(themesFolder(), { withFileTypes: true }) : [])
+	.filter((entry) => entry.isDirectory() && isThemeName(entry.name)).map(({ name }) => name);
+
+/** The themes of the user for the scoreboards, by name. One that has no style sheets is only for the other plugins. */
+export const customThemes = () => themeFolders().filter((name) => !isOwlcmsTheme(name) && existsSync(folderOf(name))).sort((a, b) => a.localeCompare(b));
 
 /** the theme to use for the one that is asked for: its folder can have been deleted */
 const usedTheme = (theme) => (isOwlcmsTheme(theme) || customThemes().includes(theme) ? theme : DEFAULT_THEME);
@@ -127,7 +129,7 @@ export function sheetAddresses(element, theme, instance = null) {
 		const themes = isOwlcmsTheme(used) ? [...themesOf(used, SHEETS[element].map((name) => `${name}.css`))] : [used];
 		if (!themes.some((name) => existsSync(folderOf(name)))) return null;
 	}
-	const folders = [...[...customThemes(), ...OWLCMS_THEMES].map(folderOf), ...(own.length > 0 ? [instance.filesFolder] : [])];
+	const folders = [...themeFolders().flatMap((name) => [folderOf(name), assetsFolder(name)]), ...(own.length > 0 ? [instance.filesFolder] : [])];
 	const version = `${SHEETS_VERSION}-${Math.round(Math.max(0, ...folders.flatMap(timesIn))).toString(36)}`;
 	return Object.fromEntries(SHEETS[element].map((name) => [
 		name, `${own.includes(name) ? instance.filesUrl : `/local/css/${encodeURIComponent(used)}`}/${name}.css?v=${version}`
@@ -136,8 +138,23 @@ export function sheetAddresses(element, theme, instance = null) {
 
 const readme = (name, theme) => `# ${name}: a theme for the scoreboards
 
-These style sheets are used by all the scoreboards that have the theme "${name}". They start the same as "${theme}". An open page uses
-the changes at its next update. The tracker never changes these files.
+This theme is used by all the scoreboards that have "${name}" in their settings. An open page uses the changes at its next update. The
+tracker never changes these files.
+
+- css/ has the style sheets. They start the same as "${theme}".
+- assets/ has the logos, the backgrounds and the videos.
+
+## Addresses in the style sheets
+
+They are those of OWLCMS, not the folders on the disk: the style sheets are at /local/css/${name}/, with assets/ under them.
+
+| In a style sheet | What it is |
+|---|---|
+| @import "../${theme}/colors.css" | the same style sheet of another theme |
+| url("assets/logoLeft.png") | a file in assets/ of this theme. Do not write ../assets/ |
+| url("../../logos/name.png") | a file in local/logos of OWLCMS, which the tracker receives |
+
+## Style sheets
 
 - Each one starts with the import of the same style sheet of "${theme}". Keep this line first, and add what is different after it.
 - A style sheet that is not here is that of "${theme}". One that has no changes can be deleted.
@@ -145,8 +162,13 @@ the changes at its next update. The tracker never changes these files.
   at /local/css/${theme}/results.css and the like: read them there, and give another value here.
 - For the scoreboards, put the other changes in the files with a name that ends with Customization.css: they are loaded last.
   For the attempt board, everything but the colors is in attemptboard.css.
-- Pictures can be put here: url("background.png"). Those that OWLCMS has in local/logos are at url("../../logos/name.png").
 - A style sheet can only hide, move or restyle what is on the page. It cannot add content.
+
+## Assets
+
+Use these names, with any type (.svg, .png, .jpg, .webp, .webm, .mp4), so that the other plugins find them too: logoLeft, logoRight, logoMain,
+logoCeremonies, logoFooter, background, sponsorsFooter, sponsorsFull, welcome, countdown, goodLift, noLift, newRecord, replay.
+When logoLeft, logoRight or logoFooter is not here, it is header_left, header_right or footer_left of local/logos in OWLCMS.
 `;
 
 /**
@@ -159,16 +181,16 @@ the changes at its next update. The tracker never changes these files.
 export function createTheme(typed, theme) {
 	const name = String(typed ?? '').trim();
 	if (!isThemeName(name)) return { success: false, message: messageText('NameNeeded') };
-	const taken = [...customThemes(), ...OWLCMS_THEMES, 'responsive'];
+	const taken = [...themeFolders(), ...OWLCMS_THEMES, 'responsive'];
 	// two names that differ by the case are the same folder on Windows and macOS
 	if (taken.some((other) => other.toLowerCase() === name.toLowerCase())) return { success: false, message: messageText('NameUsed', name) };
 	const source = usedTheme(theme);
-	const files = isOwlcmsTheme(source) ? importingSheets(source) : filesIn(folderOf(source));
-	const folder = folderOf(name);
+	const files = isOwlcmsTheme(source) ? importingSheets(source) : filesOfTheme(source);
+	const folder = join(themesFolder(), name);
 	const temporary = join(themesFolder(), `.${name}.tmp`);
 	rmSync(temporary, { recursive: true, force: true });
 	try {
-		mkdirSync(temporary, { recursive: true });
+		for (const part of ['css', 'assets']) mkdirSync(join(temporary, part), { recursive: true });
 		for (const file of files) writeFileSync(join(temporary, file.name), file.content);
 		writeFileSync(join(temporary, 'README.md'), readme(name, baseTheme(source)));
 		renameSync(temporary, folder);
@@ -178,16 +200,30 @@ export function createTheme(typed, theme) {
 	return { success: true, message: messageText('Created', name, folder), name };
 }
 
+/** the start of the style sheets that can have pictures */
+const WHAT_GOES_HERE = {
+	'colors.css': `/*
+ * What is different goes here. The addresses are those of OWLCMS, not the folders on the disk:
+ *   url("assets/background.png")     a file in the assets folder of this theme. Do not write ../assets/
+ *   url("../../logos/name.png")      a file in local/logos of OWLCMS
+ * The names of the logos, backgrounds and videos are in the README.md of this theme.
+ */`,
+	...Object.fromEntries(['results.css', 'resultsCustomization.css', 'resultsMultiCustomization.css', 'attemptboard.css'].map((name) => [
+		name, '/* What is different goes here. A picture is url("assets/background.png"): see colors.css. */'
+	]))
+};
+
 /**
  * Style sheets that import those of a theme that comes with the tracker. The ones that import others of the same theme are left out:
  * without them, theirs import the style sheets of the new theme.
  */
 const importingSheets = (theme) => filesIn(dirname(bundledFile(`owlcms-board/${theme}/colors.css`)))
 	.filter(({ name }) => name.endsWith('.css') && importsOf(themeContent(theme, name).text ?? '').every((address) => address.startsWith('../')))
-	.map(({ name }) => ({ name, content: `@import "../${theme}/${name}";\n\n/* What is different goes here. */\n` }));
+	.map(({ name }) => ({ name: `css/${name}`, content: `@import "../${theme}/${name}";\n\n${WHAT_GOES_HERE[name] ?? '/* What is different goes here. */'}\n` }));
 
-/** The files of a theme of the user, to give them with the settings that use it: [{ name, content }] */
-export const filesOfTheme = (theme) => (customThemes().includes(theme) ? filesIn(folderOf(theme)) : []);
+/** The files of a theme of the user, to give them with the settings that use it: [{ name, content }], such as css/colors.css */
+export const filesOfTheme = (theme) => (customThemes().includes(theme) ? [['css', folderOf(theme)], ['assets', assetsFolder(theme)]] : [])
+	.flatMap(([part, folder]) => filesIn(folder).map(({ name, content }) => ({ name: `${part}/${name}`, content })));
 
 /** The options of a plugin for the home page: those that depend on the theme know the themes of the user. */
 export function withCustomThemes(options) {

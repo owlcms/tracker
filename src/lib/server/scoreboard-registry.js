@@ -508,7 +508,7 @@ class ScoreboardRegistry {
 		const { instance } = source;
 		// the theme of the user that it has, which the other tracker does not have
 		const theme = source.config.options.find((option) => option.customThemes)?.default;
-		const themeFiles = filesOfTheme(theme).map(({ name, content }) => ({ name: `css/${theme}/${name}`, content }));
+		const themeFiles = filesOfTheme(theme).map(({ name, content }) => ({ name: `themes/${theme}/${name}`, content }));
 		return {
 			success: true, binary: true, buffer: instanceZip(instance, source.config.options, themeFiles).toString('base64'), contentType: 'application/zip',
 			filename: `${instance.address.replace('/', '-')}.zip`

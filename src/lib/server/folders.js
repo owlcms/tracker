@@ -14,6 +14,12 @@ export const pluginsFolder = () => resolve('plugins');
 /** The saved settings and the uploaded files of all the plugins, see plugin-instances.js. */
 export const settingsFolder = () => resolve('settings');
 
+/**
+ * The themes of the user, which the scoreboards share: a folder for each, with its style sheets in css/ and its logos, backgrounds
+ * and videos in assets/. See board-themes.js and theme-assets.js.
+ */
+export const themesFolder = () => join(settingsFolder(), 'themes');
+
 // the folders of src/plugins that only group the standard plugins
 const GROUPS = /^(attemptboards|documents|jury|scoreboards|teams|video-overlays)\//;
 
@@ -26,8 +32,8 @@ export const cacheFolder = () => resolve('cache');
 /** The folders whose files are at the /local/ addresses, in order. */
 export const localAssetFolders = () => [cacheFolder(), join(pluginsFolder(), 'pages')];
 
-/** Whether an address is that of a style sheet, /local/css/<theme>/<name>. It has a route of its own. */
-const isThemeFileAddress = (pathname) => /^\/local\/css\/[^/]+\/[^/]+$/.test(pathname.split('?')[0]);
+/** Whether an address is that of a file of a theme, /local/css/<theme>/<name> or /local/css/<theme>/assets/<name>. They have routes of their own. */
+const isThemeFileAddress = (pathname) => /^\/local\/css\/[^/]+\/(assets\/)?[^/]+$/.test(pathname.split('?')[0]);
 
 /** Whether a /local/ address has a route of its own, when it is not that of a file in these folders */
 export const hasOwnRoute = (pathname) => isPluginFileAddress(pathname) || isThemeFileAddress(pathname);
