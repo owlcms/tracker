@@ -4,7 +4,7 @@
   import { browser } from '$app/environment';
   import { goto, invalidateAll } from '$app/navigation';
   import { onMount, tick } from 'svelte';
-  import { openReplaysPage } from '../plugins/jury/replays/token-session.js';
+  import { openReplaysPage } from '$lib/replays-token.js';
   import { isOptionVisible } from '$lib/option-visibility.js';
   import { urlName } from '$lib/url-language.js';
   import { confirmReplace, returnedOptionValues, runUploadAction } from '$lib/plugin-upload.js';

@@ -20,7 +20,7 @@
 		replayStateView,
 		resolveLiveStatusDetails
 	} from './helpers.client.js';
-	import { replayTokenStorageKey } from './token-session.js';
+	import { replayTokenStorageKey } from '$lib/replays-token.js';
 	import { pageTranslator } from '$lib/page-texts.js';
 	import { TEXTS } from './texts.js';
 	import weightlifterIconWhite from './icons/wl_white.png';

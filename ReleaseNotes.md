@@ -19,6 +19,7 @@
   - It now has the record banner. With OWLCMS 70, the banner names the records; with an earlier version, it only says that there is one.
   - `/attempt-board` is the **No Grid** style, and keeps the settings that you saved. The others are at `/attempt-board/grid`, `/attempt-board/public` and `/attempt-board/transparent`.
 - 4.1.0: Home page: the Attempt Board is in the Standard Scoreboards section. The Attempt Bar and the Lower Third are in the Video section. Their addresses have not changed.
+- 4.1.0: Home page: a separate Tracker lists the **Jury** and **Checkpoints** sections again. Only the Docker image, which is for the cloud, does not have them.
 - 4.1.0: Home page: what you choose in the settings of a scoreboard is used each time it is opened, from the dialog or from the card, without having to save it. It is forgotten when the home page is loaded again.
 - 4.1.0: **Copy As New** suggests a new name, such as *Copy of Public*, then *Copy (2) of Public*, instead of the name of the original.
 - 4.1.0: Fix: The settings saved for the leaders and the records of the Standard Scoreboard, Lifting Order and Rankings are used. Only those in the address of the page were.

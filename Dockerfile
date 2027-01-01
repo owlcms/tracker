@@ -18,12 +18,15 @@ RUN npm ci
 # Note: books/ included only if --submodules flag used in release workflow
 COPY . .
 
+# This image is for the cloud: the jury replays and the checkpoints belong on the computer of the competition
+RUN rm -rf src/plugins/jury src/plugins/checkpoints
+
 # Optional plugin pruning for slim deployments (e.g. Fly single-tenant deploy).
 # KEEP_PLUGINS is a comma- or space-separated list of plugin folder paths,
 # relative to src/plugins, to KEEP (e.g. "scoreboards/start-order,scoreboards/lifting-order").
 # Every other plugin (any folder containing a config.js) plus extensions/ and
 # experiments/ is removed BEFORE the build, so Vite's import.meta.glob bundles
-# only the kept plugins. Empty (the default) keeps everything, so official
+# only the kept plugins. Empty (the default) keeps all the others, so official
 # releases are unaffected because the release workflow never passes this arg.
 ARG KEEP_PLUGINS=""
 ARG TRACKER_VERSION_OVERRIDE=""

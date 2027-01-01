@@ -92,10 +92,11 @@ The sections depend on how Tracker is started:
 | Tracker | Sections, in order |
 |---|---|
 | built-in, started with OWLCMS | Documents, Video, Jury, Team Scoreboards, Standard Scoreboards, Checkpoints |
-| separate or remote | Standard Scoreboards, Team Scoreboards, Documents, Video |
+| separate | Standard Scoreboards, Team Scoreboards, Documents, Video, Jury, Checkpoints |
+| in the cloud, from the Docker image | Standard Scoreboards, Team Scoreboards, Documents, Video |
 
 A section is there only when it has a card. Attempt Information, for instance, is for the plugins that you add: none of the standard ones is in it.
-A separate Tracker does not list Jury and Checkpoints. To choose the sections, create `plugins/categories.json`:
+The Docker image does not contain Jury Replays and Checkpoints, which belong on the computer of the competition. To choose the sections, create `plugins/categories.json`:
 
 ```json
 {

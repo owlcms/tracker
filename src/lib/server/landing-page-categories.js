@@ -11,8 +11,10 @@ const BUILT_IN_CATEGORIES = [
 	'documents', 'video', 'jury', 'team', 'standard', 'attempt-information', 'checkpoints', 'remote-control'
 ];
 
-// for the scoreboards. The jury and the checkpoints are not listed: they belong on the computer of the competition
-const SEPARATE_CATEGORIES = ['standard', 'team', 'attempt-information', 'documents', 'video', 'remote-control'];
+// for the scoreboards. A section without a card is not shown: the image for the cloud does not have the jury and the checkpoints
+const SEPARATE_CATEGORIES = [
+	'standard', 'team', 'attempt-information', 'documents', 'video', 'remote-control', 'jury', 'checkpoints'
+];
 
 /** whether this tracker was started with owlcms, by the control panel */
 export function isBuiltInTracker() {

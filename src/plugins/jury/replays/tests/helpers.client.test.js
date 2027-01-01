@@ -7,7 +7,7 @@ import {
 	replayDisplayName, resolveLiveStatusDetails
 } from '../helpers.client.js';
 import config from '../config.js';
-import { openReplaysPage, replayTokenStorageKey } from '../token-session.js';
+import { openReplaysPage, replayTokenStorageKey } from '../../../../lib/replays-token.js';
 import { buildOptions } from '../../../../lib/server/build-options.js';
 
 describe('replay token URLs', () => {

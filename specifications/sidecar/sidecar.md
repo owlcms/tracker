@@ -116,18 +116,19 @@ How a folder is understood:
 
 ## Home page sections
 
-Both installations contain all the standard plugins. The sections are not in the same order. In the sidecar, what owlcms does
-not have comes first. A separate Tracker is mainly for scoreboards, often remote, so Jury and Checkpoints are hidden.
+Both installations contain all the standard plugins, but the sections are not in the same order. In the sidecar, what owlcms does
+not have comes first. A separate Tracker is mainly for scoreboards, so Jury and Checkpoints come last. The Docker image, which is for
+the cloud, is built without Jury and Checkpoints: they belong on the computer of the competition.
 
 | Section | Plugins | Position in the sidecar | Position in a separate Tracker |
 |---|---|---|---|
 | Documents | credentials, medal count, referee assignments, books when added | 1 | 4 |
 | Video | celebrations, OBS when added | 2 | 5 |
-| Jury | replays | 3 | hidden |
+| Jury | replays | 3 | 6 |
 | Team Scoreboards | team rankings, team scoreboard | 4 | 2 |
 | Standard Scoreboards | standard scoreboard, lifting order, rankings | 5 | 1 |
 | Attempt Information | attempt board, attempt bar, lower third | 6 | 3 |
-| Checkpoints | checkpoints | 7 | hidden |
+| Checkpoints | checkpoints | 7 | 7 |
 
 - Hidden means not listed: the pages still open at their address, and extensions can use them.
 - Users choose the sections to show, in both installations. The choice is kept in `plugins/categories.json`, which wins over

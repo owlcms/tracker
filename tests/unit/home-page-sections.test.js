@@ -33,9 +33,9 @@ describe('the default sections of the home page', () => {
 		]);
 	});
 
-	it('start with the scoreboards, without jury and checkpoints, in a separate tracker', async () => {
+	it('start with the scoreboards in a separate tracker', async () => {
 		expect(await sections('')).toEqual([
-			'standard', 'team', 'attempt-information', 'documents', 'video', 'remote-control', 'my-boards'
+			'standard', 'team', 'attempt-information', 'documents', 'video', 'remote-control', 'jury', 'checkpoints', 'my-boards'
 		]);
 	});
 });
