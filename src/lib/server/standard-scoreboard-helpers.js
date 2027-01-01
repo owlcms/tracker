@@ -90,6 +90,12 @@ export const SCOREBOARD_CONFIGS = {
 		dataSource: 'startOrder',
 		sortStrategy: 'byRank'  // Re-sort by totalRank or snatchRank
 	},
+	'multi-age-groups': {
+		scoreboardName: 'Multiple Age Groups',
+		dataSource: 'startOrder',
+		sortStrategy: 'none',
+		ageGroupRanks: true  // a column of ranks for each age group
+	},
 	'attempt-bar': {
 		scoreboardName: 'Attempt Bar',
 		dataSource: 'liftingOrder',
@@ -279,7 +285,7 @@ export function getScoreboardData(scoreboardType, fopName = 'A', options = {}) {
 
 	const stats = getCompetitionStats(databaseState);
 	const rankContext = buildRankContext(databaseState, lang);
-	const leaders = extractLeaders(fopUpdate, rankContext);
+	let leaders = extractLeaders(fopUpdate, rankContext);
 	
 	// Return waiting status if no athletes
 	if (athleteEntries.length === 0) {
@@ -332,6 +338,16 @@ export function getScoreboardData(scoreboardType, fopName = 'A', options = {}) {
 		athletesWithFlags = sortByRank(athletesWithFlags);
 	}
 
+	// the names of the age groups, and the ranks of each athlete in them
+	let ageGroups = null;
+	if (config.ageGroupRanks) {
+		const { names, ranksOf } = ageGroupColumns(athleteEntries.filter((entry) => entry && !entry.isSpacer), fopUpdate?.sessionName, { rankContext, databaseState });
+		const withRanks = (row, entry) => (row.isSpacer ? row : { ...row, ...ranksOf(entry) });
+		ageGroups = names;
+		athletesWithFlags = athletesWithFlags.map((row, index) => withRanks(row, athleteEntries[index]));
+		leaders = leaders.map((leader) => withRanks(leader, leader));
+	}
+
 	// Calculate layout
 	const hasData = !!(fopUpdate || databaseState);
 	const status = hasData ? 'ready' : 'waiting';
@@ -367,6 +383,7 @@ export function getScoreboardData(scoreboardType, fopName = 'A', options = {}) {
 		// startOrderAthletes: athletesWithFlags,   // Remove duplicate  
 		// rankedAthletes: athletesWithFlags,       // Remove duplicate
 		leaders,
+		ageGroups,
 		stats,
 		displaySettings: extractDisplaySettings(fopUpdate, athletesWithFlags, leaders, options),
 		isBreak: fopUpdate?.break === 'true' || false,
@@ -398,6 +415,7 @@ export function getScoreboardData(scoreboardType, fopName = 'A', options = {}) {
 		// startOrderAthletes: result.startOrderAthletes,     // Remove duplicate
 		// rankedAthletes: result.rankedAthletes,             // Remove duplicate
 		leaders: result.leaders,
+		ageGroups: result.ageGroups,
 		records: result.records,
 		personalRecords: result.personalRecords,
 		recordStatus: result.recordStatus,
@@ -594,6 +612,46 @@ export function localizeEntryRanks(entry, rankContext) {
 		localized.medalRank = formatRankDisplay({ ...common, rank: rawMedal, rankingType: 'medal' });
 	}
 	return localized;
+}
+
+/**
+ * The ranks of an athlete in each age group of the session: ResultsMultiRanks. They are the ranks that OWLCMS has computed for
+ * each category in which the athlete takes part. In a masters session, or with a feature switch, there is a column for each
+ * championship instead.
+ * @param {object} context `absent` is what is shown for an age group where the athlete does not take part
+ */
+export function ageGroupColumns(entries, sessionName, { rankContext, databaseState, absent = '', inProgress = '-' }) {
+	const ageGroups = databaseState?.ageGroups || [];
+	const ageGroupOf = new Map(ageGroups.flatMap((ageGroup) => (ageGroup.categories || []).map(({ code }) => [code, ageGroup])));
+	const byChampionship = hasFeatureSwitch(databaseState, 'championshipGrouping')
+		|| String((databaseState?.sessions || []).find(({ name }) => name === sessionName)?.masters) === 'true';
+	const athleteOf = (entry) => rankContext.athleteByKey.get(String(entry.athleteKey ?? entry.key)) || entry;
+	const columnOf = (ageGroup) => (byChampionship ? ageGroup.championshipName : ageGroup.code);
+	const present = new Set(entries.flatMap((entry) => athleteOf(entry).participations || []).map(({ categoryCode }) => ageGroupOf.get(categoryCode)));
+	const names = [...new Set(ageGroups.filter((ageGroup) => present.has(ageGroup) && (!byChampionship || ageGroup.medals === true))
+		.sort((a, b) => a.maxAge - b.maxAge || a.minAge - b.minAge).map(columnOf))];
+
+	const ranksOf = (entry) => {
+		const athlete = athleteOf(entry);
+		const participations = new Map();
+		for (const participation of athlete.participations || []) {
+			const ageGroup = ageGroupOf.get(participation.categoryCode);
+			if (ageGroup && (!byChampionship || ageGroup.medals === true)) participations.set(columnOf(ageGroup), participation);
+		}
+		const ranks = (field, rankingType) => names.map((name) => {
+			const participation = participations.get(name);
+			if (!participation) return absent;
+			return String(formatRankDisplay({
+				rank: participation[field], rankingType, athlete, category: rankContext.categoryByCode.get(participation.categoryCode) || null,
+				database: databaseState, labels: rankContext.rankLabels, inProgress
+			}));
+		});
+		return {
+			snatchRanks: ranks('snatchRank', 'snatch'), cleanJerkRanks: ranks('cleanJerkRank', 'cleanJerk'),
+			totalRanks: ranks('totalRank', 'total'), medalRanks: ranks('categoryScoreRank', 'medal')
+		};
+	};
+	return { names, ranksOf };
 }
 
 /**

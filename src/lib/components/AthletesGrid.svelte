@@ -15,24 +15,33 @@
 	$: showMedalKgTop = displaySettings.showMedalKgTop === true;
 	$: showMedalKgUp = displaySettings.showMedalKgUp === true;
 	$: hasMedalRank = displaySettings.hasMedalRank === true;
-	$: showRank = hasMedalRank || showTotalRank;
+	$: showRank = (data.ageGroups || []).length > 0 || hasMedalRank || showTotalRank;
 	$: showAge = displaySettings.showAge === true;
 	$: bornHeader = showAge ? (headers.age || '!!Age') : (headers.birth || '!!Born');
-	$: snatchGroupSpan = showLiftRanks ? 5 : 4;
+	// Multiple Age Groups: each column of ranks is replaced by one for each age group
+	$: ageGroups = data.ageGroups || [];
+	$: byAgeGroup = ageGroups.length > 0;
+	$: rankCount = byAgeGroup ? ageGroups.length : 1;
+	$: liftRankCount = showLiftRanks ? rankCount : 0;
+	$: rankHeaders = byAgeGroup ? ageGroups : [headers.rank || '!!Rank'];
+	$: snatchRanksOf = (row) => (byAgeGroup ? row.snatchRanks || [] : [row.snatchRank || '-']);
+	$: cleanJerkRanksOf = (row) => (byAgeGroup ? row.cleanJerkRanks || [] : [row.cleanJerkRank || '-']);
+	$: finalRanksOf = (row) => (byAgeGroup ? row.medalRanks || [] : [(hasMedalRank ? row.medalRank : row.totalRank) || '-']);
+	$: snatchGroupSpan = 4 + liftRankCount;
 	$: snatchSpacerCol = 6;
 	$: snatchAttempt1Col = 7;
 	$: snatchAttempt2Col = 8;
 	$: snatchAttempt3Col = 9;
 	$: snatchBestCol = 10;
-	$: snatchRankCol = showLiftRanks ? 11 : null;
-	$: middleSpacerCol = showLiftRanks ? 12 : 11;
-	$: cjAttempt1Col = showLiftRanks ? 13 : 12;
-	$: cjAttempt2Col = showLiftRanks ? 14 : 13;
-	$: cjAttempt3Col = showLiftRanks ? 15 : 14;
-	$: cjBestCol = showLiftRanks ? 16 : 15;
-	$: cjRankCol = showLiftRanks ? 17 : null;
-	$: totalSpacerCol = showLiftRanks ? 18 : 16;
-	$: totalCol = showLiftRanks ? 19 : 17;
+	$: snatchRankCol = 11;
+	$: middleSpacerCol = 11 + liftRankCount;
+	$: cjAttempt1Col = middleSpacerCol + 1;
+	$: cjAttempt2Col = middleSpacerCol + 2;
+	$: cjAttempt3Col = middleSpacerCol + 3;
+	$: cjBestCol = middleSpacerCol + 4;
+	$: cjRankCol = middleSpacerCol + 5;
+	$: totalSpacerCol = cjRankCol + liftRankCount;
+	$: totalCol = totalSpacerCol + 1;
 	$: scoreCol = showMedalScore ? totalCol + 1 : null;
 	$: kgTopCol = showMedalKgTop ? (scoreCol ? scoreCol + 1 : totalCol + 1) : null;
 	$: kgUpCol = showMedalKgUp
@@ -41,6 +50,7 @@
 	$: rankCol = showRank
 		? (kgUpCol ? kgUpCol + 1 : (kgTopCol ? kgTopCol + 1 : (scoreCol ? scoreCol + 1 : totalCol + 1)))
 		: null;
+	$: liftRankColumns = [byAgeGroup ? `repeat(${rankCount}, var(--col-age-group-lift-rank))` : 'var(--col-rank)'];
 	$: gridTemplateColumns = [
 		'var(--col-start)',
 		'var(--col-name)',
@@ -50,17 +60,17 @@
 		'var(--col-gap)',
 		'repeat(3, var(--col-attempt))',
 		'var(--col-best)',
-		...(showLiftRanks ? ['var(--col-rank)'] : []),
+		...(showLiftRanks ? liftRankColumns : []),
 		'var(--col-gap)',
 		'repeat(3, var(--col-attempt))',
 		'var(--col-best)',
-		...(showLiftRanks ? ['var(--col-rank)'] : []),
+		...(showLiftRanks ? liftRankColumns : []),
 		'var(--col-gap)',
 		'var(--col-total)',
 		...(showMedalScore ? ['var(--col-score)'] : []),
 		...(showMedalKgTop ? ['var(--col-delta)'] : []),
 		...(showMedalKgUp ? ['var(--col-delta)'] : []),
-		...(showRank ? ['var(--col-total-rank)'] : [])
+		...(showRank ? [byAgeGroup ? `repeat(${rankCount}, var(--col-age-group-rank))` : 'var(--col-total-rank)'] : [])
 	].join(' ');
 	
 	// Helper functions (same as in parent component)
@@ -134,7 +144,7 @@
 	}
 </script>
 
-<div class="scoreboard-grid" role="grid" style:grid-template-columns={gridTemplateColumns}>
+<div class="scoreboard-grid" class:by-age-group={byAgeGroup} role="grid" style:grid-template-columns={gridTemplateColumns}>
 	<div class="grid-row header header-primary" role="row">
 		<div class="cell header col-start span-two" role="columnheader" style:grid-column="1">{headers.start || '!!Start'}</div>
 		<div class="cell header col-name span-two" role="columnheader" style:grid-column="2">{headers.name || '!!Name'}</div>
@@ -157,7 +167,7 @@
 			<div class="cell header col-delta kg-up span-two" role="columnheader" style:grid-column={String(kgUpCol)}>{headers.deltaUp || '!!∆kg Up'}</div>
 		{/if}
 		{#if showRank}
-			<div class="cell header col-rank total-rank span-two" role="columnheader" style:grid-column={String(rankCol)}>{headers.rank || '!!Rank'}</div>
+			<div class="cell header col-rank total-rank" class:span-two={!byAgeGroup} class:age-group={byAgeGroup} role="columnheader" style:grid-column={`${rankCol} / span ${rankCount}`}>{headers.rank || '!!Rank'}</div>
 		{/if}
 	</div>
 	<div class="grid-row header header-secondary" role="row">
@@ -168,7 +178,9 @@
 		<div class="cell header col-attempt snatch-3" role="columnheader" style:grid-column={String(snatchAttempt3Col)}>3</div>
 		<div class="cell header col-best snatch-best" role="columnheader" style:grid-column={String(snatchBestCol)}>{headers.best || '!!✔'}</div>
 		{#if showLiftRanks}
-			<div class="cell header col-rank snatch-rank" role="columnheader" style:grid-column={String(snatchRankCol)}>{headers.rank || '!!Rank'}</div>
+			{#each rankHeaders as header, index}
+				<div class="cell header col-rank snatch-rank" class:age-group={byAgeGroup} role="columnheader" style:grid-column={String(snatchRankCol + index)}>{header}</div>
+			{/each}
 		{/if}
 		<div class="cell header v-spacer v-spacer-middle" aria-hidden="true" style:grid-column={String(middleSpacerCol)}></div>
 		<div class="cell header col-attempt cj-1" role="columnheader" style:grid-column={String(cjAttempt1Col)}>1</div>
@@ -176,11 +188,17 @@
 		<div class="cell header col-attempt cj-3" role="columnheader" style:grid-column={String(cjAttempt3Col)}>3</div>
 		<div class="cell header col-best cj-best" role="columnheader" style:grid-column={String(cjBestCol)}>{headers.best || '!!✓'}</div>
 		{#if showLiftRanks}
-			<div class="cell header col-rank cj-rank" role="columnheader" style:grid-column={String(cjRankCol)}>{headers.rank || '!!Rank'}</div>
+			{#each rankHeaders as header, index}
+				<div class="cell header col-rank cj-rank" class:age-group={byAgeGroup} role="columnheader" style:grid-column={String(cjRankCol + index)}>{header}</div>
+			{/each}
 		{/if}
 		<div class="cell header v-spacer v-spacer-total" aria-hidden="true" style:grid-column={String(totalSpacerCol)}></div>
 		<div class="cell header col-total-portrait" role="columnheader" style:grid-column={String(totalCol)}>{headers.total || '!!Total'}</div>
-		{#if showRank}
+		{#if showRank && byAgeGroup}
+			{#each rankHeaders as header, index}
+				<div class="cell header col-rank total-rank age-group" role="columnheader" style:grid-column={String(rankCol + index)}>{header}</div>
+			{/each}
+		{:else if showRank}
 			<div class="cell header col-rank-portrait total-rank" role="columnheader" style:grid-column={String(rankCol)}>{headers.rank || '!!Rank'}</div>
 		{/if}
 	</div>
@@ -219,7 +237,9 @@
 				</div>
 				<div class="cell best" role="gridcell">{athlete.bestSnatch || '-'}</div>
 				{#if showLiftRanks}
-					<div class="cell rank" role="gridcell">{athlete.snatchRank || '-'}</div>
+					{#each snatchRanksOf(athlete) as rank}
+						<div class="cell rank" class:age-group={byAgeGroup} role="gridcell">{rank}</div>
+					{/each}
 				{/if}
 				<div class="cell v-spacer" aria-hidden="true"></div>
 				<div class="cell attempt {getAttemptClass(athlete.cattempts?.[0])}" role="gridcell">
@@ -233,7 +253,9 @@
 				</div>
 				<div class="cell best" role="gridcell">{athlete.bestCleanJerk || '-'}</div>
 				{#if showLiftRanks}
-					<div class="cell rank" role="gridcell">{athlete.cleanJerkRank || '-'}</div>
+					{#each cleanJerkRanksOf(athlete) as rank}
+						<div class="cell rank" class:age-group={byAgeGroup} role="gridcell">{rank}</div>
+					{/each}
 				{/if}
 				<div class="cell v-spacer" aria-hidden="true"></div>
 				<div class="cell total" role="gridcell">{athlete.total || '-'}</div>
@@ -247,7 +269,9 @@
 					<div class="cell delta kg-up" role="gridcell">{athlete.medalKgUp || ''}</div>
 				{/if}
 				{#if showRank}
-					<div class="cell rank total-rank" role="gridcell">{hasMedalRank ? (athlete.medalRank || '-') : (athlete.totalRank || '-')}</div>
+					{#each finalRanksOf(athlete) as rank}
+						<div class="cell rank total-rank" class:age-group={byAgeGroup} role="gridcell">{rank}</div>
+					{/each}
 				{/if}
 			</div>
 		{/if}
@@ -296,7 +320,9 @@
 					</div>
 					<div class="cell best" role="gridcell">{leader.bestSnatch || '-'}</div>
 					{#if showLiftRanks}
-						<div class="cell rank" role="gridcell">{leader.snatchRank || '-'}</div>
+						{#each snatchRanksOf(leader) as rank}
+							<div class="cell rank" class:age-group={byAgeGroup} role="gridcell">{rank}</div>
+						{/each}
 					{/if}
 					<div class="cell v-spacer" aria-hidden="true"></div>
 					<div class="cell attempt {getAttemptClass(leader.cattempts?.[0])}" role="gridcell">
@@ -310,7 +336,9 @@
 					</div>
 					<div class="cell best" role="gridcell">{leader.bestCleanJerk || '-'}</div>
 					{#if showLiftRanks}
-						<div class="cell rank" role="gridcell">{leader.cleanJerkRank || '-'}</div>
+						{#each cleanJerkRanksOf(leader) as rank}
+							<div class="cell rank" class:age-group={byAgeGroup} role="gridcell">{rank}</div>
+						{/each}
 					{/if}
 					<div class="cell v-spacer" aria-hidden="true"></div>
 					<div class="cell total" role="gridcell">{leader.total || '-'}</div>
@@ -324,7 +352,9 @@
 						<div class="cell delta kg-up" role="gridcell">{leader.medalKgUp || ''}</div>
 					{/if}
 					{#if showRank}
-						<div class="cell rank total-rank" role="gridcell">{hasMedalRank ? (leader.medalRank || '-') : (leader.totalRank || '-')}</div>
+						{#each finalRanksOf(leader) as rank}
+							<div class="cell rank total-rank" class:age-group={byAgeGroup} role="gridcell">{rank}</div>
+						{/each}
 					{/if}
 				</div>
 			{/if}
@@ -347,6 +377,9 @@
 		--col-delta: 6.2rem;
 		--col-rank: 4.9rem;
 		--col-total-rank: var(--col-total);
+		/* Multiple Age Groups: as wide as the name of the age group */
+		--col-age-group-rank: minmax(2.8rem, max-content);
+		--col-age-group-lift-rank: var(--col-age-group-rank);
 		/* Header row heights: keep these in sync with grid-template-rows and sticky offsets */
 		--header-primary-vpad: 0.25rem; /* vertical padding for primary header cells */
 		--header-primary-height: calc(1rem + (var(--header-primary-vpad) * 2));
@@ -704,6 +737,44 @@
 		}
 	}
 
+	/* Multiple Age Groups: room for three columns of ranks for each lift, on a laptop or a tablet */
+	@media (min-width: 961px) and (max-width: 1700px) and (orientation: landscape) {
+		.scoreboard-grid.by-age-group {
+			--col-start: 3.5rem;
+			--col-name: minmax(10rem, 2.1fr);
+			--col-team: minmax(6rem, 1.5fr);
+			--col-attempt: 3.1rem;
+			--col-best: 3.1rem;
+			--col-total: 3.6rem;
+			--col-gap: 0.4rem;
+			--col-age-group-rank: minmax(2rem, max-content);
+		}
+
+		.by-age-group .cell {
+			font-size: 1rem;
+		}
+
+		.by-age-group .attempt {
+			padding: 0 0.15rem;
+		}
+	}
+
+	@media (min-width: 961px) and (max-width: 1200px) and (orientation: landscape) {
+		.scoreboard-grid.by-age-group {
+			--col-start: 2.5rem;
+			--col-name: minmax(6.5rem, 2.1fr);
+			--col-team: minmax(4rem, 1.2fr);
+			--col-attempt: 2.7rem;
+			--col-best: 2.7rem;
+			--col-total: 3rem;
+			--col-age-group-rank: minmax(1.6rem, max-content);
+		}
+
+		.by-age-group .cell {
+			font-size: 0.85rem;
+		}
+	}
+
 	/* iPhone XR+ landscape (896x414) and iPhone Pro models (960x440): Compact layout */
 	@media (max-width: 960px) and (orientation: landscape) {
 		.scoreboard-grid {
@@ -716,6 +787,7 @@
 			--col-best: 2.4rem;
 			--col-total: 2.8rem;
 			--col-rank: 2.5rem;
+			--col-age-group-rank: minmax(1.4rem, max-content);
 			--col-gap: 0.2rem;
 			--header-primary-height: 1.4rem;
 		}
@@ -757,6 +829,7 @@
 			--col-best: 0;
 			--col-cat: 0;
 			--col-rank: 0;
+			--col-age-group-lift-rank: 0;
 		}
 
 		/* Hide team, born, best, start, cat, rank columns with visibility */
@@ -790,16 +863,16 @@
 		}
 	}
 
-	/* Phones portrait (< 768px): hide total rank — not enough room */
+	/* Phones portrait (< 768px): hide total rank — not enough room. Those of the age groups stay: they are what the scoreboard is for. */
 	@media (max-width: 767px) and (orientation: portrait) {
 		.scoreboard-grid {
 			--col-total-rank: 0;
 		}
 
-		.header-primary .col-rank.total-rank,
+		.header-primary .col-rank.total-rank:not(.age-group),
 		.header-secondary .col-rank-portrait.total-rank,
-		.grid-row.data-row > .rank.total-rank,
-		.grid-row.leader-row > .rank.total-rank {
+		.grid-row.data-row > .rank.total-rank:not(.age-group),
+		.grid-row.leader-row > .rank.total-rank:not(.age-group) {
 			visibility: hidden;
 			width: 0;
 			padding: 0;
@@ -838,10 +911,10 @@
 			--col-rank: 4rem;
 		}
 
-		.header-secondary .snatch-rank,
-		.header-secondary .cj-rank,
-		.grid-row.data-row > .rank:not(.total-rank),
-		.grid-row.leader-row > .rank:not(.total-rank) {
+		.header-secondary .snatch-rank:not(.age-group),
+		.header-secondary .cj-rank:not(.age-group),
+		.grid-row.data-row > .rank:not(.total-rank):not(.age-group),
+		.grid-row.leader-row > .rank:not(.total-rank):not(.age-group) {
 			visibility: visible;
 			width: auto;
 			padding: 0.3rem 0.2rem;
@@ -849,8 +922,8 @@
 			overflow: visible;
 		}
 
-		.header-secondary .snatch-rank,
-		.header-secondary .cj-rank {
+		.header-secondary .snatch-rank:not(.age-group),
+		.header-secondary .cj-rank:not(.age-group) {
 			padding: var(--header-secondary-vpad) 0.15rem;
 		}
 	}
@@ -862,6 +935,7 @@
 			--col-attempt: 2rem;
 			--col-total: 2.5rem;
 			--col-gap: 0.15rem;
+			--col-age-group-rank: minmax(1.3rem, max-content);
 			--header-primary-height: 1rem;
 			--header-secondary-height: 0.7rem;
 		}
@@ -897,6 +971,7 @@
 			--col-attempt: 1.8rem;
 			--col-total: 2.2rem;
 			--col-gap: 0.1rem;
+			--col-age-group-rank: minmax(1.2rem, max-content);
 			--header-primary-height: 0.9rem;
 			--header-secondary-height: 0.65rem;
 		}

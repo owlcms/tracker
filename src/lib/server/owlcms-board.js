@@ -1,8 +1,8 @@
 /**
  * The data of the results boards of OWLCMS (src/lib/owlcms-board), for the styles of the standard scoreboards that are those
  * of OWLCMS. The ranks and the scores are always those that OWLCMS has computed and sent. A board is the component of OWLCMS itself, so what is made here are the properties that OWLCMS gives it, with
- * the same rules: see BaseResults, Results, ResultsLiftingOrder, ResultsRankings in
- * app.owlcms.displays.scoreboard.
+ * the same rules: see BaseResults, Results, ResultsLiftingOrder, ResultsRankings,
+ * and ResultsMultiRanks in app.owlcms.displays.scoreboard.
  *
  * The clocks, the lights and the decision section change between two updates: the page makes them, see board-state.js.
  */
@@ -11,7 +11,7 @@ import { formatMessage, formatRankDisplay, isMedalist, medalLiftsForChampionship
 import { competitionHub } from './competition-hub.js';
 import { inferBreakMessage, inferGroupName, isBreakMode } from './attempt-bar-helpers.js';
 import {
-	buildRankContext, extractLeaders, getAthleteEntries, getLeadersHeader, hasFeatureSwitch, localizeEntryRanks, resolveFlagUrl
+	ageGroupColumns, buildRankContext, extractLeaders, getAthleteEntries, getLeadersHeader, hasFeatureSwitch, localizeEntryRanks, resolveFlagUrl
 } from './standard-scoreboard-helpers.js';
 import { isOwlcmsStyle } from '../scoreboard-styles.js';
 
@@ -22,7 +22,8 @@ const SHORT_TEAM_LENGTH = 6;
 const BOARDS = {
 	'session-results': { boardClass: 'Results', source: 'startOrder' },
 	'lifting-order': { boardClass: 'ResultsLiftingOrder', source: 'liftingOrder', titleKey: 'Scoreboard.LiftingOrder' },
-	rankings: { boardClass: 'ResultsRankingOrder', source: 'startOrder', titleKey: 'Scoreboard.RankingOrder', ranking: true }
+	rankings: { boardClass: 'ResultsRankingOrder', source: 'startOrder', titleKey: 'Scoreboard.RankingOrder', ranking: true },
+	'multi-age-groups': { boardClass: 'ResultsMultiRanks', source: 'startOrder', element: 'resultsfull-template', ageGroupRanks: true }
 };
 
 const RESULTS_ELEMENT = 'results-template';
@@ -223,13 +224,13 @@ export function competitionLogos() {
 
 /**
  * What the page needs for the board.
- * @param {'session-results'|'lifting-order'|'rankings'} type
+ * @param {'session-results'|'lifting-order'|'rankings'|'multi-age-groups'} type
  * @param {string} fopName
  * @param {object} options those of the scoreboard; `style` is one of those of OWLCMS
  * @returns {{ element: string, properties: object, attributes: object, waitingBreak: object, logos: boolean }}
  */
 export function owlcmsBoard(type, fopName, options = {}) {
-	const { element = RESULTS_ELEMENT, boardClass, source, titleKey, ranking = false } = BOARDS[type];
+	const { element = RESULTS_ELEMENT, boardClass, source, titleKey, ranking = false, ageGroupRanks = false } = BOARDS[type];
 	const { publicDisplay, sizeOverride } = STYLES[options.style];
 	const lang = options.lang || options.language || 'en';
 	const translate = (key, ...values) => formatText(competitionHub.translate(key, lang), ...values);
@@ -260,7 +261,8 @@ export function owlcmsBoard(type, fopName, options = {}) {
 	const medals = ranking ? medalsOf(entries, rankContext, databaseState) : () => ({});
 	// BaseResults.updateGroupInfo
 	const sessionName = fopUpdate.sessionName || '';
-	const row = (entry, more) => boardRow(entry, { anyFlag, translate, ...more });
+	const columns = ageGroupRanks ? ageGroupColumns(entries, sessionName, { rankContext, databaseState, absent: '&nbsp;', inProgress: '&ndash;' }) : null;
+	const row = (entry, more) => ({ ...boardRow(entry, { anyFlag, translate, ...more }), ...columns?.ranksOf(entry) });
 	const athletes = entries.flatMap((entry, index) => [
 		...(separated(entry, entries[index - 1]) ? [{ isSpacer: true }] : []),
 		row(entry, { category: categoryName(entry), highlighted, medals: medals(entry) })
@@ -327,6 +329,7 @@ export function owlcmsBoard(type, fopName, options = {}) {
 			athletes,
 			resultLines: athletes.length + 1,
 			showCategoryHeaders: ranking,
+			...(columns ? { ageGroups: columns.names, nbRanks: String(columns.names.length), showTotalRanks: true } : {}),
 			showTotal: true,
 			showBest: true,
 			showBodyWeight: isTrue(fopUpdate.showBodyWeight),
@@ -364,6 +367,6 @@ export function owlcmsBoard(type, fopName, options = {}) {
 /** The data of a standard scoreboard, for its style: with the styles of OWLCMS, the board has its own rows. */
 export function withOwlcmsBoard(type, fopName, options, data) {
 	if (!isOwlcmsStyle(options?.style) || data.status === 'waiting') return data;
-	const { sortedAthletes, liftingOrderAthletes, startOrderAthletes, leaders, records, ...others } = data;
+	const { sortedAthletes, liftingOrderAthletes, startOrderAthletes, leaders, records, ageGroups, ...others } = data;
 	return { ...others, board: owlcmsBoard(type, fopName, options) };
 }

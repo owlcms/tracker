@@ -38,7 +38,7 @@ const option = (type, key) => registry.getScoreboard(type).config.options.find((
 
 describe('the instances that come with a plugin', () => {
 	it('are there without any settings, for each of the standard scoreboards', () => {
-		for (const plugin of ['start-order', 'lifting-order', 'rankings']) {
+		for (const plugin of ['start-order', 'lifting-order', 'rankings', 'multi-age-groups']) {
 			expect(['default', 'nogrid', 'public'].map((name) => option(`${plugin}/${name}`, 'style').default)).toEqual(['responsive', 'nogrid', 'public']);
 			expect(option(`${plugin}/public`, 'showCurrentAttempt').default).toBe(false);
 		}
