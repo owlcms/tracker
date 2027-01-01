@@ -8,6 +8,7 @@
  * - sortStrategy: 'none' | 'byRank' (for rankings scoreboard)
  */
 
+import { showJuryOnScoreboard } from './jury-review.js';
 import { competitionHub } from '$lib/server/competition-hub.js';
 import { waitingMessage } from '$lib/server/home-page-texts.js';
 import { extractRecordsFromUpdate } from '$lib/server/records-extractor.js';
@@ -141,8 +142,11 @@ export function getScoreboardData(scoreboardType, fopName = 'A', options = {}) {
 	const decisionBlock = fopUpdate?.decisionBlock || snapshotDecisionBlock(null);
 	const decisionBlockOptions = {
 		showStopwatch: decisionDisplayDefaults.decisionSectionStopwatch === true,
-		showAgeGroups: decisionDisplayDefaults.decisionSectionShowAgeGroups === true
+		showAgeGroups: decisionDisplayDefaults.decisionSectionShowAgeGroups === true,
+		showJury: showJuryOnScoreboard(fopUpdate)
 	};
+	// the vote of the jury on the lift, for a page that is opened while the decision is still shown
+	const initialJury = fopUpdate?.initialJury || null;
 	const currentAthleteAgeGroups = fopUpdate?.currentAthleteAgeGroups || '';
 	
 	// Determine if timer should be shown (active competition state)
@@ -256,6 +260,7 @@ export function getScoreboardData(scoreboardType, fopName = 'A', options = {}) {
 			decisionBlock,
 			decisionBlockBreakText,
 			decisionBlockOptions,
+			initialJury,
 			currentAthleteAgeGroups,
 			mode,
 			breakType: fopUpdate?.breakType || null,
@@ -291,6 +296,7 @@ export function getScoreboardData(scoreboardType, fopName = 'A', options = {}) {
 			decisionBlock,
 			decisionBlockBreakText,
 			decisionBlockOptions,
+			initialJury,
 			decisionBlockLabels,
 			currentAthleteAgeGroups,
 			mode,
@@ -349,6 +355,7 @@ export function getScoreboardData(scoreboardType, fopName = 'A', options = {}) {
 		decisionBlock,
 		decisionBlockBreakText,
 		decisionBlockOptions,
+		initialJury,
 		decisionBlockLabels,
 		currentAthleteAgeGroups,
 		mode,

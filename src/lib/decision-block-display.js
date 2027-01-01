@@ -2,8 +2,8 @@
  * Browser- and server-safe view model for the scoreboard decision block bar.
  *
  * Mirrors OWLCMS Results.js (.decisionSection visibility rules), Results.java
- * (renderJuryVerdict), and JuryRejectionReasons.java, with no individual jury/panel
- * vote circles and no down signal.
+ * (renderJuryVerdict), and JuryRejectionReasons.java, with no down signal. The votes of
+ * the jury and of a panel are in decision-section-votes.js.
  */
 
 const BREAK_MODES = new Set([

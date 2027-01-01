@@ -211,6 +211,8 @@
 	{#if showDecisionSection && data.status !== 'waiting' && data.attemptBarClass !== 'hide-because-null-session'}
 		<DecisionBlockBar
 			decisionBlock={data.decisionBlock}
+			decisionState={data.decision?.decisionState}
+			initialJury={data.initialJury}
 			mode={data.mode || 'WAIT'}
 			currentAttempt={data.currentAttempt}
 			currentAthleteAgeGroups={data.currentAthleteAgeGroups || ''}

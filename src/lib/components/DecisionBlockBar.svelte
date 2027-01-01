@@ -2,14 +2,19 @@
 	/**
 	 * Bottom decision section for standard scoreboards.
 	 * Follows the OWLCMS Results.js (.decisionSection) layout and visibility rules:
-	 *   [dsTimerSlot] [dsDecisionAthlete: startNumber + name + (ageGroups)] ... [dsDecisions: juryMessage + referee lights]
-	 * Shows referee decisions and jury outcomes with the 20 s hold behavior (no live jury/panel vote circles, no down signal).
+	 *   [dsTimerSlot] [dsDecisionAthlete: startNumber + name + (ageGroups)] ... [dsDecisions: juryMessage + referee lights + jury circles]
+	 * Shows referee decisions and jury outcomes with the 20 s hold behavior (no down signal). The votes of the jury are shown if OWLCMS
+	 * shows them on its scoreboards.
 	 */
 	import { onDestroy } from 'svelte';
 	import CountdownTimer from './CountdownTimer.svelte';
+	import VoteLights from './VoteLights.svelte';
 	import { computeDecisionBlockView } from '$lib/decision-block-display.js';
+	import { createDecisionSectionVotes } from '$lib/decision-section-votes.js';
 
 	export let decisionBlock = null;
+	export let decisionState = null;
+	export let initialJury = null;
 	export let mode = 'WAIT';
 	export let currentAttempt = null;
 	export let currentAthleteAgeGroups = '';
@@ -29,6 +34,7 @@
 	let now = Date.now();
 	let holdTimeoutId = null;
 	let stopwatchIntervalId = null;
+	const votesToShow = createDecisionSectionVotes();
 
 	$: showStopwatch = options?.showStopwatch === true;
 	$: showAgeGroups = options?.showAgeGroups === true;
@@ -47,6 +53,9 @@
 		now,
 		serverClockOffsetMs
 	});
+
+	$: votes = votesToShow({ active: view.decisionActive, showJury: options?.showJury === true, decisionBlock, decisionState, initialJury });
+	$: refLights = votes.referees ? { singleRef: false, refs: votes.referees } : view.refLights;
 
 	function syncTimers(remainingHoldMs, stopwatchVisible) {
 		clearTimeout(holdTimeoutId);
@@ -86,6 +95,7 @@
 	function getRefLightClass(cell) {
 		if (cell === 'white') return 'good';
 		if (cell === 'red') return 'bad';
+		if (cell === 'voted') return 'voted';
 		return 'pending';
 	}
 </script>
@@ -137,19 +147,21 @@
 				<div class="ds-jury-message">{view.juryMessage}</div>
 			{/if}
 
-			{#if view.showRefLights && view.refLights}
+			{#if refLights}
 				<div class="ds-referee-slot" aria-label="Referee decisions">
 					<div class="ds-decision-lights">
-						{#if view.refLights.singleRef}
-							<div class="ds-referee-light {getRefLightClass(view.refLights.refs[1])}"></div>
+						{#if refLights.singleRef}
+							<div class="ds-referee-light {getRefLightClass(refLights.refs[1])}"></div>
 						{:else}
-							<div class="ds-referee-light {getRefLightClass(view.refLights.refs[0])}"></div>
-							<div class="ds-referee-light {getRefLightClass(view.refLights.refs[1])}"></div>
-							<div class="ds-referee-light {getRefLightClass(view.refLights.refs[2])}"></div>
+							<div class="ds-referee-light {getRefLightClass(refLights.refs[0])}"></div>
+							<div class="ds-referee-light {getRefLightClass(refLights.refs[1])}"></div>
+							<div class="ds-referee-light {getRefLightClass(refLights.refs[2])}"></div>
 						{/if}
 					</div>
 				</div>
 			{/if}
+
+			<VoteLights cells={votes.jury} />
 		</div>
 	</footer>
 {/if}
@@ -277,6 +289,9 @@
 	}
 
 	/* OWLCMS scoreboard proportions: rounded rectangles 1.25 times as wide as tall */
+	.ds-decisions {
+		--light-size: 2rem;
+	}
 	.ds-referee-light {
 		width: 2.5rem;
 		height: 2rem;
@@ -296,6 +311,12 @@
 		border-style: solid;
 	}
 
+	/* has voted in a panel, hidden until all have */
+	.ds-referee-light.voted {
+		background: gray;
+		border-style: solid;
+	}
+
 	/* Responsive adjustments matching CurrentAttemptBar */
 	@media (max-width: 1366px) and (orientation: landscape) {
 		.ds-decision-athlete {
@@ -309,6 +330,9 @@
 		}
 		.ds-stopwatch {
 			font-size: 1.4rem;
+		}
+		.ds-decisions {
+			--light-size: 1.8rem;
 		}
 		.ds-referee-light {
 			width: 2.25rem;
@@ -333,6 +357,9 @@
 		}
 		.ds-stopwatch {
 			font-size: 1.3rem;
+		}
+		.ds-decisions {
+			--light-size: 1.6rem;
 		}
 		.ds-referee-light {
 			width: 2rem;
@@ -366,6 +393,9 @@
 		.ds-decision-lights {
 			gap: 0.35rem;
 		}
+		.ds-decisions {
+			--light-size: 1.4rem;
+		}
 		.ds-referee-light {
 			width: 1.75rem;
 			height: 1.4rem;
@@ -393,6 +423,9 @@
 			font-size: 1rem;
 			white-space: normal;
 		}
+		.ds-decisions {
+			--light-size: 1.5rem;
+		}
 		.ds-referee-light {
 			width: 1.85rem;
 			height: 1.5rem;
@@ -418,6 +451,9 @@
 		}
 		.ds-decision-lights {
 			gap: 0.25rem;
+		}
+		.ds-decisions {
+			--light-size: 1.2rem;
 		}
 		.ds-referee-light {
 			width: 1.5rem;

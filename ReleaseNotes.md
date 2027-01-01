@@ -4,6 +4,7 @@
 > #### ⚠ It is recommended to update OWLCMS to the latest stable version when updating Tracker.
 
 ## 4.1
+- 4.1.0: The decision section of the Standard Scoreboard, Lifting Order and Rankings shows the votes of the jury, and the new votes of the referees in an Adjudication Panel, as OWLCMS does. They are hidden until all have voted, and are not shown if the OWLCMS setting for the jury decisions on the scoreboards is off.
 - 4.1.0: Fix: The settings saved for the leaders and the records of the Standard Scoreboard, Lifting Order and Rankings are used. Only those in the address of the page were.
 
 ## 4.0
