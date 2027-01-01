@@ -56,6 +56,7 @@ export default {
 | `order` | the position in the section, from the smallest number |
 | `fopRequired` | `false` when the page is not for a platform. See [With or without a platform](architecture.md#with-or-without-a-platform). |
 | `instances` | `true` to let the user create several instances, each with its own settings. See [Instances and settings folders](instances.md). |
+| `standardInstances` | with `instances: true`, the instances that come with the plugin. See [Instances that come with the plugin](instances.md#instances-that-come-with-the-plugin). |
 | `options` | what the user can choose: see below |
 | `requires` | the files that OWLCMS must send first: `flags_zip`, `logos_zip`, `pictures_zip`, `gamx_zip`. For example `requires: ['flags_zip']` to show flags. |
 | `refreshOnDecision` | `true` to call `getScoreboardData` also when the clock or the decision changes. See [Clocks and decisions](architecture.md#clocks-and-decisions). |

@@ -110,6 +110,8 @@ export function mapDialogTexts(config, text) {
 	if (config.uploadActions) result.uploadActions = config.uploadActions.map(changeButton);
 	if (config.modalActions) result.modalActions = config.modalActions.map(changeButton);
 	if (config.modalLabels) result.modalLabels = changeAll(config.modalLabels, (key) => `label.${key}`);
+	// the instances that come with the plugin can have options of their own
+	if (config.standardInstances) result.standardInstances = config.standardInstances.map((instance) => mapDialogTexts(instance, text));
 	return result;
 }
 

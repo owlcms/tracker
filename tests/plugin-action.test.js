@@ -4,6 +4,7 @@ const registry = vi.hoisted(() => ({
 	initialize: vi.fn(),
 	getScoreboard: vi.fn(),
 	getBaseScoreboard: vi.fn(),
+	pageType: (type) => type,
 	saveOptionDefaults: vi.fn(),
 	copyPlatform: vi.fn(),
 	deletePlatform: vi.fn(),

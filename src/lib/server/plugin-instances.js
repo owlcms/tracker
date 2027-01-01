@@ -8,6 +8,9 @@
  * and with the address /<plugin>/<instance>. The other plugins have a single one, in the folder `default`, and the address
  * /<plugin>. A new instance starts with the files of the template/ folder of the plugin, when there is one. There is no code
  * in an instance.
+ *
+ * A plugin with instances can come with some, in `standardInstances`. They are there without a folder, which is created when
+ * something is saved, and they cannot be deleted.
  */
 
 import AdmZip from 'adm-zip';
@@ -68,10 +71,26 @@ const settingsOf = (folder) => {
 };
 
 /**
- * The instances that the user made for a plugin. The signature changes when the settings of an instance do.
- * @returns {Array<{ folderName: string, folder: string, name: string, signature: string, error?: string }>}
+ * The instances of a plugin: those that come with it, in the order of its config.js, then those that the user made. The
+ * signature changes when the settings of an instance do.
+ * @param {string} plugin
+ * @param {Array<{ folder: string, name: string }>} [standard] the instances that come with the plugin
+ * @returns {Array<{ folderName: string, folder: string, name: string, signature: string, standard?: object, error?: string }>}
  */
-export function listInstances(plugin) {
+export function listInstances(plugin, standard = []) {
+	const saved = savedInstances(plugin);
+	return [
+		...standard.map((declared) => {
+			const folder = join(settingsFolder(), plugin, declared.folder);
+			const own = saved.find(({ folderName }) => folderName === declared.folder);
+			return { folderName: declared.folder, folder, signature: folder, ...own, name: declared.name, standard: declared };
+		}),
+		...saved.filter(({ folderName }) => !standard.some(({ folder }) => folder === folderName))
+	];
+}
+
+/** those that have a folder */
+function savedInstances(plugin) {
 	const parent = join(settingsFolder(), plugin);
 	if (!existsSync(parent)) return [];
 	return readdirSync(parent).filter((entry) => !entry.startsWith('.') && statSync(join(parent, entry), { throwIfNoEntry: false })?.isDirectory()).map((folderName) => {
@@ -117,14 +136,15 @@ export function writeInstance(folder, { settings = null, files = [] }) {
  * @param {string} instance.name as typed by the user
  * @param {Array<{ name: string, content: Buffer }>} instance.files
  * @param {object} [instance.saved] its settings, as they are in the file
+ * @param {string[]} [instance.reserved] the folder names of the instances that come with the plugin
  * @returns {{ success: boolean, message: string, instance?: string }} instance: its address
  */
-export function createInstance(plugin, { name, files, saved = { options: [] } }) {
+export function createInstance(plugin, { name, files, saved = { options: [] }, reserved = [] }) {
 	const title = String(name ?? '').trim();
 	const folderName = instanceFolderName(title);
 	if (!folderName) return { success: false, message: messageText('NameNeeded') };
 	const folder = join(settingsFolder(), plugin, folderName);
-	if (existsSync(folder)) return { success: false, message: messageText('NameUsed', folderName) };
+	if (reserved.includes(folderName) || existsSync(folder)) return { success: false, message: messageText('NameUsed', folderName) };
 	writeInstance(folder, { settings: { name: title, ...saved }, files });
 	return { success: true, message: messageText('Created', title, folder), instance: `${plugin}/${folderName}` };
 }

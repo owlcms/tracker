@@ -66,7 +66,7 @@ export async function POST({ url, request }) {
 
 /** `language`: that of the page, for what it shows to the user; without it, the texts are in English */
 async function handleRequest(url, optionParams = url.searchParams, language = null) {
-  const pluginName = url.searchParams.get('plugin');
+  let pluginName = url.searchParams.get('plugin');
   const action = url.searchParams.get('action') || 'status';
 
   if (!pluginName) {
@@ -79,6 +79,9 @@ async function handleRequest(url, optionParams = url.searchParams, language = nu
 
   // Initialize registry if needed
   await scoreboardRegistry.initialize();
+
+  // the address of a plugin that comes with instances is that of the first one, except to make a new one
+  if (action !== 'createInstance') pluginName = scoreboardRegistry.pageType(pluginName);
 
   // Get the plugin
   const scoreboard = scoreboardRegistry.getScoreboard(pluginName);

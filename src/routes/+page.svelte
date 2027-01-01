@@ -1561,14 +1561,16 @@
               >
                 {t('Download')}
               </button>
-              <button
-                type="button"
-                class="lumo-btn lumo-btn-error"
-                on:click={deleteInstance}
-                title={t('Tracker.Home.DeleteHelp', modalScoreboard.instanceName)}
-              >
-                {t('Delete')}
-              </button>
+              {#if !modalScoreboard.standardInstance}
+                <button
+                  type="button"
+                  class="lumo-btn lumo-btn-error"
+                  on:click={deleteInstance}
+                  title={t('Tracker.Home.DeleteHelp', modalScoreboard.instanceName)}
+                >
+                  {t('Delete')}
+                </button>
+              {/if}
             {/if}
             {#each (modalPlatformRemoved || (hasPlatformSettings(modalScoreboard) && !modalFop) ? [] : getModalActions(modalScoreboard)) as actionDef}
               <button

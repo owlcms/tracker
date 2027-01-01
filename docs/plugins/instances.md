@@ -26,7 +26,8 @@ Each of these is an **instance** of the plugin:
 
 The author chooses between two kinds of plugins:
 
-- **With `instances: true` in `config.js`**, such as `credentials`, the user creates as many instances as needed. There are none at first. The plugin itself
+- **With `instances: true` in `config.js`**, such as `credentials`, the user creates as many instances as needed. There are none at first, unless
+  [some come with the plugin](#instances-that-come-with-the-plugin). The plugin itself
   has no page and no settings: `/credentials` does not exist, only `/credentials/senior-open` does.
 - **Without it**, such as `medal-count`, there is always exactly one instance. The user does not create it or name it, and does not see the word.
   Its settings folder is named `default`.
@@ -36,6 +37,34 @@ the functions of the plugin (see [`instance`](#the-instance-parameter)).
 
 To see it work, open the **Documents** section, and click **+** twice on the **Credentials** card, with two names. Choose a different page layout for
 each. There are now two pages, two layouts, and one plugin.
+
+## Instances that come with the plugin
+
+A plugin with `instances: true` can have some that are ready to use, listed in `standardInstances`. The standard scoreboards have one for each of their
+styles:
+
+```javascript
+instances: true,
+standardInstances: [
+  { folder: 'default', name: 'Mobile-Responsive' },
+  { folder: 'public', name: 'Public', options: [{ key: 'style', default: 'public', hidden: true }] }
+],
+options: [
+  { key: 'style', label: 'Style', type: 'select', options: ['responsive', 'public'], default: 'responsive' }
+]
+```
+
+| Key | |
+|---|---|
+| `folder` | the end of its address, as in `/rankings/public`, and the name of its settings folder |
+| `name` | its name in the list, in English |
+| `options` | what is different for it in the options of the plugin. Here, its style is not in the dialog. |
+
+- They are first in the list, in this order. The user can change their settings and copy them, but not delete them, nor use their folder for another one.
+- A copy starts with the same values.
+- The address of the plugin is that of the first one: `/rankings` is `/rankings/default`. With `default` as its `folder`, a plugin that had no instances
+  keeps its address and its saved settings.
+- The settings folder is created when something is saved.
 
 ## Settings of each platform
 

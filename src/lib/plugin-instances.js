@@ -1,9 +1,9 @@
 /** For the home page: the instances of the plugins that can have several, each with its own settings (config.instances). */
 
-/** the instances of a card, by name */
+/** the instances of a card: those that come with the plugin, in its order, then those of the user, by name */
 export function instancesOf(scoreboards, card) {
 	return scoreboards.filter((scoreboard) => scoreboard.instanceOf === card.type)
-		.sort((a, b) => a.instanceName.localeCompare(b.instanceName, undefined, { numeric: true }));
+		.sort((a, b) => (a.standardInstance || Number.MAX_VALUE) - (b.standardInstance || Number.MAX_VALUE) || a.instanceName.localeCompare(b.instanceName, undefined, { numeric: true }));
 }
 
 /** the one chosen on the card, or else the first one; null when there is none */

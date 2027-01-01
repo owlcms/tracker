@@ -3,7 +3,7 @@ import { competitionHub } from '$lib/server/competition-hub.js';
 import { withUploadButton } from '$lib/plugin-upload.js';
 import { activeChampionshipNames } from '$lib/server/championships.js';
 import { isBuiltInTracker, loadLandingPageCategories } from '$lib/server/landing-page-categories.js';
-import { translatedDialog } from '$lib/server/plugin-texts.js';
+import { translatedDialog, translatedText } from '$lib/server/plugin-texts.js';
 import { languageIn } from '$lib/url-language.js';
 import { LANGUAGE_COOKIE, cardTexts, homePageLanguage, homePageState, homeTexts, translatedSections } from '$lib/server/home-page-texts.js';
 import { existsSync, readdirSync } from 'fs';
@@ -42,16 +42,22 @@ export async function load({ url, cookies, request }) {
 			// an instance has the name given by the user, and the name of the plugin that it is for
 			const card = sb.config.instanceOf && scoreboardRegistry.getScoreboard(sb.config.instanceOf);
 			const texts = textsOf(card || sb);
+			// one that comes with the plugin has a name to translate
+			const standardInstance = sb.config.standardInstance || null;
+			const instanceName = standardInstance
+				? translatedText(sb.config.instanceName, language, sb.translations)
+				: sb.config.instanceName || null;
 
 			return {
 				type: sb.type,
-				name: card ? `${sb.config.instanceName} - ${texts.name}` : texts.name,
+				name: card ? `${instanceName} - ${texts.name}` : texts.name,
 				description: texts.description,
 				options,
 				category: sb.config.category || 'standard',
 				hasInstances: Boolean(sb.config.instances), // One card, with a choice of settings
 				instanceOf: sb.config.instanceOf || null, // The type of the card that this instance is on
-				instanceName: sb.config.instanceName || null,
+				instanceName,
+				standardInstance, // 1, 2... for those that come with the plugin: they are first, and cannot be deleted
 				order: sb.config.order || 999,
 				fopRequired: sb.config.fopRequired !== false, // Default to true if not specified
 				standalone: sb.config.standalone || false, // Plugin works without OWLCMS data

@@ -108,6 +108,9 @@ const pluginFolderOf = (pluginPath) => dropinAt(standardConfigAt(pluginPath) ? u
 /** the first part of the addresses of the instances of a core: the name of the plugin, or the one that it asks for */
 const instancesNameOf = (core) => (core.config.instances === true ? core.type : core.config.instances);
 
+/** the instances that come with a core, as declared in its config.js: [{ folder, name, options }] */
+const standardInstancesOf = (core) => core.config.standardInstances || [];
+
 /** the functions of a plugin, from its helpers.data.js or its createHelpers. They are always given the instance that they work for. */
 function functionsOf(helpers, instance) {
 	const getData = helpers?.getScoreboardData || helpers?.processData || helpers?.default;
@@ -428,11 +431,12 @@ class ScoreboardRegistry {
 		const present = new Set();
 		for (const core of this.getAllScoreboards().filter(({ config }) => config?.instances)) {
 			const plugin = instancesNameOf(core);
-			for (const { folderName, folder, name, signature, error } of listInstances(plugin)) {
+			for (const { folderName, folder, name, signature, error, standard } of listInstances(plugin, standardInstancesOf(core))) {
 				const type = `${plugin}/${folderName}`;
 				if (error) {
 					this.refusedInstances.push({ plugin: `settings/${type}`, message: error });
-					continue;
+					// one that comes with the plugin always has its page, without what was saved
+					if (!standard) continue;
 				}
 				present.add(type);
 				if (this.instanceSignatures.get(type) === signature) continue;
@@ -441,7 +445,8 @@ class ScoreboardRegistry {
 					instanceFolder: folder,
 					helpersModule: null,
 					configModule: { default: {
-						name: `${name} - ${core.config.name}`, instanceOf: core.type, instanceName: name, delegateTo: core.pluginPath
+						name: `${name} - ${core.config.name}`, instanceOf: core.type, instanceName: name, delegateTo: core.pluginPath,
+						...(standard ? { standardInstance: standardInstancesOf(core).indexOf(standard) + 1, options: standard.options } : {})
 					} }
 				});
 				this.instanceSignatures.set(type, signature);
@@ -460,7 +465,7 @@ class ScoreboardRegistry {
 		const core = this.scoreboards.get(type);
 		if (!isCore(core?.config)) return { success: false, message: `${type} has no instances` };
 		const files = templateFiles(core.pluginPath, pluginFolderOf(core.pluginPath));
-		const result = createInstance(instancesNameOf(core), { name, files });
+		const result = createInstance(instancesNameOf(core), { name, files, reserved: this.reservedNames(core) });
 		if (result.success) await this.refreshDropins();
 		return result;
 	}
@@ -473,9 +478,13 @@ class ScoreboardRegistry {
 		const source = this.instanceAt(type);
 		if (!source) return { success: false, message: `${type} is not an instance` };
 		const stored = this.storedOptions(source.instance);
-		const { payload } = savedOptionEntries(source.config.options, stored.entries, values, fop);
-		const result = createInstance(instancesNameOf(this.scoreboards.get(source.config.instanceOf)), {
-			name, files: filesIn(source.instance.filesFolder), saved: settingsContent({ ...payload, platforms: stored.platforms }, source.config.options, owlcmsPlatforms())
+		// the copy of an instance that comes with the plugin has to keep what makes it different
+		const declared = Object.fromEntries((source.runtimePaths.configModule.default.options || [])
+			.filter(({ key }) => !stored.entries.has(key)).map((option) => [option.key, option.default]));
+		const { payload } = savedOptionEntries(source.config.options, stored.entries, { ...declared, ...values }, fop);
+		const core = this.scoreboards.get(source.config.instanceOf);
+		const result = createInstance(instancesNameOf(core), {
+			name, files: filesIn(source.instance.filesFolder), reserved: this.reservedNames(core), saved: settingsContent({ ...payload, platforms: stored.platforms }, source.config.options, owlcmsPlatforms())
 		});
 		if (result.success) await this.refreshDropins();
 		return result;
@@ -485,6 +494,7 @@ class ScoreboardRegistry {
 	async deleteInstance(type) {
 		const source = this.instanceAt(type);
 		if (!source) return { success: false, message: `${type} is not an instance` };
+		if (source.config.standardInstance) return { success: false, message: `${type} comes with the plugin and cannot be deleted` };
 		const result = deleteInstance(source.instance);
 		if (result.success) await this.refreshDropins();
 		return result;
@@ -499,6 +509,21 @@ class ScoreboardRegistry {
 			success: true, binary: true, buffer: instanceZip(instance, source.config.options).toString('base64'), contentType: 'application/zip',
 			filename: `${instance.address.replace('/', '-')}.zip`
 		};
+	}
+
+	/** the folder names that a new instance cannot have, whether or not something was saved there */
+	reservedNames(core) {
+		return standardInstancesOf(core).map(({ folder }) => folder);
+	}
+
+	/**
+	 * The plugin or the instance whose page is at an address. The address of a core that comes with instances of its own is
+	 * that of the first one: /start-order is /start-order/default.
+	 */
+	pageType(type) {
+		const scoreboard = this.scoreboards.get(type);
+		const [first] = isCore(scoreboard?.config) ? standardInstancesOf(scoreboard) : [];
+		return first ? `${instancesNameOf(scoreboard)}/${first.folder}` : type;
 	}
 
 	instanceAt(type) {

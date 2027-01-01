@@ -15,7 +15,7 @@ export function isCore(config) {
  * An option declared by both keeps its place in the core, and takes the fields given by the instance.
  */
 export function inheritCoreConfig(coreConfig, config) {
-	const { instances, options: coreOptions = [], ...inherited } = coreConfig;
+	const { instances, standardInstances, options: coreOptions = [], ...inherited } = coreConfig;
 	const ownOptions = new Map((config.options || []).filter((option) => option?.key).map((option) => [option.key, option]));
 	const coreKeys = new Set(coreOptions.map((option) => option.key));
 	return {
