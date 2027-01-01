@@ -180,6 +180,8 @@ export default defineConfig({
 	],
 	server: {
 		port: 8096,
+		// another tracker still running would be the one that OWLCMS and the browser use: stop instead of taking the next port
+		strictPort: true,
 		host: true
 	},
 	preview: {
