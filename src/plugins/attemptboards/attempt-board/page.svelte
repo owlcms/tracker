@@ -119,6 +119,10 @@
 
 <svelte:head>
 	<title>{data.scoreboardName || 'Attempt Board'} - {data.competition?.name || 'OWLCMS'}</title>
+	{#if board?.properties.sheetAddresses?.bigtitle}
+		<!-- the browser ignores the fonts of the style sheets that are in the board -->
+		<link rel="stylesheet" href={board.properties.sheetAddresses.bigtitle} />
+	{/if}
 </svelte:head>
 
 <div class="board">

@@ -40,6 +40,9 @@ const SHEETS = {
 	'attempt-board-template': ['colors', 'attemptboard']
 };
 
+/** As in OWLCMS, the font named BigTitle in the style sheets. The browser ignores a font in those of a board: it is loaded by the page. */
+const TITLE_FONT = 'bigtitle';
+
 const folderOf = (theme) => join(themesFolder(), theme, 'css');
 const isThemeName = (name) => /^[\p{L}\p{N}][\p{L}\p{M}\p{N} _-]{0,79}$/u.test(name) && name.trim() === name;
 const IMPORT = /@import\s+(?:url\()?["']([^"'?]+)/g;
@@ -92,10 +95,12 @@ export function themeContent(theme, name) {
 	if (!isFileName(name) || usedTheme(theme) !== theme) return null;
 	const own = join(folderOf(theme), name);
 	if (existsSync(own)) return { file: own };
+	// imported from where it is, for the addresses of its pictures
+	const from = (other) => (existsSync(join(folderOf(other), name)) ? { text: `@import "../${other}/${name}";\n` } : themeContent(other, name));
 	const base = baseTheme(theme);
-	if (base !== theme) return existsSync(join(folderOf(base), name)) ? { text: `@import "../${base}/${name}";\n` } : themeContent(base, name);
+	if (base !== theme) return from(base);
 	const shipped = shippedFile(theme, name);
-	if (!shipped) return MADE_FROM[theme] ? themeContent(MADE_FROM[theme], name) : null;
+	if (!shipped) return MADE_FROM[theme] ? from(MADE_FROM[theme]) : null;
 	return {
 		text: readFileSync(shipped, 'utf8').replace(IMPORT_OF_THEME, (statement, other, sheet) => themeContent(other, sheet)?.text ?? statement)
 	};
@@ -122,7 +127,7 @@ const timesIn = (folder) => (existsSync(folder) ? readdirSync(folder).map((name)
  * @param {string} element the board of OWLCMS
  * @param {string} theme
  * @param {object} [instance] the instance of the plugin, which can have style sheets of its own in its files
- * @returns {Record<string, string> | null}
+ * @returns {Record<string, string> | null} with `bigtitle` when the theme has a title font, for the page
  */
 export function sheetAddresses(element, theme, instance = null) {
 	const used = usedTheme(theme);
@@ -134,7 +139,8 @@ export function sheetAddresses(element, theme, instance = null) {
 	}
 	const folders = [...themeFolders().flatMap((name) => [folderOf(name), assetsFolder(name)]), ...(own.length > 0 ? [instance.filesFolder] : [])];
 	const version = `${SHEETS_VERSION}-${Math.round(Math.max(0, ...folders.flatMap(timesIn))).toString(36)}`;
-	return Object.fromEntries(SHEETS[element].map((name) => [
+	const names = [...SHEETS[element], ...(themeContent(used, `${TITLE_FONT}.css`) ? [TITLE_FONT] : [])];
+	return Object.fromEntries(names.map((name) => [
 		name, `${own.includes(name) ? instance.filesUrl : `/local/css/${encodeURIComponent(used)}`}/${name}.css?v=${version}`
 	]));
 }
@@ -166,6 +172,18 @@ They are those of OWLCMS, not the folders on the disk: the style sheets are at /
 - For the scoreboards, put the other changes in the files with a name that ends with Customization.css: they are loaded last.
   For the attempt board, everything but the colors is in attemptboard.css.
 - A style sheet can only hide, move or restyle what is on the page. It cannot add content.
+
+## Title font
+
+css/bigtitle.css has the font of the titles, as local/fonts/bigtitle.css in OWLCMS. Without it, they are in Arial. Name the font BigTitle:
+
+    @font-face {
+      font-family: 'BigTitle';
+      font-weight: 100 900;
+      src: url("assets/BigTitle.woff2") format("woff2");
+    }
+
+A font in another style sheet has no effect, because browsers ignore it there.
 
 ## Assets
 

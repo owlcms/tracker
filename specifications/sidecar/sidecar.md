@@ -206,6 +206,7 @@ owlcms stays as delivered: the customization is done in Tracker. What owlcms has
 - **Addresses.** They are those of owlcms, `/local/css/<name>/`, so a theme made for owlcms works without changes, except for the pictures that owlcms does not send.
 - **Assets** have the same names in all the themes, such as `logoLeft` and `background`, so that other plugins can use them. `logoLeft`, `logoRight` and
   `logoFooter` are the logos of owlcms when the theme has none.
+- **Title font.** `css/bigtitle.css` is loaded by the page, because browsers ignore the fonts of a shadow root. Its font files are in `assets/`. owlcms has it in `local/fonts/`.
 - **In a plugin.** An option with `themeAssets: true` offers all the themes of the user, also those that only have assets. Stream Control has one: its graphics are those of the
   theme, then those of the competition, and its uploads go in the theme. The plugin gets the folder from `assetsFolderOf(theme)` in `$lib/server/theme-assets.js`.
 - **Theme or settings.** The colors, pictures and layout are in the theme. The columns, the sizes, the leaders and the records are settings of each instance, and win over the theme.

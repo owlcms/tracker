@@ -74,6 +74,22 @@ Use these names, so that the other plugins also find them: `logoLeft`, `logoRigh
 - When the theme has no `logoLeft`, `logoRight` or `logoFooter`, Tracker uses `header_left`, `header_right` or `footer_left` of `local/logos` in OWLCMS. For the first two, `left` and `right` are used if there are none.
 - A theme that has only assets is not in the list of the scoreboards.
 
+### Title font
+
+The **Public** and **Transparent** themes have the title and the waiting page in a font named `BigTitle`, as in OWLCMS, or in Arial when there is none. To choose it, put the font file in the
+`assets` folder of the theme, and create `css/bigtitle.css`:
+
+```css
+@font-face {
+    font-family: 'BigTitle';
+    font-weight: 100 900;
+    src: url('assets/BigTitle.woff2') format('woff2');
+}
+```
+
+Use this file only for the fonts: browsers ignore a font that is in another style sheet of the theme. For a theme made for OWLCMS, copy the files of `local/fonts/` in `assets`,
+and change their addresses in `bigtitle.css`.
+
 ### Use a theme made for OWLCMS
 
 Copy its folder from `local/css/` of OWLCMS, and name it `css`. For example, `local/css/myTheme/` becomes `settings/themes/myTheme/css/`. The addresses are the same as in OWLCMS:

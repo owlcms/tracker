@@ -219,6 +219,22 @@ describe('the themes of the scoreboards', () => {
 		expect(options.find(({ key }) => key === 'theme').options).not.toContain('paPublic');
 	});
 
+	it('can have a title font, which the page loads', async () => {
+		write('paPublic/css/colors.css', '@import "../public/colors.css";');
+		const fontOf = (theme) => themes.sheetAddresses('results-template', theme).bigtitle;
+		expect(fontOf('paPublic')).toBeUndefined();
+		write('paPublic/css/bigtitle.css', '@font-face {}');
+		expect(fontOf('paPublic')).toMatch(/^\/local\/css\/paPublic\/bigtitle\.css\?v=/);
+		// that of Public is also for what is made from it, and its files are found
+		rmSync(join(folder, 'paPublic/css/bigtitle.css'));
+		write('public/css/bigtitle.css', '@font-face {}');
+		for (const theme of ['paPublic', 'transparent']) {
+			expect(fontOf(theme)).toContain(`/local/css/${theme}/bigtitle.css`);
+			expect(await text(theme, 'bigtitle.css')).toBe('@import "../public/bigtitle.css";\n');
+		}
+		expect(themes.sheetAddresses('results-template', 'grid')?.bigtitle).toBeUndefined();
+	});
+
 	it('are offered for their assets only, to a plugin that says so', () => {
 		write('paPublic/css/colors.css', '');
 		write('assets only/assets/logoLeft.svg', '<svg/>');
