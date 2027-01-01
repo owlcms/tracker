@@ -30,10 +30,12 @@ const BOARDS = {
 
 const RESULTS_ELEMENT = 'results-template';
 
-/** What is different for each style, in BaseResults: `isPublicDisplay` and the size of the text */
+/** What is different for each style, in BaseResults: `isPublicDisplay`, `isVideo`, the size of the text and the width of the teams */
 export const STYLES = {
-	nogrid: { publicDisplay: false, sizeOverride: '' },
-	public: { publicDisplay: true, sizeOverride: ' --tableFontSize:1.35em;' }
+	nogrid: { publicDisplay: false, video: false, sizeOverride: '', twOverride: '' },
+	grid: { publicDisplay: false, video: false, sizeOverride: '', twOverride: '' },
+	public: { publicDisplay: true, video: false, sizeOverride: ' --tableFontSize:1.35em;', twOverride: '' },
+	transparent: { publicDisplay: false, video: true, sizeOverride: ' --tableFontSize:1.35em;', twOverride: '--clubWidth:9em;' }
 };
 
 /** A text with values, as in Java: formatMessage, and the choices such as {0,choice,0#none|1#one|1<{0} done} */
@@ -234,7 +236,9 @@ export function competitionLogos() {
  */
 export function owlcmsBoard(type, fopName, options = {}, instance = null) {
 	const { element = RESULTS_ELEMENT, boardClass, source, titleKey, titleEnd = ': ', ranking = false, ageGroupRanks = false } = BOARDS[type];
-	const { publicDisplay, sizeOverride } = STYLES[options.style];
+	const { publicDisplay, video, sizeOverride, twOverride } = STYLES[options.style];
+	// the audience, in the venue or not, as opposed to the warmup area
+	const forAudience = publicDisplay || video;
 	const lang = options.lang || options.language || 'en';
 	const translate = (key, ...values) => formatText(competitionHub.translate(key, lang), ...values);
 
@@ -301,7 +305,7 @@ export function owlcmsBoard(type, fopName, options = {}, instance = null) {
 		element,
 		attributes: {
 			...(ranking ? { 'ranking-order': 'true' } : {}),
-			...(ranking && publicDisplay ? { 'always-category-header': 'true' } : {})
+			...(ranking && forAudience ? { 'always-category-header': 'true' } : {})
 		},
 		properties: {
 			stylesDir: options.style,
@@ -311,13 +315,13 @@ export function owlcmsBoard(type, fopName, options = {}, instance = null) {
 			darkMode: 'dark',
 			teamWidthClass: wideTeams ? 'wideTeams' : 'narrowTeams',
 			sizeOverride,
-			twOverride: '',
+			twOverride,
 			colorOverride: '',
-			video: false,
+			video,
 			t: boardTexts(databaseState, lang),
 
 			competitionName: fopUpdate.competitionName || databaseState?.competition?.name || '',
-			currentAttempt: isOn(options.showCurrentAttempt, !publicDisplay),
+			currentAttempt: isOn(options.showCurrentAttempt, !forAudience),
 			startNumber: fopUpdate.startNumber ?? '',
 			fullName: inBreak ? breakTitle : fopUpdate.fullName || '',
 			teamName: inBreak ? '' : fopUpdate.teamName || '',
@@ -326,7 +330,7 @@ export function owlcmsBoard(type, fopName, options = {}, instance = null) {
 			displayType: titleKey ? `${competitionHub.translate(titleKey, lang)}${titleEnd}` : '',
 			groupInfo: sessionName ? groupInfo : '',
 			groupDescription: description || (sessionName ? translate('Group_number', sessionName) : ''),
-			liftsDone: sessionDone || publicDisplay || !sessionName ? '' : ` \u2013 ${translate('Scoreboard.AttemptsDone', liftsDone)}`,
+			liftsDone: sessionDone || forAudience || !sessionName ? '' : ` \u2013 ${translate('Scoreboard.AttemptsDone', liftsDone)}`,
 			medalCeremony,
 			hideBreakTimer: sessionDone || ceremonyType === 'INTRODUCTION' || medalCeremony,
 
@@ -349,8 +353,8 @@ export function owlcmsBoard(type, fopName, options = {}, instance = null) {
 			leaders: leaders.length > 0 ? leaders : null,
 			categoryName: current?.category || '',
 			showLeaders,
-			// the public board has no line that pushes the leaders to the bottom
-			leaderLines: (leaders.length > 0 ? leaders.length + 2 : 1) - (publicDisplay ? 1 : 0),
+			// the boards for the audience have no line that pushes the leaders to the bottom
+			leaderLines: (leaders.length > 0 ? leaders.length + 2 : 1) - (forAudience ? 1 : 0),
 			leaderFillerHeight: leaders.length > 0 && showLeaders
 				? '--leaderFillerHeight: var(--defaultLeaderFillerHeight)' : '--leaderFillerHeight: 0px',
 
@@ -360,7 +364,7 @@ export function owlcmsBoard(type, fopName, options = {}, instance = null) {
 			recordMessage: recordKind === 'new' ? competitionHub.translate('Scoreboard.NewRecord', lang)
 				: recordKind === 'attempt' ? competitionHub.translate('Scoreboard.RecordAttempt', lang) : '',
 
-			showDecisionSection: isOn(options.showDecisionSection, publicDisplay || isTrue(fopUpdate.decisionSectionOnWarmupScoreboard))
+			showDecisionSection: isOn(options.showDecisionSection, forAudience || isTrue(fopUpdate.decisionSectionOnWarmupScoreboard))
 		},
 		// what the clock of the break shows when its countdown is not running
 		waitingBreak: { indefinite: isTrue(fopUpdate.indefiniteBreak), millis: Number(fopUpdate.breakMillisRemaining) || 0 },

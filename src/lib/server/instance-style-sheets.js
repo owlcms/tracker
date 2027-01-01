@@ -1,5 +1,5 @@
 /**
- * The style sheets of an instance of a scoreboard. Copy As New gives the copy of a No Grid or Public scoreboard style sheets
+ * The style sheets of an instance of a scoreboard. Copy As New gives the copy of a scoreboard with a style of OWLCMS style sheets
  * of its own, in its files: they can be changed without changing anything else, by the user or by an AI agent.
  *
  *   results.css            used by the instance

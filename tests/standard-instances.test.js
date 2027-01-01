@@ -39,7 +39,7 @@ const option = (type, key) => registry.getScoreboard(type).config.options.find((
 describe('the instances that come with a plugin', () => {
 	it('are there without any settings, for each of the standard scoreboards', () => {
 		for (const plugin of ['start-order', 'lifting-order', 'rankings', 'multi-age-groups']) {
-			expect(['default', 'nogrid', 'public'].map((name) => option(`${plugin}/${name}`, 'style').default)).toEqual(['responsive', 'nogrid', 'public']);
+			expect(['default', 'nogrid', 'grid', 'public', 'transparent'].map((name) => option(`${plugin}/${name}`, 'style').default)).toEqual(['responsive', 'nogrid', 'grid', 'public', 'transparent']);
 			expect(option(`${plugin}/public`, 'showCurrentAttempt').default).toBe(false);
 		}
 		expect(existsSync(settings)).toBe(false);
@@ -64,12 +64,12 @@ describe('the instances that come with a plugin', () => {
 		expect(registry.getDropinProblems()).toEqual([]);
 	});
 
-	it('are the two styles of OWLCMS for the attempt board, and the first one keeps the settings that it had', async () => {
+	it('are the styles of OWLCMS for the attempt board, and the first one keeps the settings that it had', async () => {
 		expect(registry.pageType('attempt-board')).toBe('attempt-board/default');
 		mkdirSync(join(tracker, 'settings/attempt-board/default'), { recursive: true });
 		writeFileSync(join(tracker, 'settings/attempt-board/default/config-override.json5'), '{ "options": [{ "key": "showPlates", "default": false }] }');
 		await registry.refreshDropins();
-		expect(['default', 'public'].map((name) => option(`attempt-board/${name}`, 'style').default)).toEqual(['nogrid', 'public']);
+		expect(['default', 'grid', 'public', 'transparent'].map((name) => option(`attempt-board/${name}`, 'style').default)).toEqual(['nogrid', 'grid', 'public', 'transparent']);
 		expect(['default', 'public'].map((name) => option(`attempt-board/${name}`, 'showPlates').default)).toEqual([false, true]);
 		expect(registry.getDropinProblems()).toEqual([]);
 	});
@@ -145,6 +145,25 @@ describe('the style sheets of a copy', () => {
 		const own = join(tracker, 'settings/attempt-board/hall/files');
 		expect(readdirSync(own).sort()).toEqual(['README.md', 'attemptboard.css', 'colors.css', 'original-attemptboard.css', 'original-colors.css', 'style-sheets.json']);
 		expect(readFileSync(join(own, 'attemptboard.css'), 'utf8')).toContain('.attemptBoard');
+	});
+
+	it('are complete for the styles that are made from another one', async () => {
+		for (const style of ['grid', 'transparent']) {
+			expect(await send(`multi-age-groups/${style}`, 'copyInstance', { instanceName: `My ${style}` })).toMatchObject({ success: true });
+			const own = join(tracker, `settings/multi-age-groups/my-${style}/files`);
+			const names = readdirSync(own);
+			expect(names).toEqual(expect.arrayContaining(['colors.css', 'results.css', 'resultsMulti.css', 'resultsMultiCustomization.css']));
+			for (const name of names.filter((name) => name.endsWith('.css'))) {
+				for (const [, imported] of readFileSync(join(own, name), 'utf8').matchAll(/@import\s+(?:url\()?["'](?:\.\/)?([^"']+)/g)) expect(names).toContain(imported);
+			}
+			expect(readFileSync(join(own, 'colors.css'), 'utf8')).toMatch(style === 'grid' ? /--TableBorders: var\(--pageTextColor\)/ : /--pageBackgroundColor: transparent/);
+			// the page loads these instead of those of OWLCMS
+			const { ownStyleSheets } = await sheets();
+			const { stylesheetHref } = await import('../src/lib/owlcms-board/stylesheetHref.js');
+			const ownSheets = ownStyleSheets(registry.getScoreboard(`multi-age-groups/my-${style}`).instance, style);
+			expect(stylesheetHref({ stylesDir: style, ownSheets }, 'colors')).toMatch(`/local/multi-age-groups/my-${style}/files/colors.css?v=`);
+			expect(stylesheetHref({ stylesDir: style, ownSheets: null }, 'colors')).toMatch(`/owlcms-board/${style}/colors.css?v=`);
+		}
 	});
 
 	it('are not there for the style of the tracker', async () => {

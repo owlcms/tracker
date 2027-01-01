@@ -62,6 +62,9 @@
 		if (millis !== null) holdTimeout = setTimeout(() => { holdsEnded += 1; }, millis + 25);
 	}
 
+	// what is behind the page, such as a video in OBS, is seen through this style
+	$: if (ready) document.body.style.background = board?.properties.stylesDir === 'transparent' ? 'transparent' : '';
+
 	$: if (ready && element && board) draw(board, mode, view, votes, data);
 
 	async function draw(board, mode, view, votes, data) {

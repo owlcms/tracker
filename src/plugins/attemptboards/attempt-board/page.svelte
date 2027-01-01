@@ -32,6 +32,9 @@
 		showJuryVotes: settings.showJuryVotes
 	});
 
+	// what is behind the page, such as a video in OBS, is seen through this style
+	$: if (ready) document.body.style.background = board?.properties.stylesDir === 'transparent' ? 'transparent' : '';
+
 	$: if (ready && element && board) draw(element, board, decisionView, data);
 
 	async function draw(target, board, view, data) {

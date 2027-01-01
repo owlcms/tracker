@@ -1,6 +1,6 @@
 # Changing the Style of a Scoreboard
 
-You can have a scoreboard with your own colors, sizes and layout, without writing a plugin. This works for the **No Grid** and **Public** styles of the
+You can have a scoreboard with your own colors, sizes and layout, without writing a plugin. This works for the **No Grid**, **Grid**, **Public** and **Transparent** styles of the
 Standard Scoreboard, Lifting Order, Rankings, Multiple Age Groups, Start List, Medals and Attempt Board.
 
 ## Make a copy

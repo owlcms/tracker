@@ -99,7 +99,7 @@ function askForRanks(fopName, { sessionName, ready, databaseState }) {
  */
 export function medalsBoard(fopName, options = {}, instance = null) {
 	const style = isOwlcmsStyle(options.style) ? options.style : 'nogrid';
-	const { publicDisplay, sizeOverride } = STYLES[style];
+	const { video, sizeOverride, twOverride } = STYLES[style];
 	const lang = options.lang || options.language || 'en';
 	const translate = (key, ...values) => formatText(competitionHub.translate(key, lang), ...values);
 	const fopUpdate = competitionHub.getFopUpdate({ fopName }) || {};
@@ -192,9 +192,9 @@ export function medalsBoard(fopName, options = {}, instance = null) {
 			darkMode: 'dark',
 			teamWidthClass: rows.some(({ teamName }) => teamName.trim().length > 6) ? 'wideTeams' : 'narrowTeams',
 			sizeOverride,
-			twOverride: '',
+			twOverride,
 			colorOverride: '',
-			video: false,
+			video,
 			t: boardTexts(databaseState, lang),
 			mode: ceremony ? 'CEREMONY' : fopUpdate.mode || 'WAIT',
 

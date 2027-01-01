@@ -4,18 +4,19 @@
 > #### ⚠ It is recommended to update OWLCMS to the latest stable version when updating Tracker.
 
 ## 4.1
-- 4.1.0: **The Standard Scoreboard, Lifting Order and Rankings have a choice of styles.** The card of each has a list with three: **Mobile-Responsive**, which is the scoreboard as it was, **No Grid** and **Public**, which are the same as in OWLCMS.
+- 4.1.0: **The Standard Scoreboard, Lifting Order and Rankings have a choice of styles.** The card of each has a list: **Mobile-Responsive**, which is the scoreboard as it was, and **No Grid**, **Grid**, **Public** and **Transparent**, which are the same as in OWLCMS.
+  - **Transparent** is for video streaming: in OBS, what is behind the scoreboard is seen around it.
   - Each style has its own settings. **Copy As New** makes another one under a name of your choice.
-  - A copy of **No Grid** or **Public** has its own style sheets. You or an AI agent such as Claude can change them without changing any other scoreboard. See [Changing the style of a scoreboard](https://github.com/owlcms/tracker/blob/main/docs/plugins/scoreboard-styles.md).
-  - The addresses are `/rankings/nogrid` and `/rankings/public`. `/rankings` is still the Mobile-Responsive style, and keeps the settings that you saved.
-- 4.1.0: New card: **Scoreboard, Multiple Age Groups**, in the same three styles. It shows the rank of each athlete in each of their age groups. On a phone or a tablet held upright, **Mobile-Responsive** only shows the final ranks.
-- 4.1.0: New cards: **Start List** and **Medals**, in the **No Grid** and **Public** styles. They are the same as in OWLCMS.
+  - A copy of one of the OWLCMS styles has its own style sheets. You or an AI agent such as Claude can change them without changing any other scoreboard. See [Changing the style of a scoreboard](https://github.com/owlcms/tracker/blob/main/docs/plugins/scoreboard-styles.md).
+  - The addresses are `/rankings/nogrid`, `/rankings/grid`, `/rankings/public` and `/rankings/transparent`. `/rankings` is still the Mobile-Responsive style, and keeps the settings that you saved.
+- 4.1.0: New card: **Scoreboard, Multiple Age Groups**, in the same styles. It shows the rank of each athlete in each of their age groups. On a phone or a tablet held upright, **Mobile-Responsive** only shows the final ranks.
+- 4.1.0: New cards: **Start List** and **Medals**, in the four OWLCMS styles.
   - **Medals** shows the finished categories of the session or, during a medal ceremony, those of the ceremony.
 - 4.1.0: The decision section of the Standard Scoreboard, Lifting Order and Rankings shows the votes of the jury, and the new votes of the referees in an Adjudication Panel, as OWLCMS does. They are hidden until all have voted, and are not shown if the OWLCMS setting for the jury decisions on the scoreboards is off.
 - 4.1.0: New card: **Scoreboard with Start List and Medals**. It shows the start list until the countdown to the first snatch, then the scoreboard, and the medals during the medal ceremony, as the public scoreboard of OWLCMS does. The settings have the address of each of the three.
-- 4.1.0: **The Attempt Board is the same as in OWLCMS**, in the **No Grid** and **Public** styles. It can be copied and changed like the scoreboards.
+- 4.1.0: **The Attempt Board is the same as in OWLCMS**, in the same four styles. It can be copied and changed like the scoreboards.
   - It now has the record banner. With OWLCMS 70, the banner names the records; with an earlier version, it only says that there is one.
-  - `/attempt-board` is the **No Grid** style, and keeps the settings that you saved. The other address is `/attempt-board/public`.
+  - `/attempt-board` is the **No Grid** style, and keeps the settings that you saved. The others are at `/attempt-board/grid`, `/attempt-board/public` and `/attempt-board/transparent`.
 - 4.1.0: Home page: the Attempt Board is in the Standard Scoreboards section. The Attempt Bar and the Lower Third are in the Video section. Their addresses have not changed.
 - 4.1.0: Fix: The settings saved for the leaders and the records of the Standard Scoreboard, Lifting Order and Rankings are used. Only those in the address of the page were.
 - For plugin authors: a plugin can come with instances that are ready to use (`standardInstances`). See [Instances and settings](https://github.com/owlcms/tracker/blob/main/docs/plugins/instances.md).

@@ -7,9 +7,11 @@ Full-screen display of the current athlete, with the weight, the plates, the clo
 | Style | Address |
 |---|---|
 | **No Grid** | `/attempt-board?fop=A` |
+| **Grid** | `/attempt-board/grid?fop=A` |
 | **Public** | `/attempt-board/public?fop=A` |
+| **Transparent** | `/attempt-board/transparent?fop=A` |
 
-The two are the same as the styles of OWLCMS with these names. They have the same layout, with different colors.
+They are the same as the styles of OWLCMS with these names. They have the same layout, with different colors. As in OWLCMS, the **Transparent** attempt board has a dark blue background: it is the scoreboards that are transparent.
 
 Each style has its own settings. **Copy As New** makes another one, with its own style sheets: see [Changing the Style of a Scoreboard](../../docs/plugins/scoreboard-styles.md).
 
@@ -79,7 +81,7 @@ Bar weight is automatically determined by gender (20kg men, 15kg women) or platf
 
 | Setting | In the address | Default | |
 |---|---|---|---|
-| Style | `style` | that of the instance | `nogrid` or `public` |
+| Style | `style` | that of the instance | `nogrid`, `grid`, `public` or `transparent` |
 | Language | `lang` | `en` | the language of the texts |
 | Show Plates | `showPlates` | yes | the plates on the bar |
 | 3D Plates | `threeDPlates` | yes | |

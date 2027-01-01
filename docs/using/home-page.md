@@ -34,9 +34,9 @@ several competitions in advance. A set does not have to be a competition: it can
 - The **cogwheel** opens its settings. The dialog also has **Save**, **Copy As New**, **Download** and **Delete**.
 - **+** creates a new instance, from the standard files and settings.
 
-Some instances come with the plugin, such as the styles of the standard scoreboards: **Mobile-Responsive**, **No Grid** and **Public**. They are first
-in the list, and cannot be deleted. Their settings can be changed, and **Copy As New** makes another scoreboard with the same style. A copy of **No Grid** or
-**Public** has its own style sheets, which you or Claude can change: see [Changing the style of a scoreboard](../plugins/scoreboard-styles.md).
+Some instances come with the plugin, such as the styles of the standard scoreboards: **Mobile-Responsive**, **No Grid**, **Grid**, **Public** and **Transparent**. They are first
+in the list, and cannot be deleted. Their settings can be changed, and **Copy As New** makes another scoreboard with the same style. A copy of any of them
+except **Mobile-Responsive** has its own style sheets, which you or Claude can change: see [Changing the style of a scoreboard](../plugins/scoreboard-styles.md).
 
 ## A scoreboard for the whole session
 

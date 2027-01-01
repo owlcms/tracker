@@ -8,12 +8,12 @@
  *   OWLCMS_DIR=<folder> npm run owlcms-board
  *
  * The copies must not be edited: the changes are made in OWLCMS. Only the addresses of the files are changed here, and the
- * traces, which are for debugging. A style sheet that only imports that of another style is a copy of it.
+ * traces, which are for debugging. Each style is complete: what its style sheets import from another style is brought in.
  */
 
 import { createHash } from 'node:crypto';
 import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const TRACKER = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -21,10 +21,11 @@ const OWLCMS = resolve(process.env.OWLCMS_DIR || join(TRACKER, '../../owlcms_70'
 
 const BOARDS = ['Results.js', 'ResultsMulti.js', 'ResultsStartList.js', 'ResultsMedals.js', 'AttemptBoard.js'];
 const COMPONENTS = [...BOARDS, 'renderResultsAthleteRow.js', 'TimerElement.js', 'DecisionElement.js', 'Ticker.js'];
-const STYLES = ['nogrid', 'public'];
+const STYLES = ['nogrid', 'grid', 'public', 'transparent'];
 // the ones that the boards use, and the ones that these import
 const SHEETS = ['colors.css', 'results.css', 'resultsCustomization.css', 'resultsMulti.css', 'resultsMultiCustomization.css', 'startListCustomization.css', 'resultsMedalsCustomization.css', 'attemptboard.css'];
-const MORE_SHEETS = { public: ['resultsDecisionSection.css'] };
+// those of transparent are made from those of public
+const MORE_SHEETS = { public: ['public/resultsDecisionSection.css'], transparent: ['public/resultsDecisionSection.css'] };
 // the same for all the styles
 const SHARED_SHEETS = ['decision-lights.css', 'plates.css'];
 const LOGOS = ['left.png', 'right.png', 'owlcms-logo.svg'];
@@ -37,9 +38,13 @@ const componentsFolder = join(TRACKER, 'src/lib/owlcms-board/copied');
 const staticFolder = join(TRACKER, 'static/owlcms-board');
 const resources = join(OWLCMS, 'shared/src/main/resources');
 
+/** the text of a file, with that of the style sheets of the other styles that it imports */
+const rulesOf = (file) => readFileSync(file, 'utf8').replace(/\r\n/g, '\n')
+	.replace(/@import\s+"(\.\.\/\w+\/\w+\.css)";/g, (_, other) => rulesOf(join(dirname(file), other)).trimEnd());
+
 /** the text of a file, with replacements that must all be found */
 function changed(file, replacements = []) {
-	let text = readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
+	let text = rulesOf(file);
 	for (const [from, to] of replacements) {
 		if (!text.includes(from)) throw new Error(`${file} has changed: ${from} was not found`);
 		text = text.replaceAll(from, to);
@@ -64,12 +69,6 @@ const COMPONENT_CHANGES = {
 // the logos of the competition when they were received from OWLCMS, and those that OWLCMS comes with if not
 const logo = (side) => [`url('../../logos/${side}.png')`, `var(--board-logo-${side}, url('${ADDRESS}/logos/${side}.png'))`];
 
-/** the file that has the rules of a style sheet, when it is nothing but an import of the one of another style */
-function sourceOf(file) {
-	const [, other] = /^\s*@import\s+"(\.\.\/\w+\/\w+\.css)";\s*$/.exec(readFileSync(file, 'utf8')) || [];
-	return other ? sourceOf(join(dirname(file), other)) : file;
-}
-
 rmSync(componentsFolder, { recursive: true, force: true });
 rmSync(staticFolder, { recursive: true, force: true });
 for (const name of COMPONENTS) {
@@ -78,9 +77,10 @@ for (const name of COMPONENTS) {
 }
 const sheets = new Map();
 for (const style of STYLES) {
-	for (const sheet of [...SHEETS, ...(MORE_SHEETS[style] || [])]) {
+	for (const source of [...SHEETS.map((sheet) => `${style}/${sheet}`), ...(MORE_SHEETS[style] || [])]) {
+		const sheet = basename(source);
 		const replacements = sheet === 'results.css' ? [logo('left'), logo('right')] : [];
-		sheets.set(`${style}/${sheet}`, changed(sourceOf(join(resources, 'css', style, sheet)), replacements));
+		sheets.set(`${style}/${sheet}`, changed(join(resources, 'css', source), replacements));
 	}
 }
 for (const sheet of SHARED_SHEETS) sheets.set(`css/${sheet}`, changed(join(resources, 'css', sheet)));

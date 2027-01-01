@@ -94,6 +94,8 @@ describe('the styles', () => {
 		};
 		expect(shown('session-results')).toEqual({ currentAttempt: true, showLeaders: true, showRecords: true, showDecisionSection: false });
 		expect(shown('session-results', { style: 'public' })).toEqual({ currentAttempt: false, showLeaders: true, showRecords: true, showDecisionSection: true });
+		expect(shown('session-results', { style: 'transparent' })).toEqual({ currentAttempt: false, showLeaders: true, showRecords: true, showDecisionSection: true });
+		expect(shown('session-results', { style: 'grid' })).toEqual(shown('session-results'));
 		expect(shown('rankings')).toMatchObject({ showLeaders: false, showRecords: false });
 		state.fopUpdate.decisionSectionOnWarmupScoreboard = 'true';
 		expect(shown('session-results', { showDecisionSection: 'auto' }).showDecisionSection).toBe(true);
@@ -104,7 +106,11 @@ describe('the styles', () => {
 		expect(board('rankings', { style: 'public' })).toMatchObject({
 			attributes: { 'ranking-order': 'true', 'always-category-header': 'true' }, properties: { stylesDir: 'public', scoreboardType: 'ResultsRankingOrder' }
 		});
-		expect(board('session-results')).toMatchObject({ attributes: {}, properties: { stylesDir: 'nogrid', scoreboardType: 'Results' } });
+		expect(board('session-results')).toMatchObject({ attributes: {}, properties: { stylesDir: 'nogrid', scoreboardType: 'Results', video: false } });
+		expect(board('session-results', { style: 'grid' }).properties).toMatchObject({ stylesDir: 'grid', video: false, sizeOverride: '' });
+		expect(board('rankings', { style: 'transparent' })).toMatchObject({
+			attributes: { 'always-category-header': 'true' }, properties: { stylesDir: 'transparent', video: true, twOverride: '--clubWidth:9em;' }
+		});
 	});
 
 	it('say which lift it is, and how many are done in the warmup area', () => {

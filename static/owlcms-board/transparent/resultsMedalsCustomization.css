@@ -1,0 +1,8 @@
+/* Copied from OWLCMS by scripts/sync-owlcms-board.js: do not edit */
+@import "./resultsCustomization.css?v=c2b1b206fd70";
+
+* {
+    --startWidth: 0;
+    --startVisibility: hidden;
+    --medalSize: 1.4em;
+}
