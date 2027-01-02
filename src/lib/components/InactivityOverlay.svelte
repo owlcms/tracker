@@ -25,7 +25,7 @@
 	let inactivityExpired = false;
 	let inactivityCheckId = null;
 
-	$: noExpiry = isNoExpiryEnabled($page.url.searchParams);
+	$: noExpiry = isNoExpiryEnabled($page.url.searchParams, $page.data?.options);
 	$: inactivityStrings = data.inactivity || {};
 
 	function markCompetitionActivity() {

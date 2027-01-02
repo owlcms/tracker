@@ -3,6 +3,8 @@
  * Prevents hitting the 6-connection-per-host browser limit
  */
 
+import { styleIn } from './scoreboard-themes.js';
+
 let eventSource = null;
 let subscribers = new Set();
 let connectionId = Math.random().toString(36).substr(2, 9);
@@ -29,12 +31,14 @@ export function getClientId() {
 
 /**
  * Hidden URL parameter (?noExpiry=true or ?noExpiry) for broadcast/kiosk views
- * (e.g. vMix, OBS) that must never pause or expire when hidden or idle.
+ * (e.g. vMix, OBS) that must never pause or expire when hidden or idle. A page for the video stream is one, unless its
+ * address has ?noExpiry=false.
+ * @param {object} [options] those of the page, which also have the style that its address does not say
  */
-export function isNoExpiryEnabled(searchParams) {
+export function isNoExpiryEnabled(searchParams, options) {
 	if (!searchParams || typeof searchParams.get !== 'function') return false;
 	const value = searchParams.get('noExpiry');
-	return value === 'true' || value === '';
+	return value === 'true' || value === '' || (value === null && [Object.fromEntries(searchParams), options].some((values) => styleIn(values) === 'transparent'));
 }
 
 function isHidden() {

@@ -3,6 +3,16 @@ import { isNoExpiryEnabled, connectSSE, subscribeSSE, disconnectSSE } from '../.
 import { sseBroker } from '../../src/lib/server/sse-broker.js';
 
 describe('isNoExpiryEnabled', () => {
+	it('is enabled for the video stream, unless the address says otherwise', () => {
+		expect(isNoExpiryEnabled(new URLSearchParams('fop=A&video=true'))).toBe(true);
+		expect(isNoExpiryEnabled(new URLSearchParams('fop=A&video=true&noExpiry=false'))).toBe(false);
+		expect(isNoExpiryEnabled(new URLSearchParams('fop=A&style=transparent'))).toBe(true);
+		// the style that the address does not say
+		expect(isNoExpiryEnabled(new URLSearchParams('fop=A'), { style: 'transparent', video: 'true' })).toBe(true);
+		expect(isNoExpiryEnabled(new URLSearchParams('fop=A&noExpiry=false'), { style: 'transparent' })).toBe(false);
+		expect(isNoExpiryEnabled(new URLSearchParams('fop=A'), { style: 'public', public: 'true' })).toBe(false);
+	});
+
 	it('returns true for noExpiry=true and bare noExpiry', () => {
 		expect(isNoExpiryEnabled(new URLSearchParams('fop=A&noExpiry=true'))).toBe(true);
 		expect(isNoExpiryEnabled(new URLSearchParams('fop=A&noExpiry'))).toBe(true);
@@ -14,6 +24,7 @@ describe('isNoExpiryEnabled', () => {
 		expect(isNoExpiryEnabled(new URLSearchParams('fop=A&noExpiry=false'))).toBe(false);
 		expect(isNoExpiryEnabled(new URLSearchParams('fop=A&noExpiry=0'))).toBe(false);
 		expect(isNoExpiryEnabled(null)).toBe(false);
+		expect(isNoExpiryEnabled(new URLSearchParams('fop=A&public=true'))).toBe(false);
 	});
 });
 

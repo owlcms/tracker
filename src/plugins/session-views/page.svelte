@@ -4,12 +4,15 @@
 	 */
 	import { page } from '$app/stores';
 	import { pageTranslator } from '$lib/page-texts.js';
+	import { isNoExpiryEnabled } from '$lib/sse-client.js';
 	import { TEXTS } from './texts.js';
+	import { withoutExpiry } from './views.js';
 
 	export let data = {};
 	// they come with the page, and not with the updates
 	$: t = pageTranslator('Tracker.SessionViews.', TEXTS, $page.data.texts);
-	$: addresses = data.addresses || {};
+	// the pages in the frames expire by themselves, unless this one never does
+	$: addresses = isNoExpiryEnabled($page.url.searchParams, $page.data.options) ? withoutExpiry(data.addresses) : data.addresses || {};
 </script>
 
 <svelte:head>
