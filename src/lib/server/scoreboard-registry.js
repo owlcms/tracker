@@ -21,6 +21,7 @@
  */
 
 import { messageText } from '../message-texts.js';
+import { provideBoardPages } from './board-pages.js';
 import { customThemes, existingTheme, filesOfTheme, missingSheets, themeForAll, themeOptionOf } from './board-themes.js';
 import { STYLE_NAMES } from '../scoreboard-themes.js';
 import { bumpCacheEpoch } from './cache-epoch.js';
@@ -952,6 +953,17 @@ class ScoreboardRegistry {
 		return Array.from(this.scoreboards.values());
 	}
 
+	/** The addresses of the standard scoreboards that have the themes, and of their instances: see board-pages.js */
+	boardPages() {
+		return this.getAllScoreboards().flatMap(({ type, config }) => {
+			const core = config?.instanceOf && this.scoreboards.get(config.instanceOf);
+			// not the Scoreboard with Ceremonies, which changes pages by itself
+			if (core?.config?.category !== 'standard' || core.type === 'session-views' || !core.config.options?.some((option) => option.customThemes)) return [];
+			// the instance `default` has the address of its plugin: /start-list
+			return [`/${type.replace(/\/default$/, '')}`];
+		}).sort();
+	}
+
 	/**
 	 * Check if any registered scoreboard requires pictures
 	 */
@@ -1025,4 +1037,5 @@ class ScoreboardRegistry {
 
 // Singleton instance
 export const scoreboardRegistry = new ScoreboardRegistry();
+provideBoardPages(() => scoreboardRegistry.boardPages());
 
