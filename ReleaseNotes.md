@@ -26,6 +26,7 @@
 - 4.1.0: **Copy As New** suggests a new name, such as *Copy of Grid*, then *Copy (2) of Grid*, instead of the name of the original.
 - 4.1.0: Fix: The settings saved for the leaders and the records of the Standard Scoreboard, Lifting Order and Rankings are used. Only those in the address of the page were.
 - For plugin authors: a plugin can come with instances that are ready to use (`standardInstances`). See [Instances and settings](https://github.com/owlcms/tracker/blob/main/docs/plugins/instances.md).
+- For plugin authors: a plugin that has its own control page can use the default Tracker configuration UI styles, with the light or dark preference of the home page. See [The default Tracker configuration UI styles](https://github.com/owlcms/tracker/blob/main/docs/plugins/architecture.md#the-default-tracker-configuration-ui-styles).
 
 ## 4.0
 - 4.0.0: OWLCMS 70 adds a `tracker` folder next to `database` and `local`, and opens it with the **Plug-ins** menu entry. A separate Tracker can still be used.

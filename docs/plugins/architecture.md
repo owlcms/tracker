@@ -116,10 +116,11 @@ Tracker and its wrapper page do steps 1, 3 and 4: the plugin has no code for the
 
 A page with `category: 'documents'` is different: it is produced once, when it is opened, and is not refreshed.
 
-## Tracker styles for control pages
+## The default Tracker configuration UI styles
 
-Control pages can use Tracker's Lumo styles at `/plugin-styles/lumo.css` and its saved light or dark preference.
-The styles are scoped to `.lumo-app`, so they do not affect scoreboards or overlays.
+A plugin that has its own control page can use the default Tracker configuration UI styles, which are those of the home page and of its settings dialogs. They are at `/plugin-styles/lumo.css`.
+The page also gets the light or dark preference saved on the home page. The styles are scoped to `.lumo-app`, so they do not affect scoreboards or overlays. They are not the
+[themes of the scoreboards](scoreboard-themes.md).
 
 ```svelte
 <script>
