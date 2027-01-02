@@ -4,6 +4,7 @@
  */
 
 import { findDecisionLift, findSessionAthlete, formatLiftLabel } from '@owlcms/tracker-core/utils';
+import { RESPONSIVE_THEME } from '../scoreboard-themes.js';
 import { isJuryBreak } from '../decision-display.js';
 import { platesHtml } from '../plates.js';
 import { getFlagUrl, getPictureUrl } from './flag-resolver.js';
@@ -12,6 +13,24 @@ import { className, formatText, isTrue } from './owlcms-board.js';
 import { hasFeatureSwitch } from './standard-scoreboard-helpers.js';
 
 const ELEMENT = 'attempt-board-template';
+
+/**
+ * With the theme that adapts to the screen, the board is the same, in the colors of the other scoreboards: see CurrentAttemptBar.svelte.
+ * The style sheets set the variables on every element.
+ */
+const RESPONSIVE_COLORS = `
+* {
+	--pageBackgroundColor: #000;
+	--attemptBoardBackgroundColor: #000;
+	--pageTextColor: #fff;
+	--startNumberBoxColor: #fbbf24;
+	--athleteAttemptWeightColor: #4ade80;
+	--athleteTimerColor: #4ade80;
+	--breakTimerColor: #00d4d4;
+	--downColor: #4ade80;
+}
+.attemptBoard .teamName { color: #cbd5f5; }
+.attemptBoard .attempt { color: #aaa; }`;
 
 const image = (url) => (url ? `<img src='${url.replace(/'/g, '%27')}'>` : '');
 
@@ -145,28 +164,31 @@ function boardState({ fopUpdate, athletes, options, breakTitle, breakMessage, re
  * @param {object} board.databaseState
  * @param {Record<string, string>} board.translations
  * @param {{ showPlates: boolean, threeDPlates: boolean }} board.options
- * @param {string} board.theme one of those of OWLCMS, or of the user
+ * @param {string} board.theme one of those of OWLCMS, or of the user, or the one that adapts to the screen
  * @param {string} [board.place] the folder of the style: see placeOf
  * @param {string} board.breakTitle the session, during a break
  * @param {string} board.breakMessage what the break is for
  * @param {object} [board.review] the lift under review
  * @param {object} [board.instance] the instance of the plugin, which can have its own style sheets
- * @returns {{ element: string, properties: object, state: object, waitingBreak: object }}
+ * @returns {{ element: string, properties: object, colorRules: string, state: object, waitingBreak: object }}
  */
 export function owlcmsAttemptBoard({ fopName, theme, place = 'css', instance, databaseState, translations, ...data }) {
 	const fopUpdate = data.fopUpdate || {};
 	// some texts have the code of the space instead of the space
 	const translate = (key, ...values) => formatText(translations[key] ?? key, ...values).replace(/\\u00a0/g, '\u00a0');
+	const sheets = sheetAddresses(ELEMENT, theme, place, instance);
 	return {
 		element: ELEMENT,
 		properties: {
 			stylesDir: `${usedTheme(theme)}/${place}`,
-			sheetAddresses: sheetAddresses(ELEMENT, theme, place, instance),
+			sheetAddresses: sheets,
 			platformName: className(fopName),
 			kgSymbol: translate('KgSymbol'),
 			colorOverride: '',
 			t: { WaitingNextGroup: translate('Scoreboard.WaitingNextGroup') }
 		},
+		// not over the style sheets that the user has for this scoreboard only
+		colorRules: theme === RESPONSIVE_THEME && place === 'css' && !sheets ? RESPONSIVE_COLORS : '',
 		state: boardState({ ...data, fopUpdate }, { databaseState, translations, translate }),
 		// what the clock of the break shows when its countdown is not running
 		waitingBreak: { indefinite: isTrue(fopUpdate.indefiniteBreak), millis: Number(fopUpdate.breakMillisRemaining) || 0 }

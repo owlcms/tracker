@@ -7,9 +7,11 @@
 
 	export let data = {};
 	export let options = {};
+	/** the component for the theme that adapts to the screen */
+	export let responsive = () => import('./StandardScoreboard.svelte');
 
 	$: owlcmsTheme = hasOwlcmsBoard(options);
-	$: component = owlcmsTheme ? import('./OwlcmsScoreboard.svelte') : import('./StandardScoreboard.svelte');
+	$: component = owlcmsTheme ? import('./OwlcmsScoreboard.svelte') : responsive();
 </script>
 
 {#await component then { default: Scoreboard }}

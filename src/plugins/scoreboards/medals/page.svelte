@@ -1,8 +1,10 @@
 <script>
-	import OwlcmsScoreboard from '$lib/components/OwlcmsScoreboard.svelte';
+	import ThemedScoreboard from '$lib/components/ThemedScoreboard.svelte';
 
 	export let data = {};
 	export let options = {};
+
+	const responsive = () => import('$lib/components/ResponsiveMedals.svelte');
 </script>
 
-<OwlcmsScoreboard {data} {options} />
+<ThemedScoreboard {data} {options} {responsive} />

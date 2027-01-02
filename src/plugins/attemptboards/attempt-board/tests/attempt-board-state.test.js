@@ -66,6 +66,14 @@ describe('the OWLCMS attempt board', () => {
 		expect(board({}, { options: { theme: 'owlcms', public: true } }).properties.stylesDir).toBe('owlcms/css-public');
 	});
 
+	it('is the same with the theme that adapts to the screen, in its colors', () => {
+		const owlcms = board({}, { options: { theme: 'owlcms' } });
+		const responsive = board({}, { options: { theme: 'responsive' } });
+		expect(responsive).toEqual({ ...owlcms, colorRules: expect.stringContaining('--athleteAttemptWeightColor: #4ade80') });
+		expect(owlcms.colorRules).toBe('');
+		expect(board({}, { options: { theme: 'responsive', video: true } }).colorRules).toBe('');
+	});
+
 	it('has no missing text in any mode', () => {
 		for (const mode of ['WAIT', 'CURRENT_ATHLETE', 'INTRO_COUNTDOWN', 'LIFT_COUNTDOWN', 'LIFT_COUNTDOWN_CEREMONY', 'INTERRUPTION', 'SESSION_DONE', 'CEREMONY']) {
 			for (const athletes of [[], [ann]]) {

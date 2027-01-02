@@ -20,13 +20,14 @@ import { sheetAddresses, usedTheme } from './board-themes.js';
 // Competition.SHORT_TEAM_LENGTH
 const SHORT_TEAM_LENGTH = 6;
 
-/** What is different for each scoreboard. `boardClass` is a class of the board, which the style sheets use, and `element` its component. */
+/** What is different for each scoreboard. `boardClass` is a class of the board, which the style sheets use, and `element` its component.
+ * With `forAllThemes`, the theme that adapts to the screen shows the same rows. */
 const BOARDS = {
 	'session-results': { boardClass: 'Results', source: 'startOrder' },
 	'lifting-order': { boardClass: 'ResultsLiftingOrder', source: 'liftingOrder', titleKey: 'Scoreboard.LiftingOrder' },
 	rankings: { boardClass: 'ResultsRankingOrder', source: 'startOrder', titleKey: 'Scoreboard.RankingOrder', ranking: true },
 	'multi-age-groups': { boardClass: 'ResultsMultiRanks', source: 'startOrder', element: 'resultsfull-template', ageGroupRanks: true },
-	'start-list': { boardClass: 'ResultsStartList', source: 'startOrder', element: 'startlist-template', titleKey: 'Scoreboard.StartList', titleEnd: ' \u2013 ' }
+	'start-list': { boardClass: 'ResultsStartList', source: 'startOrder', element: 'startlist-template', titleKey: 'Scoreboard.StartList', titleEnd: ' \u2013 ', forAllThemes: true }
 };
 
 const RESULTS_ELEMENT = 'results-template';
@@ -396,7 +397,7 @@ function withShortNames(data, type, fopName, options) {
 
 /** The data of a standard scoreboard, for its theme: with the themes of OWLCMS, the board has its own rows. */
 export function withOwlcmsBoard(type, fopName, options, data, instance = null) {
-	if (!hasOwlcmsBoard(options) || data.status === 'waiting') return data;
+	if (!(hasOwlcmsBoard(options) || BOARDS[type].forAllThemes) || data.status === 'waiting') return data;
 	const { sortedAthletes, liftingOrderAthletes, startOrderAthletes, leaders, records, ageGroups, ...others } = data;
 	const shown = isTrue(options.abbreviatedName) ? withShortNames(others, type, fopName, options) : others;
 	return { ...shown, board: owlcmsBoard(type, fopName, options, instance) };

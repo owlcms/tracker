@@ -13,7 +13,13 @@ Full-screen display of the current athlete, with the weight, the plates, the clo
 
 They are the styles of OWLCMS with these names. They have the same layout, with different colors. As in OWLCMS, the **Transparent** attempt board has a dark blue background: it is the scoreboards that are transparent.
 
-Choose the style on the card of the home page. You can also have a theme of your own, with the same four styles: see [Changing the Theme of a Scoreboard](../../docs/plugins/scoreboard-themes.md).
+The style is the one selected for all the scoreboards on the home page, or the one in the settings of the attempt board. You can also have a theme of your own, with the same four styles: see [Changing the Theme of a Scoreboard](../../docs/plugins/scoreboard-themes.md).
+
+## On a phone or a small tablet
+
+With the theme **Mobile-Responsive**, it is the same board, in the colors of the other Mobile-Responsive scoreboards: a black background, and the weight and the clock in green. `/attempt-board` has this theme on a phone or a small tablet,
+and the theme for all the scoreboards on the other screens. `/attempt-board?theme=mobile` has it on any screen. See
+[Which theme and style a page has](../../docs/plugins/scoreboard-themes.md#which-theme-and-style-a-page-has).
 
 ## Layout
 

@@ -144,7 +144,7 @@
 	}
 </script>
 
-<div class="scoreboard-grid" class:by-age-group={byAgeGroup} role="grid" style:grid-template-columns={gridTemplateColumns}>
+<div class="scoreboard-grid" class:by-age-group={byAgeGroup} class:medals={data.forMedals} role="grid" style:grid-template-columns={gridTemplateColumns}>
 	<div class="grid-row header header-primary" role="row">
 		<div class="cell header col-start span-two" role="columnheader" style:grid-column="1">{headers.start || '!!Start'}</div>
 		<div class="cell header col-name span-two" role="columnheader" style:grid-column="2">{headers.name || '!!Name'}</div>
@@ -208,6 +208,10 @@
 			<div class="grid-row spacer category-spacer" aria-hidden="true">
 				<div class="cell span-all"></div>
 			</div>
+		{:else if athlete.isTitle}
+			<div class="grid-row category-title" role="row">
+				<div class="cell span-all" role="gridcell">{athlete.title}</div>
+			</div>
 		{:else}
 			<div
 				class="grid-row data-row"
@@ -238,7 +242,7 @@
 				<div class="cell best" role="gridcell">{athlete.bestSnatch || '-'}</div>
 				{#if showLiftRanks}
 					{#each snatchRanksOf(athlete) as rank}
-						<div class="cell rank" class:age-group={byAgeGroup} role="gridcell">{rank}</div>
+						<div class="cell rank {athlete.snatchMedal || ''}" class:age-group={byAgeGroup} role="gridcell">{rank}</div>
 					{/each}
 				{/if}
 				<div class="cell v-spacer" aria-hidden="true"></div>
@@ -254,7 +258,7 @@
 				<div class="cell best" role="gridcell">{athlete.bestCleanJerk || '-'}</div>
 				{#if showLiftRanks}
 					{#each cleanJerkRanksOf(athlete) as rank}
-						<div class="cell rank" class:age-group={byAgeGroup} role="gridcell">{rank}</div>
+						<div class="cell rank {athlete.cleanJerkMedal || ''}" class:age-group={byAgeGroup} role="gridcell">{rank}</div>
 					{/each}
 				{/if}
 				<div class="cell v-spacer" aria-hidden="true"></div>
@@ -270,7 +274,7 @@
 				{/if}
 				{#if showRank}
 					{#each finalRanksOf(athlete) as rank}
-						<div class="cell rank total-rank" class:age-group={byAgeGroup} role="gridcell">{rank}</div>
+						<div class="cell rank total-rank {athlete.medalHighlight || ''}" class:age-group={byAgeGroup} role="gridcell">{rank}</div>
 					{/each}
 				{/if}
 			</div>
@@ -558,6 +562,31 @@
 	.cell.delta,
 	.cell.rank {
 		color: #fff;
+	}
+
+	/* the medals, for a scoreboard that has them */
+	.cell.rank.medal1 {
+		background: #ffd700;
+		color: #000;
+	}
+
+	.cell.rank.medal2 {
+		background: #c0c0c0;
+		color: #000;
+	}
+
+	.cell.rank.medal3 {
+		background: #cd7f32;
+		color: #000;
+	}
+
+	.grid-row.category-title > .cell {
+		justify-content: flex-start;
+		padding: 0.5rem 0.625rem;
+		border-color: #000;
+		background: #000;
+		font-size: 1.2rem;
+		font-weight: bold;
 	}
 
 	.grid-row.current > .start-num,
@@ -997,6 +1026,46 @@
 		.cell.leaders-title-cell {
 			font-size: 0.7rem;
 			padding: 0.4rem 0 0.08rem 0;
+		}
+	}
+
+	/* Medals, on a screen held upright: the best lifts and the ranks, which are what the medals are for, take the place of the attempts */
+	@media (orientation: portrait) {
+		.scoreboard-grid.medals {
+			--col-attempt: 0;
+			--col-best: 3.5rem;
+			--col-rank: 3.5rem;
+			--col-total-rank: 3.5rem;
+		}
+
+		.medals .header-secondary .col-attempt,
+		.medals .grid-row.data-row > .attempt {
+			visibility: hidden;
+			width: 0;
+			padding: 0;
+			border: none;
+			overflow: hidden;
+		}
+
+		.medals .header-primary .col-rank.total-rank:not(.age-group),
+		.medals .header-secondary .col-best,
+		.medals .header-secondary .snatch-rank:not(.age-group),
+		.medals .header-secondary .cj-rank:not(.age-group),
+		.medals .grid-row.data-row > .best,
+		.medals .grid-row.data-row > .rank:not(.total-rank):not(.age-group),
+		.medals .grid-row.data-row > .rank.total-rank:not(.age-group) {
+			visibility: visible;
+			width: auto;
+			padding: 0.3rem 0.05rem;
+			border: 1px solid #555;
+		}
+	}
+
+	@media (max-width: 767px) and (orientation: portrait) {
+		.scoreboard-grid.medals {
+			--col-best: 2.3rem;
+			--col-rank: 2.1rem;
+			--col-total-rank: 2.1rem;
 		}
 	}
 </style>

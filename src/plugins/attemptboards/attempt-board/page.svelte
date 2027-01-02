@@ -19,6 +19,7 @@
 	// what each clock and light of the element was last told
 	let told = {};
 	let toldElement = null;
+	let colorSheet = null;
 
 	$: board = data.board;
 	$: settings = data.options || {};
@@ -46,6 +47,7 @@
 				sequence: ++sequence
 			}
 		});
+		showColors(target, board.colorRules);
 		await target.updateComplete;
 		if (target !== element) return;
 		if (target !== toldElement) {
@@ -64,6 +66,15 @@
 		const lights = target.shadowRoot?.getElementById('decisions');
 		if (lights) Object.assign(lights, { showJuryDecisions: view.showJuryRow, juryDecisions: view.jury });
 		tell('decisions', 'decisionPayload', attemptBoardLightsCommand(view, data.decision?.decisionState));
+	}
+
+	/** the colors of the theme, when they are not those of its style sheets. They come after these. */
+	function showColors(target, rules = '') {
+		const root = target.shadowRoot;
+		if (!root || (!rules && !colorSheet)) return;
+		colorSheet ||= new CSSStyleSheet();
+		colorSheet.replaceSync(rules);
+		if (!root.adoptedStyleSheets.includes(colorSheet)) root.adoptedStyleSheets = [...root.adoptedStyleSheets, colorSheet];
 	}
 
 	/** give a command to an element of the board, when it is not the one that it already has */
