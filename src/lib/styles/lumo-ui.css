@@ -717,6 +717,15 @@
   gap: var(--lumo-space-s);
 }
 
+/* the two groups of buttons of a bottom row have the same spacing as the row itself */
+.lumo-app .lumo-dialog-footer-start,
+.lumo-app .lumo-dialog-footer-end {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--lumo-space-s);
+}
+
 /* ---------------------------------------------------------------------------
    Toast Notifications (Vaadin Notification style)
    --------------------------------------------------------------------------- */
