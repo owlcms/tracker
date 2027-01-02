@@ -61,7 +61,7 @@ See [Changing the theme of a scoreboard](../plugins/scoreboard-themes.md).
 
 ## A scoreboard for the whole session
 
-**Scoreboard with Start List and Medals** shows one page after the other, at the same time as the public scoreboard of OWLCMS does:
+**Scoreboard with Ceremonies** shows one page after the other, at the same time as the public scoreboard of OWLCMS does:
 
 | Page | When |
 |---|---|

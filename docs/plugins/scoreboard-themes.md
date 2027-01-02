@@ -22,7 +22,7 @@ The second address is the one that OWLCMS uses. Both work.
 
 - This works for the scoreboards, the medals, the start list and the attempt board.
 - If an address has more than one, `style` is used first, then `video=true`, then `public=true`.
-- **Scoreboard with Start List and Medals** gives its theme and its style to its three pages.
+- **Scoreboard with Ceremonies** gives its theme and its style to its three pages.
 - **Mobile-Responsive** has no styles: with one in its address, the page has the theme selected for all the scoreboards, or OWLCMS.
 - As in OWLCMS, the current attempt is at the top with No Grid and Grid only, and the decision section is for Public and Transparent. The settings of each scoreboard can change this.
 

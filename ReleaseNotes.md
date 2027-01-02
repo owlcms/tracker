@@ -18,7 +18,7 @@
 - 4.1.0: New cards: **Start List** and **Medals**, in the same themes.
   - **Medals** shows the finished categories of the session or, during a medal ceremony, those of the ceremony.
 - 4.1.0: The decision section of the Standard Scoreboard, Lifting Order and Rankings shows the votes of the jury, and the new votes of the referees in an Adjudication Panel, as OWLCMS does. They are hidden until all have voted, and are not shown if the OWLCMS setting for the jury decisions on the scoreboards is off.
-- 4.1.0: New card: **Scoreboard with Start List and Medals**. It shows the start list until the countdown to the first snatch, then the scoreboard, and the medals during the medal ceremony, as the public scoreboard of OWLCMS does. It has the same themes. The settings have the address of each of the three.
+- 4.1.0: New card: **Scoreboard with Ceremonies**. It shows the start list until the countdown to the first snatch, then the scoreboard, and the medals during the medal ceremony, as the public scoreboard of OWLCMS does. It has the same themes. The settings have the address of each of the three.
 - 4.1.0: **The Attempt Board is the same as in OWLCMS**, with the same four styles, and in your themes. It can be copied and changed like the scoreboards.
   - It now has the record banner. With OWLCMS 70, the banner names the records; with an earlier version, it only says that there is one.
   - On a phone or a small tablet, it is the same board in the colors of the other Mobile-Responsive scoreboards.
