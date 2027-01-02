@@ -11,11 +11,13 @@
   import UploadList from '$lib/components/UploadList.svelte';
   import OrderedList from '$lib/components/OrderedList.svelte';
   import {
-    canAddInstance, chosenInstance, chosenSubInstance, copyName, defaultOf, emptyDialogReason, hasPlatformSettings, hasUnsavedChanges, instancesOf, isSent, keepsChoices, optionsInDialog, platformsToOpen,
-    removedPlatforms, subInstancesOf, unsavedChoices, usesPlatforms, withoutScoreboards
+    chosenInstance, copyName, defaultOf, emptyDialogReason, hasPlatformSettings, hasUnsavedChanges, instancesOf, isSent, keepsChoices, optionsInDialog, platformsToOpen,
+    removedPlatforms, unsavedChoices, usesPlatforms
   } from '$lib/plugin-instances.js';
   import { fillText } from '$lib/home-texts.js';
   import { keepWhileWaiting } from '$lib/home-page-data.js';
+  import { lookInAddress, lookOf } from '$lib/scoreboard-themes.js';
+  import { isSmallTouchScreen } from '$lib/small-screen.js';
 
   // what the server sends, and what the page shows: when OWLCMS is disconnected, the page keeps what it has
   let received;
@@ -25,6 +27,9 @@
     data = keepWhileWaiting(data, next);
   }
   $: show(received);
+
+  // a phone or a small tablet: known once the page is in the browser
+  let onSmallScreen = false;
 
   // the texts of the page, in its language
   $: t = (key, ...values) => fillText(data.texts?.[key] ?? key, ...values);
@@ -52,13 +57,6 @@
   // The settings (instance) chosen on the card of a plugin that has instances: { [card type]: instance type }. Kept in the browser.
   const CHOSEN_INSTANCES_KEY = 'tracker-chosen-instances';
   let chosenInstances = {};
-  // The sub-instance chosen on the card, for the plugins that have some: { [card type]: name }. Kept in the browser too.
-  // For a scoreboard, an instance is a theme, and a sub-instance is a style.
-  const CHOSEN_SUB_INSTANCES_KEY = 'tracker-chosen-sub-instances';
-  let chosenSubInstances = {};
-  // The theme and the style for all the scoreboards when these were chosen: when they change, all the cards start with the new ones.
-  const CHOSEN_THEME_KEY = 'tracker-chosen-theme';
-  const themeForAll = () => [data.selectedTheme, data.selectedStyle].filter(Boolean).join('/');
 
   // Non-blocking toast notifications (replaces window.alert for plugin actions)
   let toasts = [];
@@ -378,16 +376,9 @@
     keepChosen();
   }
 
-  function chooseSubInstance(card, name) {
-    chosenSubInstances = { ...chosenSubInstances, [card.type]: name };
-    keepChosen();
-  }
-
   function keepChosen() {
     try {
       localStorage.setItem(CHOSEN_INSTANCES_KEY, JSON.stringify(chosenInstances));
-      localStorage.setItem(CHOSEN_SUB_INSTANCES_KEY, JSON.stringify(chosenSubInstances));
-      localStorage.setItem(CHOSEN_THEME_KEY, themeForAll());
     } catch {
       // the choice is then for this page only
     }
@@ -395,7 +386,9 @@
 
   /** New: an instance with the default files and values. It is chosen on the card, and its options are opened. */
   async function newInstance(card) {
-    const suggested = data.competitionName === 'OWLCMS Competition' ? '' : data.competitionName;
+    // a plugin that comes with settings of its own, such as a scoreboard, does not have some for each competition
+    const forCompetitions = !instancesOf(data.scoreboards, card).some(({ standardInstance }) => standardInstance);
+    const suggested = !forCompetitions || data.competitionName === 'OWLCMS Competition' ? '' : data.competitionName;
     const instanceName = window.prompt(t('Tracker.Home.NewPrompt', card.name), suggested);
     if (instanceName === null) return;
     const result = await callPluginAction(card.type, 'createInstance', '', { optionValues: { instanceName } });
@@ -621,12 +614,9 @@
   onMount(() => {
     if (!browser) return;
     initColorScheme();
+    onSmallScreen = isSmallTouchScreen();
     try {
-      const chosen = JSON.parse(localStorage.getItem(CHOSEN_INSTANCES_KEY)) || {};
-      const sameTheme = (localStorage.getItem(CHOSEN_THEME_KEY) || '') === themeForAll();
-      chosenInstances = sameTheme ? chosen : withoutScoreboards(data.scoreboards, chosen);
-      const chosenNames = JSON.parse(localStorage.getItem(CHOSEN_SUB_INSTANCES_KEY)) || {};
-      chosenSubInstances = sameTheme ? chosenNames : withoutStyles(chosenNames);
+      chosenInstances = JSON.parse(localStorage.getItem(CHOSEN_INSTANCES_KEY)) || {};
     } catch {
       // nothing chosen yet
     }
@@ -695,18 +685,28 @@
     };
   });
 
-  /** the sub-instance that is chosen for a scoreboard, which is that of its card; '' when it has none */
-  $: subInstanceOf = (scoreboard) => chosenOn(scoreboard, scoreboardOptions, chosenSubInstances, { style: data.selectedStyle });
-  function chosenOn(scoreboard, _options, chosen, forAll) {
-    const subInstances = subInstancesOf(scoreboard, optionsFor(scoreboard.type));
-    return subInstances ? chosenSubInstance(subInstances, chosen[scoreboard.instanceOf || scoreboard.type], forAll) : '';
+  /** The theme and the style that a scoreboard is shown with, with what was chosen in its dialog; null for the other plugins */
+  $: lookOn = (scoreboard) => shownLook(scoreboard, scoreboardOptions, { theme: data.selectedTheme, style: data.selectedStyle }, onSmallScreen);
+  function shownLook(scoreboard, _options, forAll, small) {
+    if (!scoreboard?.options?.some((option) => option.customThemes)) return null;
+    const { theme, style } = { ...getOptionDefaults(scoreboard), ...optionsFor(scoreboard.type) };
+    // a theme that was deleted is none
+    return lookOf({ pinned: { theme: data.themesForAll.some(({ value }) => value === theme) ? theme : '', style }, forAll, onSmallScreen: small });
+  }
+
+  /** The name of an instance in the list of its card. For a scoreboard, the theme and the style are added: Default (OWLCMS, Public) */
+  $: nameWithLook = (instance) => nameAndLook(instance.instanceName, lookOn(instance), data);
+  function nameAndLook(name, look, { themesForAll, styles }) {
+    if (!look) return name;
+    const shown = [themesForAll.find(({ value }) => value === look.theme)?.label, styles.find(({ value }) => value === look.style)?.label].filter(Boolean);
+    return `${name} (${shown.join(', ')})`;
   }
 
   /** the address on a card: with what was chosen in the dialog, unless the plugin only opens what is saved */
-  $: getCardUrl = (scoreboard, fop) => cardUrl(scoreboard, fop, scoreboardOptions, subInstanceOf);
-  function cardUrl(scoreboard, fop, _options, _subInstanceOf) {
+  $: getCardUrl = (scoreboard, fop) => cardUrl(scoreboard, fop, scoreboardOptions, lookOn);
+  function cardUrl(scoreboard, fop, _options, _lookOn) {
     if (keepsChoices(scoreboard)) return getScoreboardUrl(scoreboard.type, fop);
-    return `/${scoreboard.type}${fop && scoreboard.fopRequired !== false ? `?fop=${encodeURIComponent(fop)}` : ''}`;
+    return `/${scoreboard.address}${fop && scoreboard.fopRequired !== false ? `?fop=${encodeURIComponent(fop)}` : ''}`;
   }
 
   function getScoreboardUrl(type, fop) {
@@ -721,8 +721,12 @@
       params.append('fop', fop);
     }
     
+    // the theme and the style are always there, so that the page is the one that the card shows
+    const look = lookOn(scoreboard);
+
     // Add configured options to URL (only if different from default)
     Object.entries(options).forEach(([key, value]) => {
+      if (look && key in look) return;
       // Find the option config to get its default value
       const optionConfig = scoreboard?.options?.find(opt => opt.key === key);
       // Secrets never go in a URL: pages use the saved default (Replays also gets the typed value through session storage).
@@ -735,12 +739,11 @@
       }
     });
     
-    // the sub-instance is always there, so that the address is complete
-    Object.entries(scoreboard?.config?.subInstances?.inAddress[subInstanceOf(scoreboard)] || {}).forEach(([name, parameter]) => params.append(name, parameter));
+    if (look) Object.entries(lookInAddress(look)).forEach(([name, parameter]) => params.append(name, parameter));
 
     // a page without a language of its own is in that of the home page
     if (!(scoreboard?.options || []).some((option) => option.key === 'language')) params.append('lang', data.language);
-    return `/${type}?${params.toString()}`;
+    return `/${scoreboard?.address ?? type}?${params.toString()}`;
   }
 
   function isOptionDisabled(option, currentOptions) {
@@ -912,25 +915,19 @@
 
   // the theme and the style for all the scoreboards, in the two lists: what was chosen there, until it is applied
   let chosenForAll = {};
-  $: forAll = { theme: data.selectedTheme, style: data.selectedStyle || data.styles?.[0]?.value, ...chosenForAll };
-  // Apply stands out when what is in the lists is not in use, which is also so until something is selected
-  $: forAllChanged = !data.themeIsSelected || forAll.theme !== data.selectedTheme || (forAll.theme !== '' && forAll.style !== data.selectedStyle);
+  $: forAll = { theme: data.selectedTheme, style: data.selectedStyle, ...chosenForAll };
+  $: forAllHasStyles = data.themes?.some(({ value }) => value === forAll.theme) === true;
+  // Apply stands out when what is in the lists is not in use
+  $: forAllChanged = forAll.theme !== data.selectedTheme || (forAllHasStyles && forAll.style !== data.selectedStyle);
 
-  /** Apply: all the cards then start with this theme and this style */
+  /** Apply: the scoreboards then have this theme and this style, unless others are pinned in their settings */
   async function applyToAll() {
     const { theme, style } = forAll;
-    const result = await callThemeAction('select', theme ? { theme, style } : { theme });
+    const result = await callThemeAction('select', forAllHasStyles ? { theme, style } : { theme });
     if (!result.success) return;
     await invalidateAll();
     chosenForAll = {};
-    chosenInstances = withoutScoreboards(data.scoreboards, chosenInstances);
-    chosenSubInstances = withoutStyles(chosenSubInstances);
-    keepChosen();
   }
-
-  /** what was chosen on the cards, without the styles */
-  const withoutStyles = (chosen) => Object.fromEntries(Object.entries(chosen)
-    .filter(([type]) => data.scoreboards.find((card) => card.type === type)?.config.subInstances?.key !== 'style'));
 
   async function createTheme() {
     const result = await callThemeAction('create', newTheme);
@@ -1022,23 +1019,20 @@
             on:change={(event) => chooseInstance(card, event.currentTarget.value)}
           >
             {#each instancesOf(data.scoreboards, card) as instance (instance.type)}
-              <option value={instance.type}>{instance.instanceName}</option>
+              <option value={instance.type}>{nameWithLook(instance)}</option>
             {/each}
           </select>
           {@render settingsButton(scoreboard, '', t('Tracker.Home.Settings'))}
         {:else}
           <div class="instance-none">{t('Tracker.Home.NoSettings')}</div>
         {/if}
-        {#if canAddInstance(card, scoreboard)}
-          <button
-            type="button"
-            class="lumo-btn lumo-btn-secondary lumo-btn-icon"
-            title={t('Tracker.Home.NewHelp')}
-            aria-label={t('Tracker.Home.New')}
-            on:click={() => newInstance(card)}
-          >+</button>
-        {/if}
-        {@render subInstanceList(card, scoreboard)}
+        <button
+          type="button"
+          class="lumo-btn lumo-btn-secondary lumo-btn-icon"
+          title={t('Tracker.Home.NewHelp')}
+          aria-label={t('Tracker.Home.New')}
+          on:click={() => newInstance(card)}
+        >+</button>
       </div>
     </div>
   {:else if optionsInDialog(scoreboard).length > 0 || uploadsInDialog(scoreboard).length > 0}
@@ -1053,26 +1047,6 @@
         {t('Tracker.Home.Settings')}
       </button>
     </div>
-  {/if}
-  {#if !card.hasInstances && subInstanceOf(scoreboard)}
-    <div class="lumo-field">{@render subInstanceList(card, scoreboard)}</div>
-  {/if}
-{/snippet}
-
-<!-- Under the instance: its sub-instances. For a scoreboard, the style under the theme -->
-{#snippet subInstanceList(card, scoreboard)}
-  {#if scoreboard && subInstanceOf(scoreboard)}
-    {@const { label, options, choiceLabels } = scoreboard.config.subInstances}
-    <select
-      aria-label={label}
-      title={label}
-      value={subInstanceOf(scoreboard)}
-      on:change={(event) => chooseSubInstance(card, event.currentTarget.value)}
-    >
-      {#each options as name (name)}
-        <option value={name}>{choiceLabels?.[name] ?? name}</option>
-      {/each}
-    </select>
   {/if}
 {/snippet}
 
@@ -1241,13 +1215,12 @@
                 <div class="lumo-field for-all">
                   <label for="theme-for-all">{t('Tracker.Home.ThemeForAll')}</label>
                   <select id="theme-for-all" aria-describedby="for-all-help" value={forAll.theme} on:change={(event) => { chosenForAll = { ...chosenForAll, theme: event.currentTarget.value }; }}>
-                    <option value="">{t('Tracker.Home.None')}</option>
-                    {#each data.themes as theme (theme.value)}
+                    {#each data.themesForAll as theme (theme.value)}
                       <option value={theme.value}>{theme.label}</option>
                     {/each}
                   </select>
                 </div>
-                {#if forAll.theme}
+                {#if forAllHasStyles}
                   <div class="lumo-field for-all">
                     <label for="style-for-all">{t('Tracker.Option.style')}</label>
                     <select id="style-for-all" value={forAll.style} on:change={(event) => { chosenForAll = { ...chosenForAll, style: event.currentTarget.value }; }}>
@@ -1264,7 +1237,7 @@
                     <button type="button" class="lumo-btn lumo-btn-secondary" on:click={() => callThemeAction('openFolder')}>{t('Tracker.Home.OpenThemes')}</button>
                   {/if}
                 </div>
-                <p id="for-all-help" class="lumo-helper">{t('Tracker.Home.ThemeForAll.help')}</p>
+                <p id="for-all-help" class="lumo-helper">{t('Tracker.Home.ThemeForAll.help')} {t('Tracker.Home.ThemeForAll.phones')}</p>
               </div>
               {#if data.themesToUpdate?.length > 0}
                 <div class="lumo-banner lumo-banner-warning" role="status">

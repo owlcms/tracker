@@ -169,12 +169,11 @@ describe('decision-block-display', () => {
 		expect(formatStopwatch(125900)).toBe('2:05');
 	});
 
-	it('exposes showDecisionSection (default true) on standard scoreboards only, not team scoreboard', () => {
+	it('exposes showDecisionSection (shown unless the theme is one of OWLCMS, which decides) on standard scoreboards only, not team scoreboard', () => {
 		for (const cfg of [startOrderConfig, liftingOrderConfig, rankingsConfig]) {
 			const opt = cfg.options.find((o) => o.key === 'showDecisionSection');
 			expect(opt).toBeDefined();
-			expect(opt.type).toBe('boolean');
-			expect(opt.default).toBe(true);
+			expect(opt).toMatchObject({ type: 'select', options: ['auto', 'true', 'false'], default: 'auto' });
 		}
 		const teamOpt = teamScoreboardConfig.options.find((o) => o.key === 'showDecisionSection');
 		expect(teamOpt).toBeUndefined();

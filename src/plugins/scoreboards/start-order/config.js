@@ -4,7 +4,7 @@
  * Metadata for the "Standard Scoreboard" scoreboard
  */
 
-import { DISPLAY_OPTIONS, STYLE_SUB_INSTANCES, THEME_OPTIONS, themeInstances } from '../../../lib/scoreboard-themes.js';
+import { CURRENT_ATTEMPT_OPTION, DECISION_SECTION_OPTION, DEFAULT_INSTANCES, DISPLAY_OPTIONS, LOOK_OPTIONS } from '../../../lib/scoreboard-themes.js';
 
 export default {
 	// Display name
@@ -22,15 +22,15 @@ export default {
 	// Whether this scoreboard requires athlete pictures
 	requiresPictures: false,
 
-	// The scoreboard comes with one instance for each theme, and a sub-instance is a style.
-	// The user can make others, with the options that they need.
+	// it comes with one instance, and the user can make others, with other options. The theme and the style are those of all the scoreboards, unless they
+	// are pinned in the instance.
 	instances: true,
-	subInstances: STYLE_SUB_INSTANCES,
-	standardInstances: themeInstances(),
+	standardInstances: DEFAULT_INSTANCES,
 	
 	// User-configurable options
 	options: [
-		...THEME_OPTIONS,
+		...LOOK_OPTIONS,
+		CURRENT_ATTEMPT_OPTION,
 		{
 			key: 'language',
 			label: 'Language',
@@ -67,13 +67,7 @@ export default {
 			default: true,
 			description: 'Show the kilograms needed to move up one rank among the medals'
 		},
-		{
-			key: 'showDecisionSection',
-			label: 'Show Decision Section',
-			type: 'boolean',
-			default: true,
-			description: 'Show the referee decisions and the jury decision at the bottom'
-		},
+		DECISION_SECTION_OPTION,
 		...DISPLAY_OPTIONS
 	]
 };

@@ -113,7 +113,6 @@ export function mapDialogTexts(config, text) {
 	};
 
 	const result = change(config, { uploadsLabel: 'uploads' });
-	if (config.subInstances) result.subInstances = changeOption(config.subInstances);
 	if (Array.isArray(config.options)) {
 		result.options = config.options.map((option) => {
 			const changed = changeOption(option);

@@ -1,20 +1,23 @@
 /**
- * The themes of the standard scoreboards: that of the tracker, which adapts to the size of the screen, and that of OWLCMS.
- * Each scoreboard comes with both, as instances: see docs/plugins/instances.md. The user can add others.
- * A theme, other than the one of the tracker, has the four styles of OWLCMS. The address of the page has the style: see placeOf.
+ * The look of the standard scoreboards: a theme, and a style. They are shared by all the scoreboards, and are selected for all of them on the home
+ * page. The themes are that of the tracker, which adapts to the size of the screen, that of OWLCMS, and those of the user. A theme, other than the
+ * one of the tracker, has the four styles of OWLCMS.
  *
- * In the code that is for any plugin, such as the home page, a theme is an instance, and a style is a sub-instance.
+ * An instance of a scoreboard has its own options, such as the columns. It can also have a theme and a style of its own, which are then pinned.
+ * When they are empty, they are those that are selected for all: see lookOf, and docs/plugins/scoreboard-themes.md
  */
 
 const OWLCMS_LABELS = { owlcms: 'OWLCMS' };
-const LABELS = { responsive: 'Mobile-Responsive', ...OWLCMS_LABELS };
+/** the theme of the tracker, which adapts to the size of the screen */
+export const RESPONSIVE_THEME = 'responsive';
+const LABELS = { [RESPONSIVE_THEME]: 'Mobile-Responsive', ...OWLCMS_LABELS };
 export const OWLCMS_THEMES = Object.keys(OWLCMS_LABELS);
 
 /** whether a theme is the one that comes from OWLCMS */
 export const isOwlcmsTheme = (theme) => OWLCMS_THEMES.includes(theme);
 
 /** whether a theme is for the boards of OWLCMS: that of OWLCMS, and those of the user. See server/board-themes.js */
-export const isBoardTheme = (theme) => Boolean(theme) && theme !== 'responsive';
+export const isBoardTheme = (theme) => Boolean(theme) && theme !== RESPONSIVE_THEME;
 
 /** As in OWLCMS, video=true in the address of a page is for the video stream: what is behind the board is seen. */
 export const isVideo = (options) => [true, 'true'].includes(options?.video);
@@ -31,57 +34,115 @@ export const PLACES = ['css', 'css-grid', 'css-public', 'css-video'];
 /** The folder for a page with these options: No Grid, unless its address has grid=true, public=true or video=true. */
 export const placeOf = (options) => (isVideo(options) ? 'css-video' : isPublic(options) ? 'css-public' : isGrid(options) ? 'css-grid' : 'css');
 
-/** The styles of OWLCMS, with their names there, and what each one is in the address of a page. */
+/** The styles of OWLCMS, with their names there, and what each one is in the address of a page in OWLCMS. */
 const STYLES = {
-	nogrid: { label: 'No Grid', inAddress: {} },
-	grid: { label: 'Grid', inAddress: { grid: 'true' } },
-	public: { label: 'Public', inAddress: { public: 'true' } },
-	transparent: { label: 'Transparent', inAddress: { video: 'true' } }
+	nogrid: { label: 'No Grid', inOwlcms: {} },
+	grid: { label: 'Grid', inOwlcms: { grid: 'true' } },
+	public: { label: 'Public', inOwlcms: { public: 'true' } },
+	transparent: { label: 'Transparent', inOwlcms: { video: 'true' } }
 };
-const ofStyles = (field) => Object.fromEntries(Object.entries(STYLES).map(([style, { [field]: value }]) => [style, value]));
 export const STYLE_NAMES = Object.keys(STYLES);
+export const DEFAULT_STYLE = STYLE_NAMES[0];
+
+/** The style that an address asks for: style=public, or public=true as in OWLCMS. '' when it asks for none. */
+export function styleIn(parameters) {
+	const named = String(parameters?.style ?? '').toLowerCase();
+	if (STYLE_NAMES.includes(named)) return named;
+	return isVideo(parameters) ? 'transparent' : isPublic(parameters) ? 'public' : isGrid(parameters) ? 'grid' : '';
+}
 
 /**
- * The styles, as the sub-instances of a scoreboard in its config.js. Its card on the home page has the choice, under the theme. It starts as
- * the style for all the scoreboards, or else as `default`. See docs/plugins/instances.md
+ * The theme and the style of a page. What its address asks for always wins, then what is pinned in its instance. Otherwise, the theme is the one that
+ * adapts to the screen on a phone or a small tablet, and the two are those that are selected for all the scoreboards.
+ * The theme that adapts to the screen has no styles: an address that asks for a style has a theme that has it.
+ * @param {object} look
+ * @param {{ theme?: string, style?: string }} [look.asked] in the address, empty for none
+ * @param {{ theme?: string, style?: string }} [look.pinned] in the instance, empty for none
+ * @param {{ theme?: string, style?: string }} [look.forAll] selected for all the scoreboards
+ * @param {boolean} [look.onSmallScreen] see isSmallTouchScreen in small-screen.js
+ * @returns {{ theme: string, style: string }} the style is '' for the theme that has none
  */
-export const STYLE_SUB_INSTANCES = {
-	key: 'style', label: 'Style', options: STYLE_NAMES, choiceLabels: ofStyles('label'), default: 'nogrid', inAddress: ofStyles('inAddress'),
-	// not for the theme that adapts to the screen. The themes of the user are added.
-	visibleWhen: { theme: OWLCMS_THEMES }
-};
+export function lookOf({ asked = {}, pinned = {}, forAll = {}, onSmallScreen = false }) {
+	const own = asked.theme || pinned.theme;
+	const theme = asked.style
+		? [own, forAll.theme].find(isBoardTheme) || OWLCMS_THEMES[0]
+		: own || (onSmallScreen ? RESPONSIVE_THEME : forAll.theme || OWLCMS_THEMES[0]);
+	return { theme, style: isBoardTheme(theme) ? asked.style || pinned.style || forAll.style || DEFAULT_STYLE : '' };
+}
+
+/** The same look as the parameters of an address */
+export const lookInAddress = ({ theme, style }) => ({ theme: theme === RESPONSIVE_THEME ? 'mobile' : theme, ...(style ? { style } : {}) });
+
+/** The options of a page with this look. The boards find the style as OWLCMS does: see placeOf. */
+export function withLook(options, { theme, style }) {
+	const { video, public: forPublic, grid, ...others } = options;
+	return { ...others, theme, style, ...STYLES[style]?.inOwlcms };
+}
 
 /** whether a page with these options has a board of OWLCMS. The one that adapts to the screen has no styles. */
 export const hasOwlcmsBoard = (options) => isBoardTheme(options?.theme) || placeOf(options) !== 'css';
 
-/** the user can add themes, which are then in the list, and have an instance of each scoreboard: see server/theme-instances.js */
+/** the user can add themes, which are then in the list: see server/board-themes.js */
 const WITH_CUSTOM_THEMES = { customThemes: true };
 
-/** the options that go with the themes, for the config.js of a scoreboard */
-export const THEME_OPTIONS = [
-	{
-		key: 'theme',
-		label: 'Theme',
-		type: 'select',
-		options: Object.keys(LABELS),
-		choiceLabels: LABELS,
-		...WITH_CUSTOM_THEMES,
-		default: 'responsive',
-		description: 'Mobile-Responsive adapts to the size of the screen. The others are the same as the OWLCMS scoreboards.'
-	},
-	{
-		key: 'showCurrentAttempt',
-		label: 'Show Current Attempt Info',
-		type: 'boolean',
-		default: true,
-		description: 'Show the current athlete at the top'
-	}
-];
+/** the option that has the theme, for the config.js of a scoreboard. It is pinned when there is one. */
+const THEME_OPTION = {
+	key: 'theme',
+	label: 'Theme',
+	type: 'select',
+	options: ['', ...Object.keys(LABELS)],
+	choiceLabels: LABELS,
+	...WITH_CUSTOM_THEMES,
+	default: '',
+	description: 'If this is empty, the theme is the one selected for all the scoreboards.'
+};
 
-/** the same for a scoreboard that does not have the one that adapts to the screen */
-export const OWLCMS_THEME_OPTION = {
-	key: 'theme', label: 'Theme', type: 'select',
-	options: OWLCMS_THEMES, choiceLabels: OWLCMS_LABELS, default: 'owlcms', ...WITH_CUSTOM_THEMES
+// the theme that adapts to the screen has its own sizes and columns, and no styles. The themes of the user are added.
+const WITH_OWLCMS_THEME = { theme: ['', ...OWLCMS_THEMES] };
+
+const STYLE_OPTION = {
+	key: 'style',
+	label: 'Style',
+	type: 'select',
+	options: ['', ...STYLE_NAMES],
+	choiceLabels: Object.fromEntries(Object.entries(STYLES).map(([style, { label }]) => [style, label])),
+	default: '',
+	visibleWhen: WITH_OWLCMS_THEME,
+	description: 'If this is empty, the style is the one selected for all the scoreboards.'
+};
+
+/** the look that can be pinned in each instance, for the config.js of a scoreboard */
+export const LOOK_OPTIONS = [THEME_OPTION, STYLE_OPTION];
+
+/** the names to show, for the lists that are for all the scoreboards */
+export const THEME_LABELS = LABELS;
+export const STYLE_LABELS = STYLE_OPTION.choiceLabels;
+
+/** The instance that a scoreboard comes with. Nothing is pinned in it. */
+export const DEFAULT_INSTANCES = [{ folder: 'default', name: 'Default' }];
+
+/** An option that depends on the style, as in OWLCMS, unless the user chooses. Mobile-Responsive shows it. */
+const AS_IN_OWLCMS = {
+	type: 'select',
+	options: ['auto', 'true', 'false'],
+	choiceLabels: { auto: 'As set in OWLCMS', true: 'Yes', false: 'No' },
+	default: 'auto'
+};
+
+/** for a scoreboard about the current athlete. In OWLCMS, the current attempt is not at the top on the public and video displays. */
+export const CURRENT_ATTEMPT_OPTION = {
+	key: 'showCurrentAttempt',
+	label: 'Show Current Attempt Info',
+	...AS_IN_OWLCMS,
+	description: 'Show the current athlete at the top'
+};
+
+/** the same. In OWLCMS, a feature switch shows the decision section on the displays that are not for the public. */
+export const DECISION_SECTION_OPTION = {
+	key: 'showDecisionSection',
+	label: 'Show Decision Section',
+	...AS_IN_OWLCMS,
+	description: 'Show the referee decisions and the jury decision at the bottom'
 };
 
 const COLUMN_LABELS = {
@@ -98,9 +159,6 @@ const COLUMN_LABELS = {
 	columnBestScoreRank: 'Best Athlete Rank'
 };
 const START_LIST_COLUMNS = ['columnStart', 'columnCategory', 'columnBirth', 'columnBodyWeight', 'columnCustom1', 'columnCustom2'];
-
-// the theme that adapts to the screen has its own sizes and columns
-const WITH_OWLCMS_THEME = { theme: OWLCMS_THEMES };
 
 const displayOptions = (columns) => [
 	{
@@ -146,32 +204,3 @@ const displayOptions = (columns) => [
 /** The sizes and the optional columns of the boards of OWLCMS, for the config.js of a scoreboard: see server/owlcms-display-options.js */
 export const DISPLAY_OPTIONS = displayOptions(Object.keys(COLUMN_LABELS));
 export const START_LIST_DISPLAY_OPTIONS = displayOptions(START_LIST_COLUMNS);
-
-/** An option that depends on the style, as in OWLCMS, unless the user chooses */
-const asInOwlcms = (key) => ({
-	key,
-	type: 'select',
-	options: ['auto', 'true', 'false'],
-	choiceLabels: { auto: 'As set in OWLCMS', true: 'Yes', false: 'No' },
-	default: 'auto'
-});
-/** in OWLCMS, the current attempt is not at the top on the public and video displays, and a feature switch shows the decision section on the others */
-const DEPENDING_ON_STYLE = ['showCurrentAttempt', 'showDecisionSection'].map(asInOwlcms);
-
-const instance = (folder, theme, options) => ({ folder, name: LABELS[theme], options: [{ key: 'theme', default: theme, hidden: true }, ...options] });
-
-/**
- * The instances of a scoreboard that does not have the theme that adapts to the screen. The first one has the address of the scoreboard.
- * @param {object[]} [options] what is different in the options of the scoreboard
- */
-export const owlcmsInstances = (options = []) => OWLCMS_THEMES.map((theme) => instance(theme, theme, options));
-
-/** The same for one that had settings before it had themes: the first one keeps them. */
-export const owlcmsInstancesWithSettings = () => owlcmsInstances().map((each, index) => (index === 0 ? { ...each, folder: 'default' } : each));
-
-/**
- * The instances that a scoreboard comes with. The one that adapts to the screen is the first: it has the address and the
- * settings that the scoreboard had before there were themes. The others start as the same scoreboard does in OWLCMS.
- * @param {object[]} [owlcmsOptions] what else is different in OWLCMS for this scoreboard
- */
-export const themeInstances = (owlcmsOptions = []) => [instance('default', 'responsive', []), ...owlcmsInstances([...DEPENDING_ON_STYLE, ...owlcmsOptions])];

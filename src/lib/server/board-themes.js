@@ -15,7 +15,7 @@
  *   for a new version of the boards, such as an LLM, finds there what was changed on purpose.
  * - settings/<plugin>/<instance>/files/ can have a style sheet for that scoreboard only, whatever its theme.
  *
- * One of the themes can be selected for all the scoreboards: see selectedTheme. See docs/plugins/scoreboard-themes.md.
+ * One of the themes can be selected for all the scoreboards: see themeForAll. See docs/plugins/scoreboard-themes.md.
  */
 
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -23,7 +23,7 @@ import { dirname, join } from 'node:path';
 import JSON5 from 'json5';
 import { messageText } from '../message-texts.js';
 import { SHEETS_VERSION } from '../owlcms-board/copied/sheetsVersion.js';
-import { isOwlcmsTheme, OWLCMS_THEMES, PLACES, STYLE_NAMES, STYLE_SUB_INSTANCES } from '../scoreboard-themes.js';
+import { DEFAULT_STYLE, isOwlcmsTheme, OWLCMS_THEMES, PLACES, RESPONSIVE_THEME, STYLE_NAMES } from '../scoreboard-themes.js';
 import { bundledFile } from './bundled-file.js';
 import { themesFolder } from './folders.js';
 import { isFileName } from './plugin-files.js';
@@ -32,10 +32,10 @@ import { assetsFolder } from './theme-assets.js';
 import { themeTexts } from './theme-texts.js';
 
 const [DEFAULT_THEME] = OWLCMS_THEMES;
-/** the names of the styles, which an address can have in the place of a theme, and that of the theme that adapts to the screen */
-const OTHER_NAMES = [...STYLE_NAMES, 'responsive'];
 /** the short names that an address can have for a theme: /rankings?theme=mobile */
-const SHORT_NAMES = new Map([['mobile', 'responsive']]);
+const SHORT_NAMES = new Map([['mobile', RESPONSIVE_THEME]]);
+/** the names that a theme of the user cannot have: those of the styles, which an address can also have after the plugin, and of the theme that adapts to the screen */
+const RESERVED_NAMES = [...STYLE_NAMES, RESPONSIVE_THEME, ...SHORT_NAMES.keys()];
 const ORIGINAL = 'original';
 
 /** What each board of OWLCMS loads, as in its render(); these import others */
@@ -72,10 +72,10 @@ export const usedTheme = (theme) => (isOwlcmsTheme(theme) || customThemes().incl
  * screen. A name that is not that of a theme stays as it is.
  */
 export function themeNamed(asked) {
-	const names = [...userThemes(), ...OWLCMS_THEMES, 'responsive'];
-	if (!asked || names.includes(asked)) return asked;
+	const names = [...userThemes(), ...OWLCMS_THEMES, RESPONSIVE_THEME];
+	if (!asked) return asked;
 	const lower = String(asked).toLowerCase();
-	return names.find((name) => name.toLowerCase() === lower) ?? SHORT_NAMES.get(lower) ?? asked;
+	return SHORT_NAMES.get(lower) ?? names.find((name) => name === asked) ?? names.find((name) => name.toLowerCase() === lower) ?? asked;
 }
 
 const selectionFile = () => join(themesFolder(), 'settings.json5');
@@ -90,36 +90,38 @@ function selection() {
 	}
 }
 
+const canBeSelected = (theme) => theme === RESPONSIVE_THEME || usedTheme(theme) === theme;
+
+/** The theme of the scoreboards with this name, or '' when there is none, such as when its folder was deleted */
+export function existingTheme(name) {
+	const theme = themeNamed(name);
+	return theme && canBeSelected(theme) ? theme : '';
+}
+
 /**
- * The theme that all the scoreboards have at their address without a theme, such as /rankings. It is '' when none is selected, or
- * when its folder was deleted: each scoreboard then has its first one there.
+ * The theme that the user selected for all the scoreboards. It is '' until there is one, or when its folder was deleted: see themeForAll
  */
 export function selectedTheme() {
 	const { theme } = selection();
-	return theme && usedTheme(theme) === theme ? theme : '';
+	return theme && canBeSelected(theme) ? theme : '';
 }
 
-/** The style that goes with it, for the addresses on the cards of the home page. It is '' without a theme for all the scoreboards. */
+/** The theme of all the scoreboards that have none in their address or in their instance: see lookOf in scoreboard-themes.js */
+export const themeForAll = () => selectedTheme() || DEFAULT_THEME;
+
+/** The style of those that have none. The theme that adapts to the screen does not use it. */
 export function selectedStyle() {
 	const { style } = selection();
-	return !selectedTheme() ? '' : STYLE_NAMES.includes(style) ? style : STYLE_SUB_INSTANCES.default;
+	return STYLE_NAMES.includes(style) ? style : DEFAULT_STYLE;
 }
 
-/**
- * The theme and the style that the cards of the home page start with: those selected for all the scoreboards. Until the user selects something, which can be
- * none, it is the theme of OWLCMS. That is only for the cards, which name the theme in the addresses that they open: an address without a
- * theme, such as /rankings, stays as it was before there were themes.
- * @returns {{ theme: string, style: string, isSelected: boolean }}
- */
-export const themeOfCards = () => (existsSync(selectionFile())
-	? { theme: selectedTheme(), style: selectedStyle(), isSelected: true }
-	: { theme: DEFAULT_THEME, style: STYLE_SUB_INSTANCES.default, isSelected: false });
+export const lookForAll = () => ({ theme: themeForAll(), style: selectedStyle() });
 
-/** Select the theme for all the scoreboards, or '' for none, and the style. Without a style, it stays as it is. */
-export function selectTheme(theme, style = selection().style ?? STYLE_SUB_INSTANCES.default) {
-	if ((theme !== '' && usedTheme(theme) !== theme) || !STYLE_NAMES.includes(style)) return { success: false };
+/** Select the theme for all the scoreboards, and the style. Without a style, it stays as it is. */
+export function selectTheme(theme, style = selection().style ?? DEFAULT_STYLE) {
+	if (!canBeSelected(theme) || !STYLE_NAMES.includes(style)) return { success: false };
 	mkdirSync(themesFolder(), { recursive: true });
-	writeFileSync(selectionFile(), `// The theme for all the scoreboards, selected on the home page, empty for none, and the style that the cards open.\n${JSON.stringify({ theme, style }, null, 2)}\n`);
+	writeFileSync(selectionFile(), `// The theme for all the scoreboards, selected on the home page, and the style.\n${JSON.stringify({ theme, style }, null, 2)}\n`);
 	return { success: true };
 }
 
@@ -222,7 +224,7 @@ export function preparedThemesFolder() {
 export function createTheme(typed, theme) {
 	const name = String(typed ?? '').trim();
 	if (!isThemeName(name)) return { success: false, message: messageText('NameNeeded') };
-	const taken = [...themeFolders(), ...OWLCMS_THEMES, ...OTHER_NAMES];
+	const taken = [...themeFolders(), ...OWLCMS_THEMES, ...RESERVED_NAMES];
 	// two names that differ by the case are the same folder on Windows and macOS
 	if (taken.some((other) => other.toLowerCase() === name.toLowerCase())) return { success: false, message: messageText('NameUsed', name) };
 	const source = usedTheme(theme);

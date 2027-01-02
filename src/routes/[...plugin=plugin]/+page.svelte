@@ -3,6 +3,7 @@
 	import { browser } from '$app/environment';
 	import DropinPage from '$lib/components/DropinPage.svelte';
 	import { translations } from '$lib/stores.js';
+	import { isSmallTouchScreen } from '$lib/small-screen.js';
 	import { languageIn } from '$lib/url-language.js';
 	import { subscribeSSE, connectSSE, getClientId, pauseSSEUntilVisible, isNoExpiryEnabled } from '$lib/sse-client.js';
 	import { onMount, onDestroy } from 'svelte';
@@ -11,8 +12,15 @@
 	// Vite transforms this at build time into a map of path -> dynamic import function
 	const pageModules = import.meta.glob('../../plugins/**/page*.svelte');
 	
-	export let data;
-	
+	// what the server sends, and what is used on this screen: the theme can be another one. It is known before the first request for the data, while
+	// the page shows that it is loading, so that the scoreboard is only drawn in the right theme.
+	let received;
+	export { received as data };
+	const onSmallScreen = browser && isSmallTouchScreen();
+	const forThisScreen = (sent) => (onSmallScreen && sent.smallScreenOptions ? { ...sent, options: sent.smallScreenOptions } : sent);
+	let data = forThisScreen(received);
+	$: data = forThisScreen(received);
+
 	let pluginData = null;
 	let pluginError = null;
 	let unsubscribeSSE = null;
@@ -43,7 +51,7 @@
 	
 	// Get language preference from URL parameter or config default or fallback to 'en'
 	$: language = languageIn($page.url.searchParams) || data.options?.language || data.config?.options?.find(o => o.key === 'language')?.default || 'en';
-	$: noExpiry = isNoExpiryEnabled($page.url.searchParams);
+	$: noExpiry = isNoExpiryEnabled($page.url.searchParams, data.options);
 	
 	function buildApiUrl() {
 		const params = new URLSearchParams({ type: data.scoreboardType, lang: language });

@@ -2,7 +2,7 @@
  * What the public sees during a whole session: the start list, a scoreboard, and the medals. Each is a page of its own, shown in
  * a frame. The scoreboards know nothing about it.
  */
-import { STYLE_SUB_INSTANCES } from '../../lib/scoreboard-themes.js';
+import { DEFAULT_INSTANCES, LOOK_OPTIONS } from '../../lib/scoreboard-themes.js';
 
 export default {
 	name: 'Scoreboard with Start List and Medals',
@@ -14,32 +14,31 @@ export default {
 	// the view also depends on the clock of the break
 	refreshOnDecision: true,
 
-	// the style of the three pages. It is for the public when the address says nothing.
-	subInstances: {
-		...STYLE_SUB_INSTANCES, default: 'public', visibleWhen: undefined,
-		inAddress: { ...STYLE_SUB_INSTANCES.inAddress, nogrid: { public: 'false' }, public: {} }
-	},
+	// one instance, as the scoreboards. Its theme and its style are those of the three pages.
+	instances: true,
+	standardInstances: DEFAULT_INSTANCES,
 
 	options: [
+		...LOOK_OPTIONS,
 		{
 			key: 'scoreboardUrl',
 			label: 'Scoreboard',
 			type: 'text',
-			default: '/start-order/owlcms',
-			description: 'Address of the scoreboard: a page of the tracker, or a page of OWLCMS that starts with /displays. The platform is added.'
+			default: '/start-order',
+			description: 'Address of the scoreboard: a page of the tracker, or a page of OWLCMS that starts with /displays. The platform is added, and the theme and the style unless the address has them.'
 		},
 		{
 			key: 'startListUrl',
 			label: 'Start List',
 			type: 'text',
-			default: '/start-list/owlcms',
+			default: '/start-list',
 			description: 'Shown until the introduction is done. If this is empty, the scoreboard stays.'
 		},
 		{
 			key: 'medalsUrl',
 			label: 'Medals',
 			type: 'text',
-			default: '/medals/owlcms',
+			default: '/medals',
 			description: 'Shown during the medal ceremony. If this is empty, the scoreboard stays.'
 		},
 		{

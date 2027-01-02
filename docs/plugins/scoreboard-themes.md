@@ -1,38 +1,41 @@
 # Changing the Theme of a Scoreboard
 
-You can have a scoreboard with your own colors, sizes and layout, without writing a plugin. This works for the **OWLCMS** theme of the
-Standard Scoreboard, Lifting Order, Rankings, Multiple Age Groups, Start List, Medals and Attempt Board.
+The Standard Scoreboard, Lifting Order, Rankings, Multiple Age Groups, Start List, Medals and Attempt Board, and the page that has the scoreboard with the start list and the medals, come with two themes:
+
+- **OWLCMS** is the same as in OWLCMS. You can start from it to have your own colors, sizes and layout, without writing a plugin.
+- **Mobile-Responsive** adapts to the size of the screen, for the phones and the small tablets. Its Attempt Board is the one of OWLCMS, in the colors of the other Mobile-Responsive scoreboards.
+
+You select one theme and one style for all the scoreboards, on the home page. A scoreboard can also have its own: see [Which theme and style a page has](#which-theme-and-style-a-page-has).
 
 ## The styles
 
-A theme has the four styles of OWLCMS. The address of the page has the style:
+A theme has the four styles of OWLCMS:
 
-| Style | Address | |
+| Style | In the address | |
 |---|---|---|
-| **No Grid** | `/rankings` | for the warmup area |
-| **Grid** | `/rankings?grid=true` | the same, with lines and other colors |
-| **Public** | `/rankings?public=true` | for the screens of the room |
-| **Transparent** | `/rankings?video=true` | for the video stream: what is behind the scoreboard is seen in OBS |
+| **No Grid** | `style=nogrid` | for the warmup area |
+| **Grid** | `style=grid` or `grid=true` | the same, with lines and other colors |
+| **Public** | `style=public` or `public=true` | for the screens of the room |
+| **Transparent** | `style=transparent` or `video=true` | for the video stream: what is behind the scoreboard is seen in OBS |
 
-To choose it on the home page, use the list under the theme, on the card of the scoreboard. The buttons that open the page then have it in their address. The browser remembers the choice, as for the theme.
-It has no effect on the pages that are already open, nor on the other addresses: one without a style is always No Grid.
+The second address is the one that OWLCMS uses. Both work.
 
-- This works for the scoreboards, the medals, the start list and the attempt board. The settings are the same in the four styles.
-- If an address has more than one, `video=true` is used first, then `public=true`.
-- **Scoreboard with Start List and Medals** has the same choice, for its three pages. It starts with Public.
-- **Mobile-Responsive** has no styles: with one in its address, the page has the OWLCMS theme.
-- As in OWLCMS, the current attempt is at the top with No Grid and Grid only, and the decision section is for Public and Transparent. The settings of each theme can change this.
+- This works for the scoreboards, the medals, the start list and the attempt board.
+- If an address has more than one, `style` is used first, then `video=true`, then `public=true`.
+- **Scoreboard with Start List and Medals** gives its theme and its style to its three pages.
+- **Mobile-Responsive** has no styles: with one in its address, the page has the theme selected for all the scoreboards, or OWLCMS.
+- As in OWLCMS, the current attempt is at the top with No Grid and Grid only, and the decision section is for Public and Transparent. The settings of each scoreboard can change this.
 
 ## Sizes and columns
 
-The size of the text, the width of the teams and the columns do not need a copy. They are in the settings of each theme, on the home page:
+The size of the text, the width of the teams and the columns do not need a copy. They are in the settings of each scoreboard, on the home page:
 
 - **Font Size** and **Team Column Width**: if empty, they are those of the theme. In the address of the page, they can also have the names used by OWLCMS: `?em=1.2&tw=8`.
 - **Abbreviated First Name**: a name of 45 characters or more has the initials of the first names.
 - The **Columns** tab shows or hides each of the optional columns. **As in the theme** leaves it to OWLCMS and to the style sheets. On a screen held upright, **Show** has no effect on
   most columns, because the theme chooses those that there is room for.
 
-The settings also work with a theme of your own, and win over its style sheets.
+The settings are the same in all the themes and styles, and win over the style sheets. To have others in another room, see [Different settings in another room](#different-settings-in-another-room).
 
 ## Make a theme
 
@@ -50,37 +53,12 @@ A theme is a folder that all the scoreboards share, as in OWLCMS. Yours are in `
 1. On the home page, open the **Standard Scoreboards** section. At the top, choose **New Theme**.
 2. Type a name, such as *Blue*, and select the theme to start from, such as **OWLCMS**.
 
-*Blue* is now in the list of each scoreboard and of the attempt board, after the themes that come with Tracker, with the same four styles. Its addresses are `/rankings/blue`, `/medals/blue` and so on. Each
-scoreboard has its own settings for it.
+*Blue* is now in the lists of themes, with the same four styles. Select it in **Theme for all the scoreboards** to use it everywhere, or name it in an address: `/rankings?theme=blue`.
 
 The new theme is a complete copy. What you change in `settings/themes/Blue/` changes all the scoreboards that have this theme. An open page uses the changes at its next update.
 
 **Open Themes Directory**, next to **New Theme**, opens `settings/themes/`. It is only there when the browser is on the computer of Tracker. A folder that you add is a
 theme as soon as the home page is opened again.
-
-To have the same theme everywhere, select it in **Theme for all the scoreboards**, next to **New Theme**, then choose **Apply**. With **None**, each scoreboard
-has the first theme of its list, which is **Mobile-Responsive** for those that have it.
-
-Until you choose **Apply** for the first time, the cards start with **OWLCMS**, and `/rankings`, `/lifting-order` and `/start-order` are Mobile-Responsive, as in Tracker 4.0. A card always opens the
-theme and the style that it shows. Once you choose **Apply**:
-
-- The addresses without a theme, such as `/rankings` and `/medals`, open this theme, with the settings that you saved for it.
-- So does **Scoreboard with Start List and Medals**, unless you changed its addresses.
-- All the cards then have this theme, and the style selected next to it. You can still choose others on a card. For example, select **OWLCMS** and **Grid** to have the grid on all the cards.
-- The other addresses, such as `/rankings/owlcms`, do not change. The Mobile-Responsive rankings are at `/rankings/default`.
-- A page that is already open has the new theme once it is loaded again.
-
-An address can also name the theme, whatever theme is selected for all the scoreboards. Capitals do not matter:
-
-| Address | Theme |
-|---|---|
-| `/rankings?theme=mobile` | Mobile-Responsive, for the scoreboards that have it. It has no styles. |
-| `/rankings?theme=owlcms` | OWLCMS |
-| `/rankings?theme=blue&public=true` | your theme *Blue*, in the style Public |
-
-Give the addresses without a theme to the screens: the next competition then only needs another theme selected.
-
-To have other settings with the same theme, such as other columns in another room, use **Copy As New** in the settings of the scoreboard. The copy has its own name and address.
 
 For example, for a dark blue background in the room, change this line at the top of `css-public/colors.css`:
 
@@ -100,7 +78,47 @@ For a picture behind the scoreboards, add this at the end of `css-public/results
 - The colors that are only for the competition are usually in `css-public` and `css-video`, so that the warmup area stays plain. If you want them there too, put them in `css`, or in `css-grid` for the grid.
 - If a theme lacks a style sheet, the one of OWLCMS is used, and the home page says which one is missing.
 
-To delete a theme, delete its folder. It is then no longer in the lists. The settings that you saved for it stay, and are shown in the **OWLCMS** theme until you delete them.
+To delete a theme, delete its folder. It is then no longer in the lists, and the scoreboards that had it have the one selected for all the scoreboards, or OWLCMS.
+
+### Which theme and style a page has
+
+The first of these that there is:
+
+| | Theme | Style |
+|---|---|---|
+| 1 | in the address: `/rankings?theme=blue` | in the address: `/rankings?style=public` |
+| 2 | in the settings of the scoreboard | in the settings of the scoreboard |
+| 3 | on a phone or a small tablet, Mobile-Responsive | |
+| 4 | the one selected for all the scoreboards, which is OWLCMS at the start | the one selected for all the scoreboards, which is No Grid at the start |
+
+- **For all the scoreboards.** At the top of the **Standard Scoreboards** section, select the theme and the style, then choose **Apply**. The addresses without a theme or a style, such as `/rankings` and `/medals`, then have them. Give these addresses to
+  the screens: the next competition then only needs another selection. A page that is already open changes once it is loaded again.
+- **For one scoreboard.** In its settings, **Theme** and **Style** are empty: it follows the selection for all. Select one and save, and it stays, whatever is selected for all the scoreboards.
+- **In the address.** What an address says always wins. Capitals do not matter in the name of the theme, and `theme=mobile` is Mobile-Responsive. An address with a style never has Mobile-Responsive on a phone, which has no styles, unless it also says
+  `theme=mobile`.
+- **On the home page,** the card says which theme and style its scoreboard has, as in *Default (Blue, Public)*. Its buttons open an address that has the two: you get what the card shows, and the address always shows the same.
+
+The phones and the small tablets are the devices that are used by touch and have a screen smaller than that of a laptop, 1366 x 768, as their browser reports it. All the iPads are, except those of 13 inches. The
+computers, the televisions and OBS never are, whatever their size. The page checks this while it shows that it is loading, and only to choose the theme: the style sheets of all the themes adapt to the size of the window.
+
+**After an update from Tracker 4.0**, `/rankings`, `/lifting-order` and `/start-order` have the OWLCMS theme on the large screens. To have the scoreboards of 4.0 on all the screens, with the settings that you saved, select
+**Mobile-Responsive** for all the scoreboards, or use `/rankings?theme=mobile`.
+
+### Different settings in another room
+
+Each scoreboard has one set of settings, **Default**. For an exception, such as the warmup area or the main hall, choose **+** on the card, or **Copy As New** in the settings to start from those on the screen. The new settings are for that scoreboard only, and have their own name and address, such as `/rankings/warmup`.
+They can have other columns, and their own theme and style:
+
+| In the list of the card | Theme | Style |
+|---|---|---|
+| Default (Blue, Public) | empty: selected for all the scoreboards | empty: selected for all the scoreboards |
+| Warmup (Blue, No Grid) | empty | **No Grid** |
+| Main Hall (Gold, Public) | **Gold** | empty |
+
+### Pages that nobody touches
+
+To save the battery of the phones and the work of Tracker, a page stops being updated when it is hidden or when nobody has used it for a long time. With `noExpiry=true` in its address, such as
+`/rankings?noExpiry=true`, it never stops. Use it for the screens of the room. The pages for the video stream, which have the style Transparent, never stop.
 
 ### A grid in the room
 
@@ -182,7 +200,7 @@ Then look at the page, and ask for one change at a time. A screenshot helps.
 - The board is inside a shadow root: a style sheet of the page, or of the browser, has no effect on it. These files are the only way.
 - A style sheet can hide, move or restyle what is on the board. It cannot add content. For this, [make a plugin](ai-agents.md#starting-from-a-standard-plugin).
 - The decision lights have a style sheet of their own, which is the same for all the scoreboards.
-- **Mobile-Responsive** has no such files, and a theme cannot start from it.
+- **Mobile-Responsive** has no such files, and a theme cannot start from it. This is also so for its Attempt Board, which has the style sheets of OWLCMS and other colors.
 
 ## Another computer
 

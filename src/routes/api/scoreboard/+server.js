@@ -92,7 +92,7 @@ export async function GET({ url, request }) {
 		await scoreboardRegistry.initialize();
 
 		// Extract parameters
-		const type = scoreboardRegistry.pageType(url.searchParams.get('type') || 'lifting-order', url.searchParams.get('theme'));
+		const type = scoreboardRegistry.pageType(url.searchParams.get('type') || 'lifting-order');
 		const fopName = url.searchParams.get('fop');
 
 		// Check if FOP is required for this scoreboard type
@@ -113,7 +113,8 @@ export async function GET({ url, request }) {
 			scoreboard,
 			url,
 			reservedKeys: new Set(['type', 'fop', 'clientId', 'noExpiry']),
-			registry: scoreboardRegistry
+			registry: scoreboardRegistry,
+			forPage: true
 		});
 
 		if (scoreboard?.config?.category === 'documents') {

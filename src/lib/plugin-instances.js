@@ -1,23 +1,16 @@
 /** For the home page: the instances of the plugins that can have several, each with its own settings (config.instances). */
 
-import { isOptionVisible } from './option-visibility.js';
-
-/** the instances of a card: those that come with the plugin, in its order, those of the themes of the user, then those that the user made, by name */
+/** the instances of a card: those that come with the plugin, in its order, then those that the user made, by name */
 export function instancesOf(scoreboards, card) {
 	return scoreboards.filter((scoreboard) => scoreboard.instanceOf === card.type)
 		.sort((a, b) => (a.standardInstance || Number.MAX_VALUE) - (b.standardInstance || Number.MAX_VALUE) || a.instanceName.localeCompare(b.instanceName, undefined, { numeric: true }));
 }
 
-/** the one chosen on the card, or else the one that the card starts with, or the first one; null when there is none */
+/** the one chosen on the card, or else the first one; null when there is none */
 export function chosenInstance(scoreboards, card, chosen) {
 	const instances = instancesOf(scoreboards, card);
-	const find = (type) => instances.find((instance) => instance.type === type);
-	return find(chosen[card.type]) || find(card.mainInstance) || instances[0] || null;
+	return instances.find(({ type }) => type === chosen[card.type]) || instances[0] || null;
 }
-
-/** what was chosen on the cards, without the scoreboards: another theme was selected for all of them */
-export const withoutScoreboards = (scoreboards, chosen) => Object.fromEntries(Object.entries(chosen)
-	.filter(([type]) => !scoreboards.find((card) => card.type === type)?.mainInstance));
 
 /**
  * The name suggested for a copy of an instance: Copy of Grid, then Copy (2) of Grid when there is already one. The copy of a
@@ -101,30 +94,6 @@ export function unsavedChoices(options = [], values = {}, saved = {}) {
 	return Object.fromEntries(options.filter((option) => option.type !== 'password' && option.key in values && hasUnsavedChanges([option], values, saved))
 		.map(({ key }) => [key, values[key]]));
 }
-
-/**
- * The sections of the home page whose instances are shared by all the cards. Only the scoreboards: their instances are the themes, which
- * New Theme creates for all of them. In the other sections, the instances of a card are its own.
- */
-const SHARED_INSTANCES_SECTIONS = ['standard'];
-
-/** Whether the card has the + button. Where the instances are shared, only a card that has none yet does: there is no other way to make one. */
-export const canAddInstance = (card, scoreboard) => !scoreboard || !SHARED_INSTANCES_SECTIONS.includes(card.category);
-
-/**
- * The sub-instances of a plugin (config.subInstances), or null when it has none with these values of its options. For a scoreboard, an
- * instance is a theme, and a sub-instance is a style. They share the settings of the instance, and each is only parameters in its address.
- */
-export const subInstancesOf = (scoreboard, values) => {
-	const subInstances = scoreboard?.config?.subInstances;
-	return subInstances && isOptionVisible(subInstances, values) ? subInstances : null;
-};
-
-/**
- * The sub-instance that a card opens: the one chosen there, or else the one for all the cards that have the same choice, or the default.
- * @param {Record<string, string>} [forAll] by key, such as { style: 'public' }
- */
-export const chosenSubInstance = (subInstances, chosen, forAll = {}) => [chosen, forAll[subInstances.key]].find((name) => subInstances.options.includes(name)) || subInstances.default;
 
 /** Whether a value is given to the server. An empty text, choice, password or optional number is one: it replaces what is saved. */
 export function isSent(option, value) {

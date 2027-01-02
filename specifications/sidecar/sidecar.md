@@ -166,8 +166,8 @@ The user does not see the template on the home page.
 - A plugin declares `instances: true` in its `config.js`. The addresses are `/<plugin>/<instance>`, such as
   `/credentials/<competition>`. The plugin itself has no page. Two plugins can have instances with the same name. OBS declares
   `instances: 'OBS'` because its code is in a subfolder, and its addresses start with the name of its folder.
-- The seven scoreboards that have themes also declare `instances: true`. They come with an instance for each standard theme
-  (`standardInstances`), then one for each theme of the user (`theme-instances.js`). The user does not delete them. See [Themes](#themes).
+- The scoreboards that have themes also declare `instances: true`. Each comes with one instance, `default` (`standardInstances`), which the user does not delete. The others are exceptions that the user makes with **+** or **Copy As New**, each for one
+  scoreboard. The themes are not instances. See [Themes](#themes).
 - The other plugins have a single instance, in `settings/<plugin>/default/`. It is made when something is saved or uploaded, or from the
   `template/` folder of the plugin when there is one. The user does not see the word `default`.
 - An instance has no code, only settings and files. The folders are read again when the home page or a page is opened, so an
@@ -202,12 +202,10 @@ owlcms stays as delivered: the customization is done in Tracker. What owlcms has
 | logos, backgrounds and videos of a theme | `settings/themes/<name>/assets/` |
 | a style sheet for one scoreboard only | `files/` of its instance |
 
-- **Four styles.** A theme has the four styles of owlcms, because they share the logos and the pictures. Only the address selects them:
-  `css/` (No Grid) without a parameter, `css-grid/` with `grid=true`, `css-public/` with `public=true`, `css-video/` (Transparent) with `video=true`. If there are several, the last one of this list wins.
+- **Four styles.** A theme has the four styles of owlcms, because they share the logos and the pictures:
+  `css/` (No Grid), `css-grid/`, `css-public/` and `css-video/` (Transparent). In an address, they are `style=nogrid`, `grid`, `public` and `transparent`, or `grid=true`, `public=true` and `video=true` as in owlcms.
   The settings of the instance are the same for the four.
   - The standard theme has the same four folders, which are the styles `nogrid`, `grid`, `public` and `transparent` of owlcms.
-  - **The choice on the home page is only for the address that it opens.** The style chosen on a card, which the browser remembers as it does for the theme, and the style for all the scoreboards never change a page that is open,
-    nor an address that has no style. Applying a theme and a style to all the scoreboards replaces what was chosen on the cards. Stream Control writes the style in its own addresses.
   - As in owlcms, `css-grid/` imports `css/`. People who want a grid in the room copy it over `css-public/`.
   - *TV is a simple override:* the style sheets of `css-video/` import those of `css-public/`, and remove the background.
   - *TV is a different design*, such as a frame: they do not import them.
@@ -217,7 +215,7 @@ owlcms stays as delivered: the customization is done in Tracker. What owlcms has
   the running Tracker in `/owlcms-board/`. The home page says when `original/` is no longer the standard theme of this version.
 - **Order.** The file of the instance is used first, except for the video stream, then that of the theme.
 - **Addresses.** `/local/css/<name>/<folder>/` and `/local/css/<name>/assets/`, the same as on the disk. `/rankings/nogrid`, `/rankings/grid`, `/rankings/public` and `/rankings/transparent`, named after the styles of owlcms, are
-  redirected to the standard theme with the style.
+  redirected to `/rankings?style=nogrid` and so on, and `/rankings/<theme>` to `/rankings?theme=<theme>`, when there is no instance with this name.
 - **Assets** have the same names in all the themes, such as `logoLeft` and `background`, so that other plugins can use them. `logoLeft`, `logoRight` and
   `logoFooter` are the logos of owlcms when the theme has none.
 - **Title font.** `bigtitle.css`, in `css-public/` and `css-video/`, is loaded by the page, because browsers ignore the fonts of a shadow root. Its font files are in `assets/`. owlcms has it in `local/fonts/`.
@@ -225,16 +223,18 @@ owlcms stays as delivered: the customization is done in Tracker. What owlcms has
   theme, then those of the competition, and its uploads go in the theme. Its scoreboards are those of Tracker in this theme, or else in the theme for all the scoreboards; without a
   theme, those of owlcms. The room TV has the style Public, and the streams and the LED wall the style Transparent. The plugin gets the folder from `assetsFolderOf(theme)` in `$lib/server/theme-assets.js`.
 - **Theme or settings.** The colors, pictures and layout are in the theme. The columns, the sizes, the leaders and the records are settings of each instance, and win over the theme.
-- **In the lists.** Each folder of `settings/themes/` that has one of the folders for style sheets is listed for the seven scoreboards, such as `/rankings/blue` for *Blue*. An instance that the user made
-  with the name of the theme is used for it; if it has another theme, it stays as it is, and the theme is not listed for that scoreboard.
-- **Copy As New** copies the settings of a scoreboard. The copy has the same theme.
-- **Theme for all the scoreboards** is in `settings/themes/settings.json5`. The address of a scoreboard without a theme, such as `/rankings`, is then that of its instance for this theme,
-  with its saved settings (`pageType` in the registry). Without it, or with None, this address is that of the first instance: an update does not change what `/rankings` shows.
-  Without the file, the cards start with OWLCMS (`themeOfCards`). What you see is what you get: a card opens an address that has the theme and the style that it shows. The addresses with a theme do not change.
-  `/rankings?theme=blue` is the instance of this theme: Stream Control names the theme of the competition in this way.
-- **New Theme**, at the bottom of the Standard Scoreboards section, makes a theme. **Open Themes Directory** opens `settings/themes/`. It is only shown when the browser is on the computer of Tracker:
+- **The look and the instances are separate.** The look is a theme and a style, which all the scoreboards share. An instance has the options of one scoreboard. Its **Theme** and **Style** options are empty when they follow the selection for
+  all the scoreboards, and are otherwise pinned by **Save** or **Copy As New**. One function decides, `lookOf` in `$lib/scoreboard-themes.js`, for the pages and for the cards: what the address asks for, then what is pinned, then Mobile-Responsive on
+  a phone or a small tablet, then what is selected for all the scoreboards, in `settings/themes/settings.json5`, then OWLCMS and No Grid. What is saved is never the result (`forPage` in `buildOptions`).
+- **What you see is what you get.** A card shows the theme and the style that its instance has, and opens an address that has both. An address without them follows the selection.
+- **Phones and small tablets.** Only the browser knows the size of the screen, and most iPads say that they are Macs: the server sends the options for both (`smallScreenOptions`), and the page chooses while it shows that it is loading
+  (`isSmallTouchScreen` in `$lib/small-screen.js`).
+- **Mobile-Responsive on all the cards.** The medals and the start list use the rows of the boards of owlcms, in components of Tracker. The attempt board is the one of owlcms in other colors, so that the scoreboards
+  are consistent on a phone.
+- **Stream Control** names the theme of the competition and the style in its addresses, such as `/rankings?theme=blue&video=true`.
+- **New Theme**, at the top of the Standard Scoreboards section, makes a theme. **Open Themes Directory** opens `settings/themes/`. It is only shown when the browser is on the computer of Tracker:
   elsewhere the folder cannot be opened.
-- Since they are in `settings/`, the themes are kept on updates and included in zips. **Download** of an instance includes its theme.
+- Since they are in `settings/`, the themes are kept on updates and included in zips. **Download** of an instance includes the theme that it has.
 
 `docs/plugins/scoreboard-themes.md` describes how to make one. What remains is in the [open points](#open-points).
 

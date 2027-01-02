@@ -69,6 +69,7 @@ export const HOME_TEXTS = {
 	// the themes, at the bottom of the standard scoreboards
 	'Tracker.Home.ThemeForAll': 'Theme for all the scoreboards',
 	'Tracker.Home.ThemeForAll.help': 'Set all scoreboards to use the selected theme and style; each can then override the selection.',
+	'Tracker.Home.ThemeForAll.phones': 'Phones and small tablets start with Mobile-Responsive.',
 	'Tracker.Option.style': 'Style',
 	'Tracker.Option.action.createTheme': 'New Theme',
 	'Tracker.Option.action.createTheme.prompt': 'Name of the new theme:',

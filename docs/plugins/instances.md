@@ -40,62 +40,32 @@ each. There are now two pages, two layouts, and one plugin.
 
 ## Instances that come with the plugin
 
-A plugin with `instances: true` can have some that are ready to use, listed in `standardInstances`. The standard scoreboards have one for each of their
-themes:
+A plugin with `instances: true` can have some that are ready to use, listed in `standardInstances`. For example, for a plugin that has its pages in two sizes:
 
 ```javascript
 instances: true,
 standardInstances: [
-  { folder: 'default', name: 'Mobile-Responsive' },
-  { folder: 'owlcms', name: 'OWLCMS', options: [{ key: 'theme', default: 'owlcms', hidden: true }] }
+  { folder: 'default', name: 'Default' },
+  { folder: 'large', name: 'Large', options: [{ key: 'fontSize', default: 80 }] }
 ],
 options: [
-  { key: 'theme', label: 'Theme', type: 'select', options: ['responsive', 'owlcms'], default: 'responsive' }
+  { key: 'fontSize', label: 'Font Size', type: 'number', default: 50 }
 ]
 ```
 
 | Key | |
 |---|---|
-| `folder` | the end of its address, as in `/rankings/owlcms`, and the name of its settings folder |
+| `folder` | the end of its address, as in `/clock/large`, and the name of its settings folder |
 | `name` | its name in the list, in English |
-| `options` | what is different for it in the options of the plugin. Here, its theme is not in the dialog. |
+| `options` | what is different for it in the options of the plugin. With `hidden: true`, an option is not in the dialog. |
 
 - They are first in the list, in this order. The user can change their settings and copy them, but not delete them, nor use their folder for another one.
 - A copy starts with the same values.
-- The address of the plugin is that of the first one: `/rankings` is `/rankings/default`, unless a [theme is selected for all the scoreboards](scoreboard-themes.md#make-a-theme). With `default` as its `folder`, a plugin that had no instances
-  keeps its address and its saved settings.
+- The address of the plugin is that of the one with `default` as its `folder`, or else of the first one. With this folder, a plugin that had no instances keeps its address and its saved settings.
 - The settings folder is created when something is saved.
-- The standard scoreboards also have one for each theme that the user makes, after these. See [Changing the theme of a scoreboard](scoreboard-themes.md).
 
-## Sub-instances
-
-An instance can be shown in several ways with the same settings. Each of them is a **sub-instance**. In the standard scoreboards, **an instance is a theme, and a sub-instance is a style**: No Grid, Grid, Public
-or Transparent. The user sees the words *theme* and *style*.
-
-| | Instance | Sub-instance |
-|---|---|---|
-| For a scoreboard, it is | a theme, such as OWLCMS | a style, such as Public |
-| Settings and files | its own | those of the instance |
-| Address | its own: `/rankings/owlcms` | parameters: `/rankings/owlcms?public=true` |
-| Made by | the plugin or the user | the plugin |
-
-The card has a second list, under that of the instances. A plugin declares the choices in `subInstances`, in the same way as an option that has a list:
-
-```javascript
-subInstances: {
-  key: 'style',
-  label: 'Style',
-  options: ['nogrid', 'public'],
-  choiceLabels: { nogrid: 'No Grid', public: 'Public' },
-  default: 'nogrid',
-  inAddress: { nogrid: {}, public: { public: 'true' } }
-}
-```
-
-- `inAddress` has the parameters of each choice. The plugin gets them in its options, as for any parameter: `options.public` is `true`.
-- `visibleWhen` can hide the list for some values of the options, as for an option.
-- The choice is not saved in the settings. The browser remembers it, and it only changes the address that the card and the dialog open.
-- A plugin without `instances: true` can have sub-instances too.
+The standard scoreboards come with a single one, **Default**. The user makes the others, which are exceptions such as *Warmup*, with **+** or **Copy As New**. Their themes and styles are not instances: all the scoreboards share them, and an instance can have its own in its
+settings. The **Theme** and **Style** options are empty to follow the selection for all the scoreboards. See [Which theme and style a page has](scoreboard-themes.md#which-theme-and-style-a-page-has).
 
 ## Settings of each platform
 
@@ -122,8 +92,7 @@ SELECT PLATFORM
 
 With `instances: true`, the list of the instances, a cogwheel and **+** are in the place of the **Settings** button.
 
-In the **Standard Scoreboards** section (`category: 'standard'`), the cards share their instances, which are the themes: **New Theme** makes one for all of them, and a card has no **+** once it has an instance.
-**Copy As New**, in the settings, makes one for that card only. In the other sections, the instances of a card are its own.
+The instances of a card are always its own.
 
 - **An option is in one dialog only**: in that of the platforms if it is `perPlatform`, and in the shared one if not.
 - **The page has nothing to do.** `options` has the values for the platform of the page.

@@ -21,9 +21,8 @@
  */
 
 import { messageText } from '../message-texts.js';
-import { customThemes, filesOfTheme, missingSheets, selectedTheme, themeNamed, themeOptionOf } from './board-themes.js';
-import { themeInstancesOf } from './theme-instances.js';
-import { OWLCMS_THEMES, STYLE_NAMES, STYLE_SUB_INSTANCES } from '../scoreboard-themes.js';
+import { customThemes, existingTheme, filesOfTheme, missingSheets, themeForAll, themeOptionOf } from './board-themes.js';
+import { STYLE_NAMES } from '../scoreboard-themes.js';
 import { bumpCacheEpoch } from './cache-epoch.js';
 import { competitionHub } from './competition-hub.js';
 import { userPluginPath } from './folders.js';
@@ -434,13 +433,7 @@ class ScoreboardRegistry {
 		const present = new Set();
 		for (const core of this.getAllScoreboards().filter(({ config }) => config?.instances)) {
 			const plugin = instancesNameOf(core);
-			const themes = themeInstancesOf(plugin, core.config);
-			for (const { theme, message } of themes.refused) {
-				const problem = { plugin: `settings/themes/${theme}`, message };
-				// the same for all the scoreboards
-				if (!this.refusedInstances.some((other) => other.plugin === problem.plugin)) this.refusedInstances.push(problem);
-			}
-			const declared = [...standardInstancesOf(core), ...themes.instances];
+			const declared = standardInstancesOf(core);
 			for (const { folderName, folder, name, signature, error, standard } of listInstances(plugin, declared)) {
 				const type = `${plugin}/${folderName}`;
 				if (error) {
@@ -456,7 +449,7 @@ class ScoreboardRegistry {
 					helpersModule: null,
 					configModule: { default: {
 						name: `${name} - ${core.config.name}`, instanceOf: core.type, instanceName: name, delegateTo: core.pluginPath,
-						...(standard ? { standardInstance: declared.indexOf(standard) + 1, ofTheme: Boolean(standard.ofTheme), options: standard.options } : {})
+						...(standard ? { standardInstance: declared.indexOf(standard) + 1, options: standard.options } : {})
 					} }
 				});
 				this.instanceSignatures.set(type, signature);
@@ -504,7 +497,7 @@ class ScoreboardRegistry {
 	async deleteInstance(type) {
 		const source = this.instanceAt(type);
 		if (!source) return { success: false, message: `${type} is not an instance` };
-		if (source.config.standardInstance) return { success: false, message: `${type} comes with ${source.config.ofTheme ? 'its theme' : 'the plugin'} and cannot be deleted` };
+		if (source.config.standardInstance) return { success: false, message: `${type} comes with the plugin and cannot be deleted` };
 		const result = deleteInstance(source.instance);
 		if (result.success) await this.refreshDropins();
 		return result;
@@ -515,8 +508,9 @@ class ScoreboardRegistry {
 		const source = this.instanceAt(type);
 		if (!source) return { success: false, message: `${type} is not an instance` };
 		const { instance } = source;
-		// the theme of the user that it has, which the other tracker does not have
-		const theme = themeOptionOf(source.config.options)?.default;
+		// the theme of the user that it is shown in, which the other tracker does not have
+		const themeOption = themeOptionOf(source.config.options);
+		const theme = themeOption?.default || (themeOption?.customThemes ? themeForAll() : '');
 		const themeFiles = filesOfTheme(theme).map(({ name, content }) => ({ name: `themes/${theme}/${name}`, content }));
 		return {
 			success: true, binary: true, buffer: instanceZip(instance, source.config.options, themeFiles).toString('base64'), contentType: 'application/zip',
@@ -526,34 +520,31 @@ class ScoreboardRegistry {
 
 	/** the folder names that a new instance cannot have, whether or not something was saved there */
 	reservedNames(core) {
-		return [...standardInstancesOf(core), ...themeInstancesOf(instancesNameOf(core), core.config).instances].map(({ folder }) => folder);
+		return standardInstancesOf(core).map(({ folder }) => folder);
 	}
 
 	/**
 	 * The plugin or the instance whose page is at an address. The address of a core that comes with instances of its own is
-	 * that of the first one: /start-order is /start-order/default. When a theme is selected for all the scoreboards, it is that of
-	 * the one that comes with the core for this theme, with its saved settings. The address can also name the theme: /start-order?theme=blue
-	 * @param {string} type
-	 * @param {string} [asked] the theme in the address
+	 * that of the one in the folder `default`, or else of the first one: /start-order is /start-order/default.
 	 */
-	pageType(type, asked = '') {
+	pageType(type) {
 		const scoreboard = this.scoreboards.get(type);
-		const [first] = isCore(scoreboard?.config) ? standardInstancesOf(scoreboard) : [];
-		if (!first) return type;
-		const ofTheme = (theme) => theme && this.getAllScoreboards().find(({ isSubPage, config }) => !isSubPage && config.instanceOf === scoreboard.type
-			&& config.standardInstance && themeOptionOf(config.options)?.default === theme);
-		const inTheme = ofTheme(themeNamed(asked)) || ofTheme(selectedTheme());
-		return inTheme ? inTheme.type : `${instancesNameOf(scoreboard)}/${first.folder}`;
+		const standard = isCore(scoreboard?.config) ? standardInstancesOf(scoreboard) : [];
+		const first = standard.find(({ folder }) => folder === 'default') || standard[0];
+		return first ? `${instancesNameOf(scoreboard)}/${first.folder}` : type;
 	}
 
 	/**
-	 * The address for one that has the name of a style of OWLCMS in the place of a theme: /rankings/grid is /rankings/owlcms?grid=true
+	 * The address for one that has the name of a theme or of a style in the place of an instance: /rankings/owlcms is /rankings?theme=owlcms, and
+	 * /rankings/grid is /rankings?style=grid
 	 * @returns {{ type: string, parameters: Record<string, string> } | null}
 	 */
-	styleAddress(type) {
-		const [, core, style] = /^(.+)\/([^/]+)$/.exec(type) || [];
-		if (!STYLE_NAMES.includes(style) || this.scoreboards.has(type) || !themeOptionOf(this.scoreboards.get(core)?.config?.options ?? [])) return null;
-		return { type: this.pageType(core, OWLCMS_THEMES[0]), parameters: STYLE_SUB_INSTANCES.inAddress[style] };
+	lookAddress(type) {
+		const [, core, name] = /^(.+)\/([^/]+)$/.exec(type) || [];
+		if (this.scoreboards.has(type) || !this.scoreboards.get(core)?.config?.options?.some?.((option) => option.customThemes)) return null;
+		if (STYLE_NAMES.includes(name)) return { type: core, parameters: { style: name } };
+		const theme = existingTheme(name);
+		return theme ? { type: core, parameters: { theme } } : null;
 	}
 
 	instanceAt(type) {

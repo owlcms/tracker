@@ -44,45 +44,100 @@ const sendThemes = async (values, { address = '127.0.0.1', headers = {} } = {}) 
 	const answer = await POST({ request, getClientAddress: () => address });
 	return { status: answer.status, ...(await answer.json()) };
 };
+// the page at an address: what it is drawn with, or where it sends
+const open = async (address) => {
+	const { load } = await import('../src/routes/[...plugin=plugin]/+page.server.js');
+	const url = new URL(address, 'http://tracker.test');
+	return load({ params: { plugin: url.pathname.slice(1) }, url }).catch(({ status, location }) => ({ status, location }));
+};
+const home = async () => {
+	const { load } = await import('../src/routes/+page.server.js');
+	const url = new URL('http://tracker.test/');
+	return load({ url, cookies: { get: () => undefined }, request: new Request(url), getClientAddress: () => '127.0.0.1' });
+};
+/** the theme and the style of a page, on a large and on a small screen */
+const looksAt = async (address) => {
+	const { options, smallScreenOptions = options } = await open(address);
+	return [options, smallScreenOptions].map(({ theme, style }) => [theme, style].filter(Boolean).join('/'));
+};
+const PLUGINS = ['start-order', 'lifting-order', 'rankings', 'multi-age-groups', 'start-list', 'medals', 'attempt-board', 'session-views'];
 const option = (type, key) => registry.getScoreboard(type).config.options.find((candidate) => candidate.key === key);
 
 describe('the instances that come with a plugin', () => {
-	it('are there without any settings, for each of the standard scoreboards', () => {
-		for (const plugin of ['start-order', 'lifting-order', 'rankings', 'multi-age-groups']) {
-			expect(['default', 'owlcms'].map((name) => option(`${plugin}/${name}`, 'theme').default)).toEqual(['responsive', 'owlcms']);
-			for (const key of ['showCurrentAttempt', 'showDecisionSection']) expect(option(`${plugin}/owlcms`, key)).toMatchObject({ type: 'select', default: 'auto' });
-			for (const style of ['nogrid', 'grid', 'public', 'transparent']) expect(registry.getScoreboard(`${plugin}/${style}`)).toBeUndefined();
+	it('are there without any settings: one for each of the standard scoreboards, with nothing pinned', () => {
+		for (const plugin of PLUGINS) {
+			expect([...registry.scoreboards.values()].filter(({ config }) => config.instanceOf === plugin).map(({ type }) => type)).toEqual([`${plugin}/default`]);
+			for (const key of ['theme', 'style']) expect(option(`${plugin}/default`, key)).toMatchObject({ type: 'select', default: '' });
+		}
+		for (const plugin of PLUGINS.slice(0, 4)) {
+			for (const key of ['showCurrentAttempt', 'showDecisionSection']) expect(option(`${plugin}/default`, key)).toMatchObject({ type: 'select', default: 'auto' });
 		}
 		expect(existsSync(settings)).toBe(false);
 	});
 
-	it('start with the one of OWLCMS on the cards, and the addresses without a theme do not change, until the user selects a theme or none', async () => {
-		const plugins = ['start-order', 'lifting-order', 'rankings', 'multi-age-groups'];
-		const { load } = await import('../src/routes/+page.server.js');
+	it('have the address of the plugin, with the theme and the style of all the scoreboards', async () => {
 		const shown = async () => {
-			const url = new URL('http://tracker.test/');
-			const { scoreboards, selectedTheme, themeIsSelected } = await load({ url, cookies: { get: () => undefined }, request: new Request(url), getClientAddress: () => '127.0.0.1' });
-			const cards = plugins.map((plugin) => scoreboards.find(({ type }) => type === plugin).mainInstance);
-			return { cards, addresses: plugins.map((plugin) => registry.pageType(plugin)), selectedTheme, themeIsSelected };
+			const looks = await Promise.all(PLUGINS.map((plugin) => looksAt(`/${plugin}?fop=A`)));
+			expect(new Set(looks.map(String)).size).toBe(1);
+			return looks[0];
 		};
-		const [responsive, owlcms] = ['default', 'owlcms'].map((folder) => plugins.map((plugin) => `${plugin}/${folder}`));
-		expect(await shown()).toEqual({ cards: owlcms, addresses: responsive, selectedTheme: 'owlcms', themeIsSelected: false });
-		// it is not written: only what the user selects is
-		expect(existsSync(join(tracker, 'settings/themes'))).toBe(false);
-		await sendThemes({ action: 'select', theme: 'owlcms' });
-		expect(await shown()).toEqual({ cards: owlcms, addresses: owlcms, selectedTheme: 'owlcms', themeIsSelected: true });
-		await sendThemes({ action: 'select', theme: '' });
-		expect(await shown()).toEqual({ cards: responsive, addresses: responsive, selectedTheme: '', themeIsSelected: true });
+		expect(await shown()).toEqual(['owlcms/nogrid', 'responsive']);
+		for (const [theme, style, looks] of [['owlcms', 'public', ['owlcms/public', 'responsive']], ['responsive', 'grid', ['responsive', 'responsive']]]) {
+			expect((await sendThemes({ action: 'select', theme, style })).success).toBe(true);
+			expect(await shown()).toEqual(looks);
+		}
+		expect((await sendThemes({ action: 'select', theme: '' })).success).toBe(false);
+		const { scoreboards, themesForAll } = await home();
+		expect(themesForAll.map(({ value }) => value)).toEqual(['responsive', 'owlcms']);
+		for (const plugin of PLUGINS) expect(scoreboards.find(({ type }) => type === `${plugin}/default`).address).toBe(plugin);
 	});
 
-	it('have the address of the plugin for the first one', async () => {
+	it('have the theme and the style of the address first, then those that are pinned, on all the screens', async () => {
+		await sendThemes({ action: 'select', theme: 'owlcms', style: 'public' });
+		for (const [address, looks] of Object.entries({
+			'/rankings?theme=owlcms': ['owlcms/public', 'owlcms/public'], '/rankings?theme=mobile': ['responsive', 'responsive'], '/rankings?style=grid': ['owlcms/grid', 'owlcms/grid'],
+			'/rankings?grid=true': ['owlcms/grid', 'owlcms/grid'], '/rankings?video=true': ['owlcms/transparent', 'owlcms/transparent'],
+			// what does not exist is not asked for
+			'/rankings?theme=deleted&style=other': ['owlcms/public', 'responsive']
+		})) expect([address, await looksAt(address)]).toEqual([address, looks]);
+		await send('rankings', 'copyInstance', { instanceName: 'Warmup', theme: 'owlcms', style: 'nogrid' });
+		await send('rankings', 'copyInstance', { instanceName: 'Phones', theme: 'responsive', style: '' });
+		await send('rankings', 'copyInstance', { instanceName: 'Style Only', theme: '', style: 'grid' });
+		expect(await looksAt('/rankings/warmup')).toEqual(['owlcms/nogrid', 'owlcms/nogrid']);
+		expect(await looksAt('/rankings/warmup?public=true')).toEqual(['owlcms/public', 'owlcms/public']);
+		expect(await looksAt('/rankings/warmup?theme=mobile')).toEqual(['responsive', 'responsive']);
+		expect(await looksAt('/rankings/phones')).toEqual(['responsive', 'responsive']);
+		// that theme has no styles
+		expect(await looksAt('/rankings/phones?style=transparent')).toEqual(['owlcms/transparent', 'owlcms/transparent']);
+		expect(await looksAt('/rankings/style-only')).toEqual(['owlcms/grid', 'responsive']);
+		// the others are as before
+		expect(await looksAt('/rankings')).toEqual(['owlcms/public', 'responsive']);
+		expect(await looksAt('/medals')).toEqual(['owlcms/public', 'responsive']);
+	});
+
+	it('give the boards the style as in the addresses of OWLCMS', async () => {
+		const { placeOf } = await import('../src/lib/scoreboard-themes.js');
+		const places = { nogrid: 'css', grid: 'css-grid', public: 'css-public', transparent: 'css-video' };
+		for (const [style, place] of Object.entries(places)) {
+			await sendThemes({ action: 'select', theme: 'owlcms', style });
+			expect(placeOf((await open('/medals?fop=A')).options)).toBe(place);
+			for (const [asked, other] of Object.entries(places)) expect(placeOf((await open(`/medals?fop=A&style=${asked}`)).options)).toBe(other);
+		}
+	});
+
+	it('have the address of the plugin also to save their settings, and what is empty stays so', async () => {
 		expect(registry.pageType('rankings')).toBe('rankings/default');
-		expect(registry.pageType('rankings/owlcms')).toBe('rankings/owlcms');
-		expect(registry.pageType('celebrations')).toBe('celebrations');
-		expect(registry.pageType('credentials')).toBe('credentials');
-		expect(await send('lifting-order', 'saveOptions', { showRecords: false })).toMatchObject({ success: true });
-		expect(option('lifting-order/default', 'showRecords').default).toBe(false);
-		expect(option('lifting-order/owlcms', 'showRecords').default).toBe(true);
+		for (const type of ['rankings/default', 'celebrations', 'credentials']) expect(registry.pageType(type)).toBe(type);
+		await sendThemes({ action: 'select', theme: 'owlcms', style: 'public' });
+		expect(await send('lifting-order', 'saveOptions', { showRecords: false, theme: '', style: '' })).toMatchObject({ success: true });
+		expect(['showRecords', 'theme', 'style'].map((key) => option('lifting-order/default', key).default)).toEqual([false, '', '']);
+		await sendThemes({ action: 'select', theme: 'owlcms', style: 'grid' });
+		expect(await looksAt('/lifting-order')).toEqual(['owlcms/grid', 'responsive']);
+		// and it can be pinned, then empty again
+		await send('lifting-order', 'saveOptions', { theme: 'owlcms', style: 'nogrid' });
+		expect(await looksAt('/lifting-order')).toEqual(['owlcms/nogrid', 'owlcms/nogrid']);
+		await send('lifting-order', 'saveOptions', { theme: '', style: '' });
+		expect(await looksAt('/lifting-order')).toEqual(['owlcms/grid', 'responsive']);
 	});
 
 	it('use the settings that were saved before there were themes', async () => {
@@ -90,37 +145,26 @@ describe('the instances that come with a plugin', () => {
 		writeFileSync(join(settings, 'default/config-override.json5'), '{ "options": [{ "key": "language", "default": "fr" }] }');
 		await registry.refreshDropins();
 		expect(option('rankings/default', 'language').default).toBe('fr');
-		expect(option('rankings/default', 'theme').default).toBe('responsive');
-		expect(registry.getDropinProblems()).toEqual([]);
-	});
-
-	it('are the theme of OWLCMS for the attempt board, which keeps the settings that it had', async () => {
-		expect(registry.pageType('attempt-board')).toBe('attempt-board/default');
-		mkdirSync(join(tracker, 'settings/attempt-board/default'), { recursive: true });
-		writeFileSync(join(tracker, 'settings/attempt-board/default/config-override.json5'), '{ "options": [{ "key": "showPlates", "default": false }] }');
-		await registry.refreshDropins();
-		expect(option('attempt-board/default', 'theme').default).toBe('owlcms');
-		expect(registry.getScoreboard('attempt-board/owlcms')).toBeUndefined();
-		expect(option('attempt-board/default', 'showPlates').default).toBe(false);
+		expect(option('rankings/default', 'theme').default).toBe('');
 		expect(registry.getDropinProblems()).toEqual([]);
 	});
 
 	it('cannot be deleted, nor have their names taken', async () => {
-		expect((await send('rankings/owlcms', 'deleteInstance')).success).toBe(false);
-		for (const instanceName of ['OWLCMS', 'owlcms', 'OWLCMS 2']) expect((await send('rankings', 'createInstance', { instanceName })).success).toBe(instanceName === 'OWLCMS 2');
-		expect(registry.getScoreboard('rankings/owlcms')).toBeDefined();
+		expect((await send('rankings/default', 'deleteInstance')).success).toBe(false);
+		for (const instanceName of ['Default', 'default', 'Default 2']) expect((await send('rankings', 'createInstance', { instanceName })).success).toBe(instanceName === 'Default 2');
+		expect(registry.getScoreboard('rankings/default')).toBeDefined();
 	});
 
 	it('can be downloaded before anything is saved', async () => {
-		const url = new URL('http://tracker.test/api/plugin-action?plugin=rankings/owlcms&action=downloadInstance');
+		const url = new URL('http://tracker.test/api/plugin-action?plugin=rankings/default&action=downloadInstance');
 		const answer = await actions.POST({ url, request: new Request(url, { method: 'POST' }) });
 		expect(answer.status).toBe(200);
 		const names = new AdmZip(Buffer.from(await answer.arrayBuffer())).getEntries().map(({ entryName }) => entryName);
-		expect(names).toContain('rankings/owlcms/config-override.json5');
+		expect(names).toContain('rankings/default/config-override.json5');
 	});
 
-	it('can be copied, with their theme', async () => {
-		expect(await send('rankings/owlcms', 'copyInstance', { instanceName: 'Main Hall', showLeaders: true })).toMatchObject({ success: true });
+	it('can be copied, with the theme that is pinned', async () => {
+		expect(await send('rankings/default', 'copyInstance', { instanceName: 'Main Hall', theme: 'owlcms', showLeaders: true })).toMatchObject({ success: true });
 		expect(readdirSync(settings)).toEqual(['main-hall']);
 		expect(option('rankings/main-hall', 'theme').default).toBe('owlcms');
 		expect(option('rankings/main-hall', 'showCurrentAttempt').default).toBe('auto');
@@ -128,50 +172,32 @@ describe('the instances that come with a plugin', () => {
 		expect((await send('rankings/main-hall', 'deleteInstance')).success).toBe(true);
 	});
 
-	it('have a style at the addresses with the name of a style of OWLCMS', async () => {
-		const { load } = await import('../src/routes/[...plugin=plugin]/+page.server.js');
-		const at = async (address) => {
-			const url = new URL(address, 'http://tracker.test');
-			return load({ params: { plugin: url.pathname.slice(1) }, url, cookies: { get: () => undefined }, request: new Request(url), setHeaders: () => {} }).then(() => null, ({ status, location }) => [status, location]);
-		};
-		expect(await at('/rankings/public?fop=A')).toEqual([307, '/rankings/owlcms?fop=A&public=true']);
-		expect(await at('/rankings/transparent?fop=A')).toEqual([307, '/rankings/owlcms?fop=A&video=true']);
-		expect(await at('/rankings/grid?fop=A')).toEqual([307, '/rankings/owlcms?fop=A&grid=true']);
-		expect([await at('/rankings/nogrid?fop=A'), await at('/rankings/nogrid')]).toEqual([[307, '/rankings/owlcms?fop=A'], [307, '/rankings/owlcms']]);
-		// the first one of the attempt board is that of OWLCMS
-		expect(await at('/attempt-board/public')).toEqual([307, '/attempt-board/default?public=true']);
-		// not for what has no styles, nor for one of the user
-		expect([registry.styleAddress('credentials/public'), registry.styleAddress('rankings/owlcms'), registry.styleAddress('unknown/public')]).toEqual([null, null, null]);
-		await send('rankings/owlcms', 'copyInstance', { instanceName: 'Public' });
-		expect([registry.getScoreboard('rankings/public').config.instanceName, registry.styleAddress('rankings/public')]).toEqual(['Public', null]);
+	it('have a theme or a style at the addresses with the name of one', async () => {
+		for (const [address, location] of Object.entries({
+			'/rankings/public?fop=A': '/rankings?style=public&fop=A', '/rankings/nogrid': '/rankings?style=nogrid', '/attempt-board/owlcms?video=true': '/attempt-board?theme=owlcms&video=true',
+			// what the address asks for wins
+			'/rankings/public?style=grid': '/rankings?style=grid'
+		})) expect(await open(address)).toEqual({ status: 307, location });
+		// not for what has no themes
+		expect(['credentials/public', 'rankings/default', 'rankings/unknown', 'unknown/public'].map((type) => registry.lookAddress(type))).toEqual([null, null, null, null]);
+		// nor for one of the user
+		await send('rankings/default', 'copyInstance', { instanceName: 'Public' });
+		expect([registry.getScoreboard('rankings/public').config.instanceName, registry.lookAddress('rankings/public')]).toEqual(['Public', null]);
 	});
 
-	it('have the choice of the style on their cards, and it is in the address that they open', async () => {
-		const { chosenSubInstance, subInstancesOf } = await import('../src/lib/plugin-instances.js');
-		const scoreboards = ['start-order/owlcms', 'lifting-order/owlcms', 'rankings/owlcms', 'multi-age-groups/owlcms', 'start-list/owlcms', 'medals/owlcms', 'attempt-board/default', 'session-views'];
-		for (const type of scoreboards) {
-			const { inAddress } = subInstancesOf(registry.getScoreboard(type), { theme: 'owlcms' });
-			expect(Object.keys(inAddress)).toEqual(['nogrid', 'grid', 'public', 'transparent']);
-			expect([inAddress.grid, inAddress.transparent]).toEqual([{ grid: 'true' }, { video: 'true' }]);
-			// it is not one of the settings
-			expect(option(type, 'style')).toBeUndefined();
+	it('have others, made with + from the standard settings, which float too', async () => {
+		await sendThemes({ action: 'select', theme: 'owlcms', style: 'public' });
+		await send('lifting-order', 'saveOptions', { showRecords: false, theme: 'owlcms', style: 'grid' });
+		for (const plugin of PLUGINS) {
+			expect((await send(plugin, 'createInstance', { instanceName: 'Main Hall' })).success).toBe(true);
+			expect(registry.getScoreboard(`${plugin}/main-hall`).config.instanceName).toBe('Main Hall');
+			expect(await looksAt(`/${plugin}/main-hall`)).toEqual(['owlcms/public', 'responsive']);
 		}
-		// the theme that adapts to the screen has none
-		expect([subInstancesOf(registry.getScoreboard('rankings/default'), { theme: 'responsive' }), subInstancesOf(registry.getScoreboard('celebrations'), {})]).toEqual([null, null]);
-		const styles = registry.getScoreboard('session-views').config.subInstances;
-		expect([chosenSubInstance(styles, 'grid', { style: 'transparent' }), chosenSubInstance(styles, undefined, { style: 'transparent' }), chosenSubInstance(styles, 'unknown', { style: '', other: 'grid' })]).toEqual(['grid', 'transparent', 'public']);
+		// what is saved for Default is not copied
+		expect(['showRecords', 'theme', 'style'].map((key) => option('lifting-order/main-hall', key).default)).toEqual([true, '', '']);
+		expect(await looksAt('/lifting-order')).toEqual(['owlcms/grid', 'owlcms/grid']);
 	});
 
-	it('are shared by the cards of their section, which have no + button', async () => {
-		const { canAddInstance } = await import('../src/lib/plugin-instances.js');
-		const { load } = await import('../src/routes/+page.server.js');
-		const url = new URL('http://tracker.test/');
-		const { scoreboards } = await load({ url, cookies: { get: () => undefined }, request: new Request(url), getClientAddress: () => '127.0.0.1' });
-		const card = (type) => scoreboards.find((scoreboard) => scoreboard.type === type);
-		for (const type of ['start-order', 'lifting-order', 'rankings', 'multi-age-groups', 'start-list', 'medals', 'attempt-board']) expect(canAddInstance(card(type), {})).toBe(false);
-		// the instances of the other sections are not shared. And without any instance, there is no other way to make one
-		expect([canAddInstance(card('credentials'), {}), canAddInstance(card('rankings'), null)]).toEqual([true, true]);
-	});
 });
 
 describe('the themes of the scoreboards', () => {
@@ -197,7 +223,7 @@ describe('the themes of the scoreboards', () => {
 	it('are those that come with the tracker when the user has none', async () => {
 		const { stylesheetHref } = await import('../src/lib/owlcms-board/stylesheetHref.js');
 		for (const place of places) {
-			expect(addresses('results-template', 'owlcms', place, 'rankings/owlcms')).toBe(null);
+			expect(addresses('results-template', 'owlcms', place, 'rankings/default')).toBe(null);
 			expect(stylesheetHref({ stylesDir: `owlcms/${place}`, sheetAddresses: null }, 'colors')).toMatch(`/owlcms-board/owlcms/${place}/colors.css?v=`);
 		}
 		expect(themes.customThemes()).toEqual([]);
@@ -243,8 +269,7 @@ describe('the themes of the scoreboards', () => {
 		}
 		expect(readFileSync(join(at, 'css/results.css'), 'utf8')).toMatch("url('../assets/logoLeft')");
 		expect([themes.customThemes(), themes.missingSheets('paPublic')]).toEqual([['paPublic'], []]);
-		// the last ones have the address of another one
-		for (const name of ['papublic', 'Public', 'transparent', 'Grid', 'nogrid', 'OWLCMS', 'responsive', '', undefined, '../x', 'a.b', 'default', 'paPublic -']) expect((await sendThemes({ action: 'create', name, theme: 'owlcms' })).success).toBe(false);
+		for (const name of ['papublic', 'Public', 'transparent', 'Grid', 'nogrid', 'OWLCMS', 'responsive', 'Mobile', '', undefined, '../x', 'a.b']) expect((await sendThemes({ action: 'create', name, theme: 'owlcms' })).success).toBe(false);
 		// a page of another site cannot send JSON
 		expect((await sendThemes({ action: 'create', name: 'other', theme: 'owlcms' }, { headers: { 'content-type': 'text/plain' } })).status).toBe(415);
 		expect(readdirSync(folder)).toEqual(['paPublic']);
@@ -286,7 +311,7 @@ describe('the themes of the scoreboards', () => {
 	});
 
 	it('leave the style sheets of a scoreboard, except on the video stream', async () => {
-		await send('medals/owlcms', 'copyInstance', { instanceName: 'Hall' });
+		await send('medals/default', 'copyInstance', { instanceName: 'Hall' });
 		writeFileSync(join(tracker, 'settings/medals/hall/files/colors.css'), '/* hall */');
 		expect(addresses('resultsmedals-template', 'nogrid', 'css-video', 'medals/hall')).toBe(null);
 		for (const place of ['css', 'css-grid', 'css-public']) {
@@ -294,109 +319,59 @@ describe('the themes of the scoreboards', () => {
 			expect(own.colors).toMatch('/local/medals/hall/files/colors.css?v=');
 			expect(own.results).toMatch(`/owlcms-board/owlcms/${place}/results.css?v=`);
 		}
-		expect(addresses('resultsmedals-template', 'owlcms', 'css', 'medals/owlcms')).toBe(null);
+		expect(addresses('resultsmedals-template', 'owlcms', 'css', 'medals/default')).toBe(null);
 	});
 
 	it('are offered on the home page, with the settings of the boards', () => {
 		write('paPublic/css/colors.css', '');
 		const { options } = registry.getScoreboard('rankings/default').config;
 		const offered = themes.withCustomThemes(options);
-		expect(offered.find(({ key }) => key === 'theme').options).toEqual(['responsive', 'owlcms', 'paPublic']);
+		expect(offered.find(({ key }) => key === 'theme').options).toEqual(['', 'responsive', 'owlcms', 'paPublic']);
 		expect(offered.find(({ key }) => key === 'fontSize').visibleWhen.theme).toContain('paPublic');
 		expect(options.find(({ key }) => key === 'theme').options).not.toContain('paPublic');
 	});
 
-	it('can be the one of all the scoreboards, at their address without a theme', async () => {
-		const plugins = ['start-order', 'lifting-order', 'rankings', 'multi-age-groups', 'start-list', 'medals', 'attempt-board'];
-		const themesAt = () => [...new Set(plugins.map((plugin) => option(registry.pageType(plugin), 'theme').default))];
-		const select = (theme) => sendThemes({ action: 'select', theme });
+	it('can be the one of all the scoreboards', async () => {
+		const select = (values) => sendThemes({ action: 'select', ...values });
 		write('paPublic/css/colors.css', '@import "../public/colors.css";');
 		await registry.refreshDropins();
-		for (const theme of ['paPublic', 'owlcms']) {
-			expect((await select(theme)).success).toBe(true);
-			expect([themes.selectedTheme(), themesAt()]).toEqual([theme, [theme]]);
-		}
-		await select('paPublic');
-		// with the settings saved for it; the others keep their addresses
-		await send('rankings/papublic', 'saveOptions', { showLeaders: true, theme: 'paPublic' });
-		expect(option(registry.pageType('rankings'), 'showLeaders').default).toBe(true);
-		for (const type of ['rankings/default', 'rankings/owlcms', 'celebrations']) expect(registry.pageType(type)).toBe(type);
-		// the address can name another one
-		expect(['owlcms', 'deleted', '', null].map((theme) => registry.pageType('rankings', theme))).toEqual(['rankings/owlcms', 'rankings/papublic', 'rankings/papublic', 'rankings/papublic']);
-		expect(registry.pageType('rankings/papublic', 'owlcms')).toBe('rankings/papublic');
-		for (const theme of ['unknown', '../x', 'responsive', undefined]) expect((await select(theme)).success).toBe(false);
-		expect(themes.selectedTheme()).toBe('paPublic');
+		expect((await select({ theme: 'paPublic', style: 'grid' })).success).toBe(true);
+		expect(await home()).toMatchObject({ selectedTheme: 'paPublic', selectedStyle: 'grid', styles: ['nogrid', 'grid', 'public', 'transparent'].map((value) => ({ value })) });
+		for (const plugin of PLUGINS) expect(await looksAt(`/${plugin}`)).toEqual(['paPublic/grid', 'responsive']);
+		for (const theme of ['unknown', '../x', 'nogrid', undefined]) expect((await select({ theme })).success).toBe(false);
+		expect((await select({ theme: 'paPublic', style: 'other' })).success).toBe(false);
+		expect([themes.selectedTheme(), themes.selectedStyle()]).toEqual(['paPublic', 'grid']);
+		// the style stays when only the theme changes, also for the theme that has none
+		await select({ theme: 'responsive' });
+		expect(themes.selectedStyle()).toBe('grid');
+		// an address with a style then has a theme with styles
+		expect(await looksAt('/rankings?public=true')).toEqual(['owlcms/public', 'owlcms/public']);
 		// a file that cannot be read, or a theme that was deleted, is none
+		await select({ theme: 'paPublic' });
+		await send('medals', 'saveOptions', { theme: 'paPublic', style: 'public' });
 		rmSync(join(folder, 'paPublic'), { recursive: true });
 		expect(themes.selectedTheme()).toBe('');
-		expect(registry.pageType('rankings')).toBe('rankings/default');
-		await select('owlcms');
+		expect([await looksAt('/rankings'), await looksAt('/medals')]).toEqual([['owlcms/grid', 'responsive'], ['owlcms/public', 'responsive']]);
 		write('settings.json5', '{');
-		expect(themes.selectedTheme()).toBe('');
-		await select('');
-		expect([themes.selectedTheme(), registry.pageType('rankings')]).toEqual(['', 'rankings/default']);
+		expect(await looksAt('/rankings')).toEqual(['owlcms/nogrid', 'responsive']);
+		// the file of an earlier version, with no theme
+		write('settings.json5', '{ theme: "", style: "grid" }');
+		expect(await looksAt('/rankings')).toEqual(['owlcms/grid', 'responsive']);
 	});
 
 	it('are named in an address without regard to capitals, and mobile is the one that adapts to the screen', async () => {
 		const { buildOptions } = await import('../src/lib/server/build-options.js');
 		write('paPublic/css/colors.css', '');
 		await registry.refreshDropins();
-		// the page, and the theme that it is drawn with
-		const shown = (plugin, theme) => {
-			const type = registry.pageType(plugin, theme);
-			return [type, buildOptions({ scoreboard: registry.getScoreboard(type), url: new URL(`http://tracker.test/${plugin}?theme=${theme}`), registry }).theme];
-		};
-		for (const theme of ['mobile', 'Mobile', 'responsive', 'RESPONSIVE']) expect(shown('rankings', theme)).toEqual(['rankings/default', 'responsive']);
-		for (const theme of ['owlcms', 'OWLCMS']) expect(shown('rankings', theme)).toEqual(['rankings/owlcms', 'owlcms']);
-		for (const theme of ['paPublic', 'papublic', 'PAPUBLIC']) expect(shown('attempt-board', theme)).toEqual(['attempt-board/papublic', 'paPublic']);
-		expect(shown('rankings/owlcms', 'Mobile')).toEqual(['rankings/owlcms', 'responsive']);
+		const themeAt = async (address) => (await open(address)).options.theme;
+		for (const theme of ['mobile', 'Mobile', 'responsive', 'RESPONSIVE']) expect(await themeAt(`/rankings?theme=${theme}`)).toBe('responsive');
+		for (const theme of ['owlcms', 'OWLCMS']) expect(await themeAt(`/rankings?theme=${theme}`)).toBe('owlcms');
+		for (const theme of ['paPublic', 'papublic', 'PAPUBLIC']) expect(await themeAt(`/attempt-board?theme=${theme}`)).toBe('paPublic');
+		expect(await open('/rankings/papublic')).toEqual({ status: 307, location: '/rankings?theme=paPublic' });
 		expect(['constructor', '', null].map((theme) => themes.themeNamed(theme))).toEqual(['constructor', '', null]);
-		// a theme of the user with this name is the one that is asked for
-		write('mobile/css/colors.css', '');
-		await registry.refreshDropins();
-		expect(shown('rankings', 'Mobile')).toEqual(['rankings/mobile', 'mobile']);
 		// another plugin can have themes of its own
 		const scoreboard = { config: { options: [{ key: 'theme', type: 'select', options: ['OWLCMS'] }] } };
-		expect(buildOptions({ scoreboard, url: new URL('http://tracker.test/other?theme=OWLCMS') }).theme).toBe('OWLCMS');
-	});
-
-	it('have a style for all the scoreboards, for their cards only', async () => {
-		const select = (values) => sendThemes({ action: 'select', ...values });
-		const { load } = await import('../src/routes/+page.server.js');
-		const home = async () => {
-			const url = new URL('http://tracker.test/');
-			return load({ url, cookies: { get: () => undefined }, request: new Request(url), getClientAddress: () => '127.0.0.1' });
-		};
-		expect(await home()).toMatchObject({ selectedTheme: 'owlcms', selectedStyle: 'nogrid', styles: ['nogrid', 'grid', 'public', 'transparent'].map((value) => ({ value })) });
-		expect((await select({ theme: 'owlcms', style: 'grid' })).success).toBe(true);
-		const page = await home();
-		expect(page).toMatchObject({ selectedTheme: 'owlcms', selectedStyle: 'grid' });
-		expect(page.scoreboards.find(({ type }) => type === 'rankings/owlcms').config.subInstances.inAddress.grid).toEqual({ grid: 'true' });
-		// not for the addresses without a style
-		const { buildOptions } = await import('../src/lib/server/build-options.js');
-		const { placeOf } = await import('../src/lib/scoreboard-themes.js');
-		expect(placeOf(buildOptions({ scoreboard: registry.getScoreboard('medals/owlcms'), url: new URL('http://tracker.test/medals/owlcms?fop=A'), registry }))).toBe('css');
-		// the style stays when only the theme changes, and must be one of OWLCMS
-		write('paPublic/css/colors.css', '');
-		await select({ theme: 'paPublic' });
-		// the themes of the user have the styles too
-		const { subInstancesOf } = await import('../src/lib/plugin-instances.js');
-		const ours = (await home()).scoreboards.find(({ type }) => type === 'rankings/papublic');
-		expect(subInstancesOf(ours, { theme: 'paPublic' })).toMatchObject({ key: 'style', label: 'Style' });
-		expect([themes.selectedTheme(), themes.selectedStyle()]).toEqual(['paPublic', 'grid']);
-		expect((await select({ theme: 'paPublic', style: 'other' })).success).toBe(false);
-		await select({ theme: '' });
-		expect(themes.selectedStyle()).toBe('');
-	});
-
-	it('are on the cards of the home page when selected for all the scoreboards', async () => {
-		const { chosenInstance, withoutScoreboards } = await import('../src/lib/plugin-instances.js');
-		const instance = (type) => ({ type, instanceOf: type.split('/')[0], instanceName: type });
-		const cards = [{ type: 'rankings', mainInstance: 'rankings/b' }, { type: 'credentials', mainInstance: null }];
-		const all = [...cards, ...['rankings/a', 'rankings/b', 'credentials/a', 'credentials/b'].map(instance)];
-		const chosen = { rankings: 'rankings/a', credentials: 'credentials/b' };
-		expect(cards.map((card) => chosenInstance(all, card, chosen).type)).toEqual(['rankings/a', 'credentials/b']);
-		expect(cards.map((card) => chosenInstance(all, card, withoutScoreboards(all, chosen)).type)).toEqual(['rankings/b', 'credentials/b']);
+		expect(buildOptions({ scoreboard, url: new URL('http://tracker.test/other?theme=OWLCMS'), forPage: true }).theme).toBe('OWLCMS');
 	});
 
 	it('can have a title font in each place, which the page loads', async () => {
@@ -413,64 +388,6 @@ describe('the themes of the scoreboards', () => {
 		const options = [{ key: 'theme', themeAssets: true, options: [''], default: '' }, { key: 'language', options: ['en'] }];
 		expect(themes.withCustomThemes(options).map((offered) => offered.options)).toEqual([['', 'assets only', 'paPublic'], ['en']]);
 		expect(themes.filesOfTheme('assets only').map(({ name }) => name)).toEqual(['assets/logoLeft.svg']);
-	});
-
-	it('are in the list of each scoreboard, without copies', async () => {
-		write('paPublic/css/colors.css', '@import "../public/colors.css";');
-		write('assets only/assets/logoLeft.svg', '<svg/>');
-		await registry.refreshDropins();
-		const plugins = ['start-order', 'lifting-order', 'rankings', 'multi-age-groups', 'start-list', 'medals', 'attempt-board'];
-		for (const plugin of plugins) {
-			const { config } = registry.getScoreboard(`${plugin}/papublic`);
-			expect(config).toMatchObject({ instanceName: 'paPublic', ofTheme: true });
-			expect(config.standardInstance).toBeGreaterThan(registry.getScoreboard(registry.pageType(plugin)).config.standardInstance);
-			expect(option(`${plugin}/papublic`, 'theme')).toMatchObject({ default: 'paPublic', hidden: true });
-			expect(registry.getScoreboard(`${plugin}/assets-only`)).toBeUndefined();
-			expect(existsSync(join(tracker, 'settings', plugin))).toBe(false);
-		}
-		expect(registry.getScoreboard('credentials/papublic')).toBeUndefined();
-		// with the same options as those of OWLCMS
-		expect(option('rankings/papublic', 'showCurrentAttempt')).toMatchObject({ type: 'select', default: 'auto' });
-		// the address of a plugin is still that of its first instance
-		expect(registry.pageType('rankings')).toBe('rankings/default');
-		rmSync(join(folder, 'paPublic'), { recursive: true });
-		await registry.refreshDropins();
-		for (const plugin of plugins) expect(registry.getScoreboard(`${plugin}/papublic`)).toBeUndefined();
-	});
-
-	it('have settings in each list, which stay when the theme is deleted', async () => {
-		write('paPublic/css/colors.css', '');
-		await registry.refreshDropins();
-		expect((await send('rankings/papublic', 'saveOptions', { showLeaders: true, theme: 'paPublic' })).success).toBe(true);
-		expect(option('rankings/papublic', 'showLeaders').default).toBe(true);
-		expect((await send('rankings/papublic', 'deleteInstance')).success).toBe(false);
-		expect((await send('rankings', 'createInstance', { instanceName: 'paPublic' })).success).toBe(false);
-		expect((await send('medals', 'createInstance', { instanceName: 'paPublic' })).success).toBe(false);
-		rmSync(join(folder, 'paPublic'), { recursive: true });
-		await registry.refreshDropins();
-		expect(option('rankings/papublic', 'showLeaders').default).toBe(true);
-		expect((await send('rankings/papublic', 'deleteInstance')).success).toBe(true);
-	});
-
-	it('use the copies that were made for them, and leave those that have another theme', async () => {
-		await send('rankings/owlcms', 'copyInstance', { instanceName: 'paPublic', theme: 'paPublic', showLeaders: true });
-		await send('medals/owlcms', 'copyInstance', { instanceName: 'paPublic', theme: 'owlcms' });
-		expect(registry.getScoreboard('rankings/papublic').config.ofTheme).toBeUndefined();
-		write('paPublic/css/colors.css', '');
-		await registry.refreshDropins();
-		expect(registry.getScoreboard('rankings/papublic').config.ofTheme).toBe(true);
-		expect(option('rankings/papublic', 'showLeaders').default).toBe(true);
-		expect(registry.getScoreboard('medals/papublic').config.ofTheme).toBeUndefined();
-		expect(option('medals/papublic', 'theme').default).toBe('owlcms');
-	});
-
-	it('say when two have the same address', async () => {
-		write('pa TV/css/colors.css', '');
-		write('pa-TV/css/colors.css', '');
-		write('default/css/colors.css', '');
-		await registry.refreshDropins();
-		expect(registry.getDropinProblems().map(({ plugin }) => plugin).sort()).toEqual(['settings/themes/default', 'settings/themes/default', 'settings/themes/pa TV', 'settings/themes/pa-TV', 'settings/themes/pa-TV']);
-		expect(option('rankings/default', 'theme').default).toBe('responsive');
 	});
 
 	it('have a folder that can be opened from the computer of the tracker only', async () => {
@@ -549,14 +466,20 @@ describe('the themes of the scoreboards', () => {
 		for (const said of ['/rankings?grid=true', '/rankings?public=true', '/rankings?video=true', 'logoLeft, logoRight, logoMain', '/owlcms-board/owlcms/<folder>/<file>', 'original/<folder>/<file>']) expect(agents).toMatch(said);
 	});
 
-	it('come with a scoreboard that is downloaded', async () => {
+	it('come with a scoreboard that is downloaded, pinned or not', async () => {
 		write('paPublic/css/colors.css', '/* ours */');
 		write('paPublic/assets/logoLeft.svg', '<svg/>');
 		write('paPublic/css-video/colors.css', '/* ours */');
-		await send('rankings/owlcms', 'copyInstance', { instanceName: 'Hall', theme: 'paPublic' });
-		const url = new URL('http://tracker.test/api/plugin-action?plugin=rankings/hall&action=downloadInstance');
-		const answer = await actions.POST({ url, request: new Request(url, { method: 'POST' }) });
-		const names = new AdmZip(Buffer.from(await answer.arrayBuffer())).getEntries().map(({ entryName }) => entryName);
-		expect(names.sort()).toEqual(['rankings/hall/config-override.json5', 'themes/paPublic/assets/logoLeft.svg', 'themes/paPublic/css-video/colors.css', 'themes/paPublic/css/colors.css']);
+		const themeFiles = ['themes/paPublic/assets/logoLeft.svg', 'themes/paPublic/css-video/colors.css', 'themes/paPublic/css/colors.css'];
+		const download = async (type) => {
+			const url = new URL(`http://tracker.test/api/plugin-action?plugin=${type}&action=downloadInstance`);
+			const answer = await actions.POST({ url, request: new Request(url, { method: 'POST' }) });
+			return new AdmZip(Buffer.from(await answer.arrayBuffer())).getEntries().map(({ entryName }) => entryName).sort();
+		};
+		await send('rankings/default', 'copyInstance', { instanceName: 'Hall', theme: 'paPublic' });
+		expect(await download('rankings/hall')).toEqual(['rankings/hall/config-override.json5', ...themeFiles]);
+		expect(await download('rankings/default')).toEqual(['rankings/default/config-override.json5']);
+		await sendThemes({ action: 'select', theme: 'paPublic' });
+		expect(await download('rankings/default')).toEqual(['rankings/default/config-override.json5', ...themeFiles]);
 	});
 });

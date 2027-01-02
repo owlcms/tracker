@@ -1,8 +1,8 @@
 import { owlcmsPlatforms, scoreboardRegistry } from '$lib/server/scoreboard-registry.js';
 import { competitionHub } from '$lib/server/competition-hub.js';
-import { customThemes, isFromOlderSheets, themeOfCards, withCustomThemes } from '$lib/server/board-themes.js';
+import { customThemes, isFromOlderSheets, selectedStyle, themeForAll, withCustomThemes } from '$lib/server/board-themes.js';
 import { isFromThisComputer } from '$lib/server/open-file.js';
-import { OWLCMS_THEME_OPTION, STYLE_SUB_INSTANCES } from '$lib/scoreboard-themes.js';
+import { isOwlcmsTheme, STYLE_LABELS, THEME_LABELS } from '$lib/scoreboard-themes.js';
 import { withUploadButton } from '$lib/plugin-upload.js';
 import { activeChampionshipNames } from '$lib/server/championships.js';
 import { isBuiltInTracker, loadLandingPageCategories } from '$lib/server/landing-page-categories.js';
@@ -30,17 +30,12 @@ export async function load({ url, cookies, request, getClientAddress }) {
 	// Get available scoreboards
 	const allScoreboards = scoreboardRegistry.getAllScoreboards();
 	const textsOf = (sb) => cardTexts(sb.type, sb.config, scoreboardRegistry.getStandardConfig(sb.pluginPath), language, sb.translations);
-	const forCards = themeOfCards();
 	const scoreboards = allScoreboards
 		.filter(sb => !sb.isSubPage) // Exclude sub-pages (e.g., export pages)
 		.map(sb => {
-			// the sub-instances can also depend on the theme
-			const own = sb.config.options || [];
-			const withThemes = withCustomThemes(sb.config.subInstances ? [...own, sb.config.subInstances] : own);
 			const config = translatedDialog({
 				...sb.config,
-				...(sb.config.subInstances ? { subInstances: withThemes.at(-1) } : {}),
-				options: withThemes.slice(0, own.length).map((opt) => withUploadButton({
+				options: withCustomThemes(sb.config.options || []).map((opt) => withUploadButton({
 					...opt,
 					options: Array.isArray(opt.options) ? [...opt.options] : opt.options
 				}))
@@ -50,9 +45,9 @@ export async function load({ url, cookies, request, getClientAddress }) {
 			// an instance has the name given by the user, and the name of the plugin that it is for
 			const card = sb.config.instanceOf && scoreboardRegistry.getScoreboard(sb.config.instanceOf);
 			const texts = textsOf(card || sb);
-			// one that comes with the plugin has a name to translate; that of a theme of the user is as typed
+			// one that comes with the plugin has a name to translate
 			const standardInstance = sb.config.standardInstance || null;
-			const instanceName = standardInstance && !sb.config.ofTheme
+			const instanceName = standardInstance
 				? translatedText(sb.config.instanceName, language, sb.translations)
 				: sb.config.instanceName || null;
 
@@ -63,10 +58,11 @@ export async function load({ url, cookies, request, getClientAddress }) {
 				options,
 				category: sb.config.category || 'standard',
 				hasInstances: Boolean(sb.config.instances), // One card, with a choice of settings
-				mainInstance: sb.config.standardInstances ? scoreboardRegistry.pageType(sb.type, forCards.theme) : null, // The one that the card starts with
 				instanceOf: sb.config.instanceOf || null, // The type of the card that this instance is on
 				instanceName,
-				standardInstance, // 1, 2... for those that come with the plugin or with a theme: they are first, and cannot be deleted
+				// one that comes with the plugin can have the address of the plugin: /rankings
+				address: card && scoreboardRegistry.pageType(card.type) === sb.type ? card.type : sb.type,
+				standardInstance, // 1, 2... for those that come with the plugin: they are first, and cannot be deleted
 				order: sb.config.order || 999,
 				fopRequired: sb.config.fopRequired !== false, // Default to true if not specified
 				standalone: sb.config.standalone || false, // Plugin works without OWLCMS data
@@ -166,20 +162,19 @@ export async function load({ url, cookies, request, getClientAddress }) {
 		}
 	}
 
-	const choicesOf = ({ options, choiceLabels }) => options.map((value) => ({ value, label: translatedText(choiceLabels[value], language) }));
-	// the themes that a new one can start from
-	const themes = [
-		...choicesOf(OWLCMS_THEME_OPTION),
-		...customThemes().map((theme) => ({ value: theme, label: theme }))
-	];
+	const choicesOf = (labels) => Object.entries(labels).map(([value, label]) => ({ value, label: translatedText(label, language) }));
+	const standardThemes = choicesOf(THEME_LABELS);
+	const ownThemes = customThemes().map((theme) => ({ value: theme, label: theme }));
+	// those that a new one can start from, which are also those that have styles
+	const themes = [...standardThemes.filter(({ value }) => isOwlcmsTheme(value)), ...ownThemes];
 
 	return {
 		scoreboards,
 		themes,
-		selectedTheme: forCards.theme,
-		styles: choicesOf(STYLE_SUB_INSTANCES),
-		selectedStyle: forCards.style,
-		themeIsSelected: forCards.isSelected, // or else it is only what the cards start with
+		themesForAll: [...standardThemes, ...ownThemes],
+		selectedTheme: themeForAll(),
+		styles: choicesOf(STYLE_LABELS),
+		selectedStyle: selectedStyle(),
 		themesToUpdate: customThemes().filter(isFromOlderSheets),
 		canOpenFolders: isFromThisComputer({ request, getClientAddress }),
 		dropinProblems: scoreboardRegistry.getDropinProblems(),

@@ -1,5 +1,6 @@
 import { languageIn } from '../url-language.js';
-import { themeNamed, themeOptionOf } from './board-themes.js';
+import { lookOf, styleIn, withLook } from '../scoreboard-themes.js';
+import { existingTheme, lookForAll, themeNamed, themeOptionOf } from './board-themes.js';
 
 /**
  * Shared option-building logic for all endpoints.
@@ -14,9 +15,12 @@ import { themeNamed, themeOptionOf } from './board-themes.js';
  * @param {Set}    [params.reservedKeys] - URL param keys to skip (e.g. 'type','fop','plugin','action')
  * @param {import('$lib/server/scoreboard-registry.js').ScoreboardRegistry} [params.registry]
  *        - registry instance, needed to look up base scoreboard for delegating extensions
+ * @param {boolean} [params.forPage] - for a page: the theme and the style of a scoreboard are those to show. Otherwise, as to save them, they are empty
+ *        when they are not pinned.
+ * @param {boolean} [params.onSmallScreen] - see isSmallTouchScreen in small-screen.js
  * @returns {Object} Fully-resolved options object
  */
-export function buildOptions({ scoreboard, url, reservedKeys = new Set(), registry = null }) {
+export function buildOptions({ scoreboard, url, reservedKeys = new Set(), registry = null, forPage = false, onSmallScreen = false }) {
 	const options = {};
 	const optionTypes = {};
 
@@ -87,6 +91,16 @@ export function buildOptions({ scoreboard, url, reservedKeys = new Set(), regist
 	if (language) {
 		options.lang = language;
 		options.language = language;
+	}
+
+	// 5. The look of a scoreboard: see lookOf. A theme that was deleted is none.
+	if (forPage && scoreboard?.config?.options?.some?.((option) => option.customThemes)) {
+		const pinned = Object.fromEntries(scoreboard.config.options.map((option) => [option.key, option.default]));
+		const parameters = Object.fromEntries(url.searchParams);
+		return withLook(options, lookOf({
+			asked: { theme: existingTheme(parameters.theme), style: styleIn(parameters) }, pinned: { theme: existingTheme(pinned.theme), style: pinned.style },
+			forAll: lookForAll(), onSmallScreen
+		}));
 	}
 
 	return options;

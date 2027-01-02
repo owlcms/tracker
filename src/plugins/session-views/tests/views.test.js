@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import config from '../config.js';
-import { currentView, frameAddress, inSelectedTheme, viewAddresses } from '../views.js';
+import { currentView, frameAddress, viewAddresses, withoutExpiry } from '../views.js';
 
 const during = (fields) => currentView({ fopState: 'BREAK', sessionName: '1', ...fields }, fields.breakTimer);
 
@@ -32,43 +32,49 @@ describe('the view of the public', () => {
 describe('the address of a view', () => {
 	it('is in OWLCMS for /displays, and in the tracker for the others', () => {
 		expect(frameAddress('/displays/publicMedals', 'A', { language: 'fr' })).toBe('/proxy/displays/publicMedals?fop=A');
-		expect(frameAddress('/start-order/owlcms', 'A', { language: 'fr' })).toBe('/start-order/owlcms?fop=A&lang=fr&public=true');
-		expect(frameAddress('https://example.org/a?b=c', 'A', { language: 'fr' })).toBe('https://example.org/a?b=c');
+		expect(frameAddress('/start-order', 'A', { language: 'fr' })).toBe('/start-order?fop=A&lang=fr');
+		expect(frameAddress('https://example.org/a?b=c', 'A', { language: 'fr', theme: 'blue', style: 'transparent' })).toBe('https://example.org/a?b=c');
 	});
 
 	it('keeps the parameters that it has', () => {
-		expect(frameAddress('/rankings/owlcms?fop=B&lang=es&public=false', 'A', { language: 'fr' })).toBe('/rankings/owlcms?fop=B&lang=es&public=false');
+		const look = { language: 'fr', theme: 'blue', style: 'public' };
+		expect(frameAddress('/rankings?fop=B&lang=es&theme=owlcms&grid=true', 'A', look)).toBe('/rankings?fop=B&lang=es&theme=owlcms&grid=true');
+		expect(frameAddress('/rankings?style=nogrid', 'A', look)).toBe('/rankings?style=nogrid&fop=A&lang=fr&theme=blue');
 		expect(frameAddress(' /displays/publicStartList?token=x ', 'Platform 1')).toBe('/proxy/displays/publicStartList?token=x&fop=Platform+1');
 	});
 
-	it('has the theme for all the scoreboards, when there is one and the user did not change the address', () => {
+	it('has the theme and the style of the page, except for an instance, which can have its own', () => {
 		const defaults = Object.fromEntries(config.options.map((option) => [option.key, option.default]));
-		expect(inSelectedTheme({ ...defaults, medalsUrl: '/medals/blue' }, config.options)).toEqual({
-			...defaults, scoreboardUrl: '/start-order', startListUrl: '/start-list', medalsUrl: '/medals/blue'
+		expect(viewAddresses({ ...defaults, theme: 'owlcms', style: 'public', medalsUrl: '/medals/blue', lang: 'fr' }, 'A')).toEqual({
+			scoreboard: '/start-order?fop=A&lang=fr&theme=owlcms&style=public', startList: '/start-list?fop=A&lang=fr&theme=owlcms&style=public', medals: '/medals/blue?fop=A&lang=fr'
+		});
+		// the theme that adapts to the screen has no styles
+		expect(viewAddresses({ ...defaults, theme: 'responsive', style: '', lang: 'fr' }, 'A')).toEqual({
+			scoreboard: '/start-order?fop=A&lang=fr&theme=responsive', startList: '/start-list?fop=A&lang=fr&theme=responsive', medals: '/medals?fop=A&lang=fr&theme=responsive'
 		});
 	});
 
-	it('has the theme of the page when it has none, and is for the video stream as the page', () => {
-		const options = { scoreboardUrl: '/rankings', startListUrl: '/start-list/blue', medalsUrl: '/displays/publicMedals', theme: 'blue', video: true, lang: 'fr' };
+	it('is transparent on the video stream, also for an instance and for OWLCMS', () => {
+		const options = { scoreboardUrl: '/rankings', startListUrl: '/start-list/blue', medalsUrl: '/displays/publicMedals', theme: 'blue', style: 'transparent', lang: 'fr' };
 		expect(viewAddresses(options, 'A')).toEqual({
-			scoreboard: '/rankings?fop=A&lang=fr&theme=blue&video=true',
-			startList: '/start-list/blue?fop=A&lang=fr&video=true',
-			medals: '/proxy/displays/publicMedals?fop=A&video=true'
+			scoreboard: '/rankings?fop=A&lang=fr&theme=blue&style=transparent', startList: '/start-list/blue?fop=A&lang=fr&style=transparent', medals: '/proxy/displays/publicMedals?fop=A&video=true'
 		});
-		expect(viewAddresses({ scoreboardUrl: '/rankings', medalsUrl: '/displays/medals', public: true }, 'A')).toEqual({ scoreboard: '/rankings?fop=A&public=true', medals: '/proxy/displays/medals?fop=A&public=true' });
-		expect(frameAddress('https://example.org/a', 'A', { theme: 'blue', video: true })).toBe('https://example.org/a');
 	});
 
-	it('has the grid of the page, or No Grid when the page is not for the public', () => {
-		const addresses = { scoreboardUrl: '/rankings/blue', startListUrl: '/start-list/blue?public=true', medalsUrl: '/displays/medals' };
-		expect(viewAddresses({ ...addresses, grid: true }, 'A')).toEqual({ scoreboard: '/rankings/blue?fop=A&grid=true', startList: '/start-list/blue?public=true&fop=A', medals: '/proxy/displays/medals?fop=A' });
-		expect(viewAddresses({ ...addresses, public: false }, 'A')).toEqual({ scoreboard: '/rankings/blue?fop=A', startList: '/start-list/blue?public=true&fop=A', medals: '/proxy/displays/medals?fop=A' });
-		// the choices on the card are these addresses
-		const { inAddress, default: first } = config.subInstances;
-		expect([first, inAddress]).toEqual(['public', { nogrid: { public: 'false' }, grid: { grid: 'true' }, public: {}, transparent: { video: 'true' } }]);
+	it('is for the public in OWLCMS too, which has its own setting for the grid', () => {
+		const inOwlcms = (style) => frameAddress('/displays/medals', 'A', { theme: 'owlcms', style });
+		expect(['nogrid', 'grid', 'public'].map(inOwlcms)).toEqual(['/proxy/displays/medals?fop=A', '/proxy/displays/medals?fop=A', '/proxy/displays/medals?fop=A&public=true']);
+	});
+
+	it('never expires when the page does not, in the tracker', () => {
+		expect(withoutExpiry({ scoreboard: '/start-order?fop=A', startList: '/start-list', medals: '/proxy/displays/medals?fop=A' })).toEqual({
+			scoreboard: '/start-order?fop=A&noExpiry=true', startList: '/start-list?noExpiry=true', medals: '/proxy/displays/medals?fop=A'
+		});
+		expect(withoutExpiry({ scoreboard: '/rankings?noExpiry=false', medals: 'https://example.org/a' })).toEqual({ scoreboard: '/rankings?noExpiry=false', medals: 'https://example.org/a' });
+		expect(withoutExpiry(undefined)).toEqual({});
 	});
 
 	it('is not there for a view that is not used', () => {
-		expect(viewAddresses({ scoreboardUrl: '/rankings', startListUrl: '', medalsUrl: '//example.org' }, 'A')).toEqual({ scoreboard: '/rankings?fop=A&public=true' });
+		expect(viewAddresses({ scoreboardUrl: '/rankings', startListUrl: '', medalsUrl: '//example.org' }, 'A')).toEqual({ scoreboard: '/rankings?fop=A' });
 	});
 });

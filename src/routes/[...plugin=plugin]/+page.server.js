@@ -22,15 +22,12 @@ export async function load({ params, url }) {
 		await scoreboardRegistry.initialize();
 		await scoreboardRegistry.refreshDropins();
 		
-		// one that has the name of a style of OWLCMS, such as /rankings/grid
-		const styled = scoreboardRegistry.styleAddress(params.plugin);
-		if (styled) {
-			const query = new URLSearchParams({ ...Object.fromEntries(url.searchParams), ...styled.parameters });
-			redirect(307, `/${styled.type}${query.size > 0 ? `?${query}` : ''}`);
-		}
+		// one that has the name of a theme or of a style, such as /rankings/grid. What the address asks for wins.
+		const look = scoreboardRegistry.lookAddress(params.plugin);
+		if (look) redirect(307, `/${look.type}?${new URLSearchParams({ ...look.parameters, ...Object.fromEntries(url.searchParams) })}`);
 
 		// Get the plugin from the route param (e.g., "lifting-order")
-		const type = scoreboardRegistry.pageType(params.plugin, url.searchParams.get('theme'));
+		const type = scoreboardRegistry.pageType(params.plugin);
 		
 		// Check if the plugin exists
 		const scoreboard = scoreboardRegistry.getScoreboard(type);
@@ -71,12 +68,18 @@ export async function load({ params, url }) {
 		}
 		
 		// Build options: config defaults (base then extension) + URL overrides
-		const options = buildOptions({
+		const optionsOn = (onSmallScreen) => buildOptions({
 			scoreboard,
 			url,
 			reservedKeys: new Set(['fop', 'noExpiry']),
-			registry: scoreboardRegistry
+			registry: scoreboardRegistry,
+			forPage: true,
+			onSmallScreen
 		});
+		const options = optionsOn(false);
+
+		// On a phone or a small tablet, the theme can be another one. It is the browser that knows which one to use: see +page.svelte
+		const smallScreenOptions = optionsOn(true);
 
 		if (scoreboard.config?.category === 'documents') {
 			await refreshResourcesForDocuments(scoreboard.config.requires || []);
@@ -116,6 +119,7 @@ export async function load({ params, url }) {
 		// Some helpers return a reduced `options` object for presentation, but the route
 		// uses `data.options` to build subsequent API URLs and must not lose query flags.
 		returnData.options = options;
+		if (smallScreenOptions.theme !== options.theme) returnData.smallScreenOptions = smallScreenOptions;
 		return returnData;
 		
 	} catch (err) {

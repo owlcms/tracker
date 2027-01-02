@@ -10,7 +10,7 @@
  * in an instance.
  *
  * A plugin with instances can come with some, in `standardInstances`. They are there without a folder, which is created when
- * something is saved, and they cannot be deleted. The scoreboards also have one for each theme of the user: see theme-instances.js.
+ * something is saved, and they cannot be deleted.
  */
 
 import AdmZip from 'adm-zip';
