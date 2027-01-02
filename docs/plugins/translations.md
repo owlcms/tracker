@@ -48,8 +48,7 @@ our-club/ranking/translations.xlsx      ...Rank    Rank    Classement
 This is done for each language separately: an empty `fr` cell in the file of `ranking` also takes the French of `our-club/`.
 
 The first sheet has the keys in the first column, and a column for each language: `en`, `fr`, `fr_CA`... A column such as `fr_CA` needs only
-the texts that are different from `fr`. Arabic (`ar`) and Hebrew (`he`) are not used: the pages of Tracker are not written from right to left, and
-show English for these two languages: the command puts the English in their columns.
+the texts that are different from `fr`.
 
 To create the file, or to add the new texts to it:
 

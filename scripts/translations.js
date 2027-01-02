@@ -36,10 +36,8 @@ const TRACKER = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const TRANSLATIONS_FILE = 'translations.xlsx';
 // columns of the sheet that are not real languages: they hold line numbers
 const NOT_LANGUAGES = ['ia', 'io'];
-// the tracker shows these in English: their columns get the English text
-const ENGLISH_ONLY = ['ar', 'he'];
 // these are completed by their base language, or are not real languages
-const NOT_FILLED = ['en', 'en_US', 'en_CA', 'en_AU', 'es_419', 'fr_CA', 'fr_FR', 'ar', 'he', ...NOT_LANGUAGES];
+const NOT_FILLED = ['en', 'en_US', 'en_CA', 'en_AU', 'es_419', 'fr_CA', 'fr_FR', ...NOT_LANGUAGES];
 
 /** the rows of a CSV file; a field in quotes can have commas, line breaks and doubled quotes */
 export function parseCsv(text) {
@@ -201,16 +199,7 @@ async function updatePluginFile(folder, languages, sheet, usedByTracker) {
 		rows.set(key, page.addRow(values));
 		added++;
 	}
-	let copied = 0;
-	for (const [key, english] of texts) {
-		for (const language of ENGLISH_ONLY.filter((locale) => columns.has(locale))) {
-			const cell = rows.get(key).getCell(columns.get(language));
-			if (cell.text === english) continue;
-			cell.value = english;
-			copied++;
-		}
-	}
-	if (added + changed + copied > 0) await workbook.xlsx.writeFile(file);
+	if (added + changed > 0) await workbook.xlsx.writeFile(file);
 	const unused = [...rows.keys()].filter((key) => !texts.has(key));
 	if (unused.length > 0) console.warn(`${name}: no longer used: ${unused.join(', ')}`);
 	const filled = [...columns.keys()].filter((language) => language !== 'key' && !NOT_FILLED.includes(language));
@@ -256,7 +245,7 @@ async function main() {
 		rmSync(tsv, { force: true });
 		console.log('All the texts are in translation4.csv.');
 	} else {
-		const lines = [header, ...Array.from(rows, ([key, row]) => [key, ...header.slice(1).map((locale) => (ENGLISH_ONLY.includes(locale) ? row.en : row[locale] ?? ''))])];
+		const lines = [header, ...Array.from(rows, ([key, row]) => [key, ...header.slice(1).map((locale) => row[locale] ?? '')])];
 		writeFileSync(tsv, lines.map((line) => line.join('\t')).join('\n') + '\n');
 		const filled = header.slice(1).filter((locale) => !NOT_FILLED.includes(locale));
 		const empty = Array.from(rows.values()).reduce((count, row) => count + filled.filter((locale) => !row[locale]).length, 0);
