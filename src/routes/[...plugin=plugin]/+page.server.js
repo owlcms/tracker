@@ -14,7 +14,7 @@ import { competitionHub } from '$lib/server/competition-hub.js';
 import { pageTexts } from '$lib/server/plugin-texts.js';
 import { buildOptions } from '$lib/server/build-options.js';
 import { refreshResourcesForDocuments } from '$lib/server/document-refresh.js';
-import { error } from '@sveltejs/kit';
+import { error, isRedirect, redirect } from '@sveltejs/kit';
 
 export async function load({ params, url }) {
 	try {
@@ -22,6 +22,14 @@ export async function load({ params, url }) {
 		await scoreboardRegistry.initialize();
 		await scoreboardRegistry.refreshDropins();
 		
+		// one that has the name of a style of OWLCMS, such as /rankings/public
+		const place = scoreboardRegistry.placeAddress(params.plugin);
+		if (place) {
+			const query = new URLSearchParams(url.searchParams);
+			query.set(place.parameter, 'true');
+			redirect(307, `/${place.type}?${query}`);
+		}
+
 		// Get the plugin from the route param (e.g., "lifting-order")
 		const type = scoreboardRegistry.pageType(params.plugin, url.searchParams.get('theme'));
 		
@@ -112,6 +120,7 @@ export async function load({ params, url }) {
 		return returnData;
 		
 	} catch (err) {
+		if (isRedirect(err)) throw err;
 		console.error('[Plugin Route] Error:', err);
 		if (err.status) throw err;
 		throw error(500, { message: err.message });

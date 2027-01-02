@@ -74,6 +74,7 @@ export const HOME_TEXTS = {
 	'Tracker.Option.action.createTheme.help': 'Make a theme of your own, which starts the same as the one selected. All the scoreboards can use it.',
 	'Tracker.Home.ThemeStart': 'Start from',
 	'Tracker.Home.OpenThemes': 'Open Themes Directory',
+	'Tracker.Home.ThemesToUpdate': 'The scoreboards have changed since these themes were made: {0}. Their README.md says how to update them with an AI agent.',
 	// what the notifications say
 	'Tracker.Home.ActionDone': 'Done',
 	'Tracker.Home.ActionFailed': 'This could not be done',

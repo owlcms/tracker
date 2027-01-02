@@ -47,16 +47,16 @@ themes:
 instances: true,
 standardInstances: [
   { folder: 'default', name: 'Mobile-Responsive' },
-  { folder: 'public', name: 'Public', options: [{ key: 'theme', default: 'public', hidden: true }] }
+  { folder: 'grid', name: 'Grid', options: [{ key: 'theme', default: 'grid', hidden: true }] }
 ],
 options: [
-  { key: 'theme', label: 'Theme', type: 'select', options: ['responsive', 'public'], default: 'responsive' }
+  { key: 'theme', label: 'Theme', type: 'select', options: ['responsive', 'grid'], default: 'responsive' }
 ]
 ```
 
 | Key | |
 |---|---|
-| `folder` | the end of its address, as in `/rankings/public`, and the name of its settings folder |
+| `folder` | the end of its address, as in `/rankings/grid`, and the name of its settings folder |
 | `name` | its name in the list, in English |
 | `options` | what is different for it in the options of the plugin. Here, its theme is not in the dialog. |
 

@@ -7,6 +7,7 @@ const ADDRESSES = { scoreboard: 'scoreboardUrl', startList: 'startListUrl', meda
 
 /**
  * The address of a view for a platform: /displays is in OWLCMS, and the other pages are in the tracker.
+ * Those of the tracker are for the room, unless the page is for the video stream.
  * @param {{ language?: string, theme?: string, video?: boolean, forPublic?: boolean }} [options] those of the page. The theme is for an address that has none: /rankings
  */
 export function frameAddress(address, fopName, { language, theme, video = false, forPublic = false } = {}) {
@@ -22,7 +23,7 @@ export function frameAddress(address, fopName, { language, theme, video = false,
 		if (!ofOwlcms && !params.has('lang') && language) params.set('lang', language);
 		if (!ofOwlcms && !params.has('theme') && theme && /^\/[^/]+\/?$/.test(page)) params.set('theme', theme);
 		if (video && !params.has('video')) params.set('video', 'true');
-		if (forPublic && !params.has('public')) params.set('public', 'true');
+		if (!video && (forPublic || !ofOwlcms) && !params.has('public') && !params.has('video')) params.set('public', 'true');
 	}
 	return params.size > 0 ? `${page}?${params}` : page;
 }

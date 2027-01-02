@@ -1,6 +1,6 @@
 import { owlcmsPlatforms, scoreboardRegistry } from '$lib/server/scoreboard-registry.js';
 import { competitionHub } from '$lib/server/competition-hub.js';
-import { customThemes, selectedTheme, withCustomThemes } from '$lib/server/board-themes.js';
+import { customThemes, isFromOlderSheets, selectedTheme, withCustomThemes } from '$lib/server/board-themes.js';
 import { isFromThisComputer } from '$lib/server/open-file.js';
 import { OWLCMS_THEME_OPTION } from '$lib/scoreboard-themes.js';
 import { withUploadButton } from '$lib/plugin-upload.js';
@@ -171,6 +171,7 @@ export async function load({ url, cookies, request, getClientAddress }) {
 		scoreboards,
 		themes,
 		selectedTheme: selectedTheme(),
+		themesToUpdate: customThemes().filter(isFromOlderSheets),
 		canOpenFolders: isFromThisComputer({ request, getClientAddress }),
 		dropinProblems: scoreboardRegistry.getDropinProblems(),
 		landingPageCategories,

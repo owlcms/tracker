@@ -5,7 +5,8 @@
  */
 
 import { messageText } from '../message-texts.js';
-import { baseTheme, createTheme, customThemes } from './board-themes.js';
+import { isOwlcmsTheme } from '../scoreboard-themes.js';
+import { createTheme, customThemes } from './board-themes.js';
 import { instanceFolderName, savedValue } from './plugin-instances.js';
 
 const themeOf = ({ options = [] }) => options.find(({ key }) => key === 'theme')?.default;
@@ -30,13 +31,9 @@ export function themeInstancesOf(plugin, config) {
 			continue;
 		}
 		if (![undefined, theme].includes(savedValue(plugin, folder, 'theme'))) continue;
-		// it starts with the same options as the theme that it is made from
-		const base = baseTheme(theme);
-		const { options = [] } = standard.find((instance) => themeOf(instance) === base) || {};
-		instances.push({
-			folder, name: theme, ofTheme: true, version: `${theme}|${base}`,
-			options: [{ key: 'theme', default: theme, hidden: true }, ...options.filter(({ key }) => key !== 'theme')]
-		});
+		// it starts with the same options as the themes that come with the tracker
+		const { options = [] } = standard.find((instance) => isOwlcmsTheme(themeOf(instance))) || {};
+		instances.push({ folder, name: theme, ofTheme: true, version: theme, options: [{ key: 'theme', default: theme, hidden: true }, ...options.filter(({ key }) => key !== 'theme')] });
 	}
 	return { instances, refused };
 }

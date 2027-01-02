@@ -32,12 +32,12 @@ describe('the view of the public', () => {
 describe('the address of a view', () => {
 	it('is in OWLCMS for /displays, and in the tracker for the others', () => {
 		expect(frameAddress('/displays/publicMedals', 'A', { language: 'fr' })).toBe('/proxy/displays/publicMedals?fop=A');
-		expect(frameAddress('/start-order/public', 'A', { language: 'fr' })).toBe('/start-order/public?fop=A&lang=fr');
+		expect(frameAddress('/start-order/nogrid', 'A', { language: 'fr' })).toBe('/start-order/nogrid?fop=A&lang=fr&public=true');
 		expect(frameAddress('https://example.org/a?b=c', 'A', { language: 'fr' })).toBe('https://example.org/a?b=c');
 	});
 
 	it('keeps the parameters that it has', () => {
-		expect(frameAddress('/rankings/public?fop=B&lang=es&showLeaders=true', 'A', { language: 'fr' })).toBe('/rankings/public?fop=B&lang=es&showLeaders=true');
+		expect(frameAddress('/rankings/nogrid?fop=B&lang=es&public=false', 'A', { language: 'fr' })).toBe('/rankings/nogrid?fop=B&lang=es&public=false');
 		expect(frameAddress(' /displays/publicStartList?token=x ', 'Platform 1')).toBe('/proxy/displays/publicStartList?token=x&fop=Platform+1');
 	});
 
@@ -55,11 +55,11 @@ describe('the address of a view', () => {
 			startList: '/start-list/grid?fop=A&lang=fr&video=true',
 			medals: '/proxy/displays/publicMedals?fop=A&video=true'
 		});
-		expect(viewAddresses({ scoreboardUrl: '/rankings', public: true }, 'A')).toEqual({ scoreboard: '/rankings?fop=A&public=true' });
+		expect(viewAddresses({ scoreboardUrl: '/rankings', medalsUrl: '/displays/medals', public: true }, 'A')).toEqual({ scoreboard: '/rankings?fop=A&public=true', medals: '/proxy/displays/medals?fop=A&public=true' });
 		expect(frameAddress('https://example.org/a', 'A', { theme: 'blue', video: true })).toBe('https://example.org/a');
 	});
 
 	it('is not there for a view that is not used', () => {
-		expect(viewAddresses({ scoreboardUrl: '/rankings', startListUrl: '', medalsUrl: '//example.org' }, 'A')).toEqual({ scoreboard: '/rankings?fop=A' });
+		expect(viewAddresses({ scoreboardUrl: '/rankings', startListUrl: '', medalsUrl: '//example.org' }, 'A')).toEqual({ scoreboard: '/rankings?fop=A&public=true' });
 	});
 });

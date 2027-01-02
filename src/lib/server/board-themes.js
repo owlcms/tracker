@@ -1,32 +1,20 @@
 /**
- * The themes of the boards of OWLCMS, and where their style sheets are. As in OWLCMS, a theme is a folder that all the
- * scoreboards share:
+ * The themes of the boards of OWLCMS, and where their style sheets are. A theme is a folder that all the scoreboards share. It has the
+ * style sheets for the three places where a scoreboard is, which the address of the page gives: see placeOf in scoreboard-themes.js.
  *
- *   owlcms-board/<theme>/          the themes that come with the tracker: nogrid, grid, public and transparent
- *   settings/themes/<theme>/css/   the changes of the user to one of those
- *   settings/<plugin>/<instance>/files/   a style sheet that is there is used by that scoreboard only, whatever its theme
+ *   css/          the warmup area
+ *   css-public/   the room, with public=true
+ *   css-video/    the video stream, with video=true
+ *   assets/       its logos, backgrounds, videos and fonts: see theme-assets.js
  *
- * As in OWLCMS, Grid is a layer over No Grid, and Transparent over Public: what the user changes in one is also in the other.
- * Their style sheets are at /local/css/<theme>/<name>, as in OWLCMS.
+ * - The themes that come with the tracker are in owlcms-board/<theme>/: No Grid and Grid.
+ * - Those of the user are in settings/themes/<theme>/, at the addresses /local/css/<theme>/. They are complete: a new one is a copy. What a
+ *   style sheet imports is always in the same theme, and nothing is added to what it says.
+ * - original/ has the style sheets that a theme of the user started from. They are never used by a page: whoever updates the theme
+ *   for a new version of the boards, such as an LLM, finds there what was changed on purpose.
+ * - settings/<plugin>/<instance>/files/ can have a style sheet for that scoreboard only, whatever its theme.
  *
- * A theme of the user has two versions, which share its assets:
- *
- *   settings/themes/<theme>/css-public/   for the screens of the room
- *   settings/themes/<theme>/css-video/    for the video stream: the address of the page has video=true
- *   settings/themes/<theme>/css/          what both have, such as the colors and the logos
- *
- * A style sheet that is missing in css-public is that of the theme of OWLCMS that it is made from, then that of css. For the video:
- * - when css-video is empty, or imports from css-public, it is the one of the room without its background;
- * - else the video has a design of its own, which has nothing from the room: it is that of Transparent, then that of css.
- *
- * The addresses have the same folders, /local/css/<theme>/css-public/<name>, so that an import can be ../css/colors.css. The same
- * style sheet of another theme is also found with ../public/colors.css, as in OWLCMS: see its route.
- *
- * One of the themes can be selected for all the scoreboards: see selectedTheme.
- *
- * The pictures of a theme are at /local/css/<theme>/assets/<name>: see theme-assets.js.
- *
- * See docs/plugins/scoreboard-themes.md.
+ * One of the themes can be selected for all the scoreboards: see selectedTheme. See docs/plugins/scoreboard-themes.md.
  */
 
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -34,7 +22,7 @@ import { dirname, join } from 'node:path';
 import JSON5 from 'json5';
 import { messageText } from '../message-texts.js';
 import { SHEETS_VERSION } from '../owlcms-board/copied/sheetsVersion.js';
-import { isOwlcmsTheme, isPublic, isVideo, OWLCMS_THEMES } from '../scoreboard-themes.js';
+import { isOwlcmsTheme, OWLCMS_THEMES, PLACES } from '../scoreboard-themes.js';
 import { bundledFile } from './bundled-file.js';
 import { themesFolder } from './folders.js';
 import { isFileName } from './plugin-files.js';
@@ -42,18 +30,9 @@ import { filesIn } from './plugin-instances.js';
 import { assetsFolder } from './theme-assets.js';
 
 const DEFAULT_THEME = 'nogrid';
-
-/** The folders for the style sheets of a theme of the user */
-const SHARED = 'css';
-const ROOM = 'css-public';
-const VIDEO = 'css-video';
-const SHEET_FOLDERS = [SHARED, ROOM, VIDEO];
-/** the theme of OWLCMS for the video stream, and the one that a theme is made from when its style sheets do not say */
-export const VIDEO_THEME = 'transparent';
-const ROOM_THEME = 'public';
-
-/** As in OWLCMS, these import the style sheets of another one, and add what is different */
-const MADE_FROM = { grid: 'nogrid', transparent: 'public' };
+/** the names of the styles of OWLCMS, which are places here, and that of the theme that adapts to the screen */
+const OTHER_NAMES = ['public', 'transparent', 'responsive'];
+const ORIGINAL = 'original';
 
 /** What each board of OWLCMS loads, as in its render(); these import others */
 const SHEETS = {
@@ -63,31 +42,13 @@ const SHEETS = {
 	'resultsmedals-template': ['colors', 'results', 'resultsMedalsCustomization'],
 	'attempt-board-template': ['colors', 'attemptboard']
 };
+const ALL_SHEETS = [...new Set(Object.values(SHEETS).flat())].map((name) => `${name}.css`);
 
 /** As in OWLCMS, the font named BigTitle in the style sheets. The browser ignores a font in those of a board: it is loaded by the page. */
 const TITLE_FONT = 'bigtitle';
 
-/** What the version of the room loses on video. The style sheets that are loaded last can have set the color again. */
-const NO_BACKGROUND_COLOR = '\n* {\n\t--pageBackgroundColor: transparent;\n}\n';
-const NO_BANDS = '\n:host {\n\tbackground: transparent;\n}\n';
-const WITHOUT_BACKGROUND = {
-	'colors.css': '\n* {\n\t--pageBackgroundColor: transparent;\n\t--pageBackgroundImage: none;\n\t--forcedScreenAspectRatio: initial;\n}\n',
-	'results.css': NO_BANDS,
-	'resultsMulti.css': NO_BANDS,
-	...Object.fromEntries(['resultsCustomization.css', 'resultsMultiCustomization.css', 'resultsMedalsCustomization.css', 'startListCustomization.css']
-		.map((name) => [name, NO_BACKGROUND_COLOR]))
-};
-
-const sheetFolder = (theme, folder) => join(themesFolder(), theme, folder);
-/** the one of a theme of OWLCMS */
-const folderOf = (theme) => sheetFolder(theme, SHARED);
+const folderOf = (theme, place) => join(themesFolder(), theme, place);
 const isThemeName = (name) => /^[\p{L}\p{N}][\p{L}\p{M}\p{N} _-]{0,79}$/u.test(name) && name.trim() === name;
-const IMPORT = /@import\s+(?:url\()?["']([^"'?]+)/g;
-const IMPORT_OF_THEME = /@import\s+"\.\.\/(\w+)\/(\w+\.css)[^"]*";/g;
-const importsOf = (text) => [...text.matchAll(IMPORT)].map(([, address]) => address);
-/** the themes or the folders that the style sheets of a folder import from, in the order of their names: for ../public/colors.css, public */
-const importedFrom = (folder) => filesIn(folder).filter(({ name }) => name.endsWith('.css'))
-	.flatMap(({ content }) => importsOf(String(content))).map((address) => /^\.\.\/([^/]+)\//.exec(address)?.[1]).filter(Boolean);
 
 /** the folders in settings/themes */
 const themeFolders = () => (existsSync(themesFolder()) ? readdirSync(themesFolder(), { withFileTypes: true }) : [])
@@ -97,10 +58,10 @@ const themeFolders = () => (existsSync(themesFolder()) ? readdirSync(themesFolde
 const userThemes = () => themeFolders().filter((name) => !isOwlcmsTheme(name)).sort((a, b) => a.localeCompare(b));
 
 /** Those for the scoreboards. One that has no style sheets is only for the other plugins. */
-export const customThemes = () => userThemes().filter((name) => SHEET_FOLDERS.some((folder) => existsSync(sheetFolder(name, folder))));
+export const customThemes = () => userThemes().filter((name) => PLACES.some((place) => existsSync(folderOf(name, place))));
 
-/** the theme to use for the one that is asked for: its folder can have been deleted */
-const usedTheme = (theme) => (isOwlcmsTheme(theme) || customThemes().includes(theme) ? theme : DEFAULT_THEME);
+/** The theme to use for the one that is asked for: its folder can have been deleted */
+export const usedTheme = (theme) => (isOwlcmsTheme(theme) || customThemes().includes(theme) ? theme : DEFAULT_THEME);
 
 const selectionFile = () => join(themesFolder(), 'settings.json5');
 
@@ -128,204 +89,117 @@ export function selectTheme(theme) {
 }
 
 /**
- * The theme of OWLCMS that a theme is made from, in the room: itself, or for one of the user, the first that its style sheets import,
- * such as ../public/colors.css. A board has the same content and the same behavior in both.
+ * What is at the address /local/css/<theme>/<place>/<name>: the `file` of the theme, or `other`, the address of the style sheet of No Grid
+ * when the theme does not have it, so that a screen is never blank. The home page says which ones are missing.
+ * @returns {{ file: string } | { other: string } | null}
  */
-export function baseTheme(theme) {
-	const used = usedTheme(theme);
-	if (isOwlcmsTheme(used)) return used;
-	return [ROOM, SHARED].flatMap((folder) => importedFrom(sheetFolder(used, folder))).find(isOwlcmsTheme) ?? ROOM_THEME;
+export function themeContent(theme, place, name) {
+	if (!isFileName(name) || !PLACES.includes(place) || !customThemes().includes(theme)) return null;
+	const file = join(folderOf(theme, place), name);
+	if (existsSync(file)) return { file };
+	return ALL_SHEETS.includes(name) ? { other: `/owlcms-board/${DEFAULT_THEME}/${place}/${name}?v=${SHEETS_VERSION}` } : null;
 }
 
-/** The theme for a page with these options: public=true is Public, except for a theme of the user, which has its own version for the room. */
-export const themeFor = (options) => (isPublic(options) && isOwlcmsTheme(usedTheme(options.theme)) ? ROOM_THEME : options.theme);
-
-/** The theme of OWLCMS for a page with these options: on video, the boards are always those of the video stream. */
-export const boardTheme = (options) => (isVideo(options) ? VIDEO_THEME : baseTheme(themeFor(options)));
-
-/** a file of a theme that comes with the tracker, or null */
-function shippedFile(theme, name) {
-	try {
-		return bundledFile(`owlcms-board/${theme}/${name}`);
-	} catch {
-		return null;
-	}
-}
-
-/**
- * What is at the address /local/css/<theme>/<name>, for a theme of OWLCMS: the `file` of the user, or the `text` of the style sheet that
- * comes with the tracker, or null. In this text, the style sheets that are imported from another theme are brought in: those that
- * they import are then the ones of this theme. One that the user has is still imported, so that its pictures are found.
- * @returns {{ file?: string, text?: string } | null}
- */
-export function themeContent(theme, name) {
-	if (!isFileName(name) || !isOwlcmsTheme(theme)) return null;
-	const own = join(folderOf(theme), name);
-	if (existsSync(own)) return { file: own };
-	const shipped = shippedFile(theme, name);
-	if (!shipped) return MADE_FROM[theme] ? importable(MADE_FROM[theme], name) : null;
-	return {
-		text: readFileSync(shipped, 'utf8').replace(IMPORT_OF_THEME, (statement, other, sheet) => themeContent(other, sheet)?.text ?? statement)
-	};
-}
-
-/** The text of a style sheet of a theme of OWLCMS, for another theme. One of the user is imported from where it is, for the addresses of its pictures. */
-const importable = (theme, name) => (existsSync(join(folderOf(theme), name)) ? { text: `@import "../${theme}/${name}";\n` } : themeContent(theme, name));
-
-/** whether the style sheets for the video stream are a design of their own, and not changes to those of the room */
-function hasVideoDesign(theme) {
-	if (!filesIn(sheetFolder(theme, VIDEO)).some(({ name }) => name.endsWith('.css'))) return false;
-	// in OWLCMS, both are themes: the one for the video imports ../<theme>/colors.css
-	return !importedFrom(sheetFolder(theme, VIDEO)).some((from) => [ROOM, theme].includes(from));
-}
-
-/** the address of the original, when what is in css comes after: imports must be first */
-const ORIGINAL = 'original-';
-
-/** The text of a style sheet that a version of a theme of the user does not have, or null */
-function missingSheet(theme, folder, name) {
-	const ofRoom = folder === VIDEO && !hasVideoDesign(theme);
-	if (ofRoom && !name.startsWith(ORIGINAL)) {
-		const room = existsSync(join(sheetFolder(theme, ROOM), name)) ? `@import "../${ROOM}/${name}";\n` : missingSheet(theme, ROOM, name);
-		return room && `${room}${WITHOUT_BACKGROUND[name] ?? ''}`;
-	}
-	const original = (sheet) => importable(folder === VIDEO && !ofRoom ? VIDEO_THEME : baseTheme(theme), sheet)?.text ?? null;
-	if (name.startsWith(ORIGINAL)) return original(name.slice(ORIGINAL.length));
-	if (!existsSync(join(sheetFolder(theme, SHARED), name))) return original(name);
-	return `${original(name) === null ? '' : `@import "${ORIGINAL}${name}";\n`}@import "../${SHARED}/${name}";\n`;
-}
-
-/**
- * The same for a theme of the user, at the address /local/css/<theme>/<folder>/<name>
- * @param {string} folder css, css-public or css-video
- */
-export function customThemeContent(theme, folder, name) {
-	if (!isFileName(name) || !SHEET_FOLDERS.includes(folder) || !customThemes().includes(theme)) return null;
-	const own = join(sheetFolder(theme, folder), name);
-	if (existsSync(own)) return { file: own };
-	const text = folder === SHARED ? null : missingSheet(theme, folder, name);
-	return text === null ? null : { text };
-}
-
-/**
- * Another address for a style sheet of a theme, or null. With the addresses of OWLCMS, a style sheet of a theme of the user can import
- * ../public/colors.css or ../otherTheme/colors.css, and have the picture ../../logos/name.png.
- * @param {{ theme: string, folder?: string, file: string }} address of /local/css/<theme>/<file> or /local/css/<theme>/<folder>/<file>
- * @returns {string | null} relative to it
- */
-export function otherAddress({ theme, folder, file }) {
-	if (!isFileName(file)) return null;
-	const name = encodeURIComponent(file);
-	if (folder) return !SHEET_FOLDERS.includes(folder) && usedTheme(folder) === folder ? `../../${encodeURIComponent(folder)}/${name}` : null;
-	if (customThemes().includes(theme)) return `${ROOM}/${name}`;
-	return theme === 'logos' ? `../../logos/${name}` : null;
-}
-
-/** The themes whose style sheets a board uses when it has this one: a theme can import from another one */
-function themesOf(theme, names, found = new Set()) {
-	found.add(theme);
-	for (const name of names) {
-		const shipped = shippedFile(theme, name);
-		for (const address of shipped ? importsOf(readFileSync(shipped, 'utf8')) : []) {
-			const [, other = theme, sheet] = /^(?:\.\.\/([^/]+)\/|\.\/)?([^/]+)$/.exec(address) || [];
-			if (sheet) themesOf(other, [sheet], found);
-		}
-	}
-	return found;
-}
+/** What a theme of the user does not have, such as css-video/colors.css, or css-video when it has nothing there */
+export const missingSheets = (theme) => PLACES.flatMap((place) => {
+	const missing = ALL_SHEETS.filter((name) => !existsSync(join(folderOf(theme, place), name)));
+	return missing.length === ALL_SHEETS.length ? [place] : missing.map((name) => `${place}/${name}`);
+});
 
 const timesIn = (folder) => (existsSync(folder) ? readdirSync(folder).map((name) => statSync(join(folder, name), { throwIfNoEntry: false })?.mtimeMs || 0) : []);
 
 /**
  * Where a board finds its style sheets, by name, or null when they are all those that come with the tracker. The addresses
- * change when a file does, so that the pages that are open use it. A theme can import from another one.
+ * change when a file does, so that the pages that are open use it.
  * @param {string} element the board of OWLCMS
  * @param {string} theme
- * @param {object} [instance] the instance of the plugin, which can have style sheets of its own in its files: they are for the room
- * @param {boolean} [video] for the video stream
- * @returns {Record<string, string> | null} with `bigtitle` when the theme has a title font, for the page
+ * @param {string} place css, css-public or css-video
+ * @param {object} [instance] the instance of the plugin, which can have style sheets of its own in its files: they are not for the video stream
+ * @returns {Record<string, string> | null} with `bigtitle` when the theme has a title font there, for the page
  */
-export function sheetAddresses(element, theme, instance = null, video = false) {
-	const selected = usedTheme(theme);
-	const custom = !isOwlcmsTheme(selected);
-	const used = video && !custom ? VIDEO_THEME : selected;
-	const own = instance && !video ? SHEETS[element].filter((name) => existsSync(join(instance.filesFolder, `${name}.css`))) : [];
-	if (own.length === 0) {
-		if (!existsSync(themesFolder())) return null;
-		if (!custom && ![...themesOf(used, SHEETS[element].map((name) => `${name}.css`))].some((name) => existsSync(folderOf(name)))) return null;
-	}
-	const folders = [...themeFolders().flatMap((name) => [...SHEET_FOLDERS.map((folder) => sheetFolder(name, folder)), assetsFolder(name)]), ...(own.length > 0 ? [instance.filesFolder] : [])];
-	const changed = `${SHEETS_VERSION}-${Math.round(Math.max(0, ...folders.flatMap(timesIn))).toString(36)}`;
-	const version = video ? VIDEO : ROOM;
-	const content = (name) => (custom ? customThemeContent(used, version, name) : themeContent(used, name));
-	const address = `/local/css/${encodeURIComponent(used)}${custom ? `/${version}` : ''}`;
-	const names = [...SHEETS[element], ...(content(`${TITLE_FONT}.css`) ? [TITLE_FONT] : [])];
-	return Object.fromEntries(names.map((name) => [
-		name, `${own.includes(name) ? instance.filesUrl : address}/${name}.css?v=${changed}`
-	]));
+export function sheetAddresses(element, theme, place, instance = null) {
+	const used = usedTheme(theme);
+	const custom = !isOwlcmsTheme(used);
+	const own = instance && place !== 'css-video' ? SHEETS[element].filter((name) => existsSync(join(instance.filesFolder, `${name}.css`))) : [];
+	if (!custom && own.length === 0) return null;
+	const folders = [...(custom ? [...PLACES.map((each) => folderOf(used, each)), assetsFolder(used)] : []), ...(own.length > 0 ? [instance.filesFolder] : [])];
+	const version = `${SHEETS_VERSION}-${Math.round(Math.max(0, ...folders.flatMap(timesIn))).toString(36)}`;
+	const address = custom ? `/local/css/${encodeURIComponent(used)}/${place}` : `/owlcms-board/${used}/${place}`;
+	const names = [...SHEETS[element], ...(custom && existsSync(join(folderOf(used, place), `${TITLE_FONT}.css`)) ? [TITLE_FONT] : [])];
+	return Object.fromEntries(names.map((name) => [name, `${own.includes(name) ? instance.filesUrl : address}/${name}.css?v=${version}`]));
 }
 
-const readme = (name, theme) => `# ${name}: a theme for the scoreboards
+/** The logos of the boards in a theme of the user: the one in its assets, or else that of OWLCMS. See theme-assets.js */
+const THEME_LOGOS = [/var\(--board-logo-(left|right), url\('[^']*'\)\)/g, (_, side) => `url('../assets/${side === 'left' ? 'logoLeft' : 'logoRight'}')`];
+
+/** The style sheets of a theme that comes with the tracker, as they are in a theme of the user: [{ name, content }], such as css/colors.css */
+const standardSheets = (theme) => PLACES.flatMap((place) => filesIn(dirname(bundledFile(`owlcms-board/${theme}/${place}/colors.css`)))
+	.filter(({ name }) => name.endsWith('.css'))
+	.map(({ name, content }) => ({
+		name: `${place}/${name}`,
+		content: String(content).replace(/^\/\* Copied from OWLCMS.*\n/, '').replace(/(\.css)\?v=\w+/g, '$1').replace(...THEME_LOGOS)
+	})));
+
+/** the style sheets that a theme of the user started from */
+const originalSheets = (theme) => PLACES.flatMap((place) => filesIn(join(folderOf(theme, ORIGINAL), place)).map(({ name, content }) => ({ name: `${place}/${name}`, content: String(content) })));
+
+/** Whether a theme of the user started from style sheets that are no longer those of the tracker. One without originals does not say. */
+export function isFromOlderSheets(theme) {
+	const original = new Map(originalSheets(theme).map(({ name, content }) => [name, content]));
+	return original.size > 0 && !OWLCMS_THEMES.some((standard) => standardSheets(standard).every(({ name, content }) => original.get(name) === content));
+}
+
+/** The files of a theme of the user, to give them with the settings that use it: [{ name, content }], such as css/colors.css */
+export const filesOfTheme = (theme) => (userThemes().includes(theme) ? ['', ...PLACES, 'assets', ...PLACES.map((place) => `${ORIGINAL}/${place}`)] : [])
+	.flatMap((folder) => filesIn(join(themesFolder(), theme, folder)).map(({ name, content }) => ({ name: folder ? `${folder}/${name}` : name, content })));
+
+const readme = (name) => `# ${name}: a theme for the scoreboards
 
 This theme is used by all the scoreboards that have "${name}" in their settings. An open page uses the changes at its next update. The
 tracker never changes these files.
 
-- css/ has what the screens of the room and the video stream have in common, such as the colors and the logos.
-- css-public/ has the style sheets for the screens of the room. They start the same as "${theme}", then import those of css/.
-- css-video/ has the style sheets for the video stream. It can stay empty: see below.
-- assets/ has the logos, the backgrounds and the videos.
+| Folder | For | In the address | It started from, in OWLCMS |
+|---|---|---|---|
+| css/ | the warmup area | /rankings | css/nogrid, or css/grid |
+| css-public/ | the room | /rankings?public=true | css/public |
+| css-video/ | the video stream: what is behind the scoreboard is seen | /rankings?video=true | css/transparent |
+| assets/ | the logos, backgrounds, videos and fonts, for the three | | |
+| original/ | the style sheets that this theme started from. Do not change them: no page uses them. | | |
 
-## Video stream
+## Rules
 
-It uses the same addresses, with video=true: /rankings?video=true. What is behind the scoreboard is then seen.
+- A theme is complete. What a style sheet imports, and its pictures, are always in this folder: "../css-public/colors.css", "./results.css" or
+  "../assets/logoLeft". Nothing is added to what the files say.
+- The colors that are only for the competition are usually in css-public/ and css-video/. Put them in css/ too if the warmup area must have them.
+- Keep the imports first in a file.
+- The same design in the room and on video: a new theme starts like this. Each style sheet of css-video/ imports the one of css-public/, and has what is different after it.
+  The background color is already transparent there. If css-public/results.css or attemptboard.css has a background picture, remove it in the same file of css-video/:
 
-- The same design in the room and on video: leave css-video/ empty. The video stream has the style sheets of the room, without the background.
-  To change something else, such as the colors, create css-video/colors.css:
+      @import "../css-public/results.css";
 
-      @import "../css-public/colors.css";
-
-      * {
-        --pageBackgroundColor: transparent;
-        --pageBackgroundImage: none;
+      .wrapper {
+        background-image: none;
       }
 
-- Another design on video, such as a frame: the style sheets of css-video/ import those of "transparent" and of css/, and have nothing from
-  css-public/. One that is not there is that of "transparent", then that of css/.
+- Another design on video: the style sheets of css-video/ import nothing from css-public/. Replace each of these imports by the text of original/css-public/, and copy
+  resultsDecisionSection.css there, then make the changes.
+- A style sheet can only hide, move or restyle what is on the page. It cannot add content.
 
-      @import "../transparent/results.css";
-      @import "../css/results.css";
+## Where things are
 
-## Addresses in the style sheets
-
-The names are the same as in OWLCMS. The pictures are found as if assets/ were next to the style sheets.
-
-| In a style sheet | What it is |
-|---|---|
-| @import "../${theme}/colors.css" | the same style sheet of another theme |
-| @import "../css/colors.css" | the same style sheet, in css/ of this theme |
-| url("assets/logoLeft.png") | a file in assets/ of this theme |
-| url("../../logos/name.png") | a file in local/logos of OWLCMS, which the tracker receives |
-
-## Style sheets
-
-- What is different goes in css/. A change that is only for the screens of the room, such as the background picture, goes in css-public/.
-- Those of css/ do not import another theme: the video stream would also have its background.
-- Those of css-public/ start with imports. Keep these lines first, and add what is different after them.
-- A style sheet that is not in css-public/ is that of "${theme}", then that of css/. One that has no changes can be deleted, but keep colors.css.
-- The colors are variables, in colors.css. The sizes and the columns are variables at the top of the style sheets of "${theme}",
-  at /local/css/${theme}/results.css and the like: read them there, and give another value here.
+- The colors are variables, in colors.css. The sizes and the columns are variables at the top of results.css, and of resultsMultiCustomization.css for
+  the multiple age groups.
 - For the scoreboards, put the other changes in the files with a name that ends with Customization.css: they are loaded last.
   For the attempt board, everything but the colors is in attemptboard.css.
-- A style sheet can only hide, move or restyle what is on the page. It cannot add content.
 
 ## Title font
 
-css/bigtitle.css has the font of the titles, as local/fonts/bigtitle.css in OWLCMS. Without it, they are in Arial. Name the font BigTitle:
+bigtitle.css, in css-public/ and css-video/, has the font of the titles. Without it, they are in Arial. Name the font BigTitle:
 
     @font-face {
       font-family: 'BigTitle';
       font-weight: 100 900;
-      src: url("assets/BigTitle.woff2") format("woff2");
+      src: url("../assets/BigTitle.woff2") format("woff2");
     }
 
 A font in another style sheet has no effect, because browsers ignore it there.
@@ -334,23 +208,43 @@ A font in another style sheet has no effect, because browsers ignore it there.
 
 Use these names, with any type (.svg, .png, .jpg, .webp, .webm, .mp4), so that the other plugins find them too: logoLeft, logoRight, logoMain,
 logoCeremonies, logoFooter, background, sponsorsFooter, sponsorsFull, welcome, countdown, goodLift, noLift, newRecord, replay.
-When logoLeft, logoRight or logoFooter is not here, it is header_left, header_right or footer_left of local/logos in OWLCMS.
+The address does not need the type: "../assets/logoLeft". When logoLeft, logoRight or logoFooter is not here, it is header_left, header_right or
+footer_left of local/logos in OWLCMS.
+
+## Update this theme for a new version of the tracker
+
+The boards come from OWLCMS, and a new version can have a new column or a new element that this theme has no rules for. The home page says when the
+style sheets of the tracker are no longer those of original/. The update is a merge, to ask of an LLM such as Claude: "Update this theme, as its README says".
+
+There are three versions of each style sheet:
+1. original/<folder>/<file>: what the theme started from.
+2. <folder>/<file>: the theme. Its differences from 1 were made on purpose.
+3. The new one: /owlcms-board/nogrid/<folder>/<file> in the running tracker, or /owlcms-board/grid/ if css/ started from css/grid.
+   Leave out its first line, and the ?v=... of its imports. In its logos, url('../assets/logoLeft') and url('../assets/logoRight') replace var(--board-logo-left, ...) and
+   var(--board-logo-right, ...).
+
+For each style sheet:
+- 1 and 3 are the same: change nothing.
+- 1 and 2 are the same: take 3.
+- All are different: keep the look of 2, and add what the boards now need, such as the rules of a new column, in the colors of this theme.
+- 2 is another design, with little left of 1: change only what the boards now require, and say what was changed.
+
+A style sheet of 2 that only imports another one of this theme gets the changes of that one. Then replace the files of original/ with those of 3, and
+say what to look at on the screens: the warmup area, the room and the video stream.
 `;
 
 /** What is in the folder of the themes, for a user who opens it */
 const FOLDER_README = `# The themes of the scoreboards
 
 Each folder here is a theme, and is in the list of all the scoreboards, under its name. New Theme, under the Standard
-Scoreboards on the home page of the tracker, makes one. To delete a theme, delete its folder.
+Scoreboards on the home page of the tracker, makes one. To delete a theme, delete its folder. To copy it to another tracker, copy its folder.
 
-- <name>/css/ has what the screens of the room and the video stream have in common.
-- <name>/css-public/ has the style sheets for the screens of the room.
-- <name>/css-video/ has those for the video stream. Without them, it has those of the room, without the background.
-- <name>/assets/ has its logos, backgrounds and videos.
+- <name>/css/ has the style sheets for the warmup area.
+- <name>/css-public/ has those for the room: the addresses with public=true.
+- <name>/css-video/ has those for the video stream: the addresses with video=true.
+- <name>/assets/ has its logos, backgrounds, videos and fonts.
 
-A theme made for OWLCMS can be used: copy its folder from local/css, and name it css-public. For example, local/css/myTheme becomes
-myTheme/css-public here. If it has another folder for the video, such as local/css/myThemeTV, that one becomes myTheme/css-video.
-
+The README.md of each theme says how to change it, and how to update it for a new version of the tracker.
 See https://github.com/owlcms/tracker/blob/main/docs/plugins/scoreboard-themes.md
 `;
 
@@ -363,8 +257,7 @@ export function preparedThemesFolder() {
 }
 
 /**
- * Make a theme of the user. From one that comes with the tracker, the style sheets of the room only import those of that theme, so
- * that it follows the next versions of the tracker; from another theme of the user, it has the same files.
+ * Make a theme of the user, which is a copy of another one: one that comes with the tracker, or one of the user.
  * @param {string} typed its name, as typed by the user
  * @param {string} theme the one to start from
  * @returns {{ success: boolean, message: string, name?: string }}
@@ -372,53 +265,28 @@ export function preparedThemesFolder() {
 export function createTheme(typed, theme) {
 	const name = String(typed ?? '').trim();
 	if (!isThemeName(name)) return { success: false, message: messageText('NameNeeded') };
-	const taken = [...themeFolders(), ...OWLCMS_THEMES, 'responsive'];
+	const taken = [...themeFolders(), ...OWLCMS_THEMES, ...OTHER_NAMES];
 	// two names that differ by the case are the same folder on Windows and macOS
 	if (taken.some((other) => other.toLowerCase() === name.toLowerCase())) return { success: false, message: messageText('NameUsed', name) };
 	const source = usedTheme(theme);
-	const files = isOwlcmsTheme(source) ? importingSheets(source) : filesOfTheme(source);
+	const sheets = isOwlcmsTheme(source) ? standardSheets(source) : [];
+	const files = isOwlcmsTheme(source) ? [...sheets, ...sheets.map((sheet) => ({ ...sheet, name: `${ORIGINAL}/${sheet.name}` }))] : filesOfTheme(source);
 	const folder = join(themesFolder(), name);
 	const temporary = join(themesFolder(), `.${name}.tmp`);
 	rmSync(temporary, { recursive: true, force: true });
 	try {
-		for (const part of [...SHEET_FOLDERS, 'assets']) mkdirSync(join(temporary, part), { recursive: true });
-		for (const file of files) writeFileSync(join(temporary, file.name), file.content);
-		writeFileSync(join(temporary, 'README.md'), readme(name, baseTheme(source)));
+		for (const part of [...PLACES, 'assets']) mkdirSync(join(temporary, part), { recursive: true });
+		for (const file of files) {
+			mkdirSync(dirname(join(temporary, file.name)), { recursive: true });
+			writeFileSync(join(temporary, file.name), file.content);
+		}
+		writeFileSync(join(temporary, 'README.md'), readme(name));
 		renameSync(temporary, folder);
 	} finally {
 		rmSync(temporary, { recursive: true, force: true });
 	}
 	return { success: true, message: messageText('Created', name, folder), name };
 }
-
-/** the start of the style sheets that can have pictures */
-const WHAT_GOES_HERE = {
-	'colors.css': `/*
- * What is different goes here, for the screens of the room and for the video stream. What is only for the room, such as the background
- * picture, goes in css-public.
- *   url("assets/logoLeft.png")       a file in the assets folder of this theme
- *   url("../../logos/name.png")      a file in local/logos of OWLCMS
- * The names of the logos, backgrounds and videos are in the README.md of this theme.
- */`,
-	...Object.fromEntries(['results.css', 'resultsCustomization.css', 'resultsMultiCustomization.css', 'attemptboard.css'].map((name) => [
-		name, '/* What is different goes here. A picture is url("assets/logoLeft.png"): see colors.css. */'
-	]))
-};
-
-/**
- * The style sheets of a new theme: for the room, they import those of a theme that comes with the tracker, then the shared ones. The ones
- * that import others of the same theme are left out: without them, theirs import the style sheets of the new theme.
- */
-const importingSheets = (theme) => filesIn(dirname(bundledFile(`owlcms-board/${theme}/colors.css`)))
-	.filter(({ name }) => name.endsWith('.css') && importsOf(themeContent(theme, name).text ?? '').every((address) => address.startsWith('../')))
-	.flatMap(({ name }) => [
-		{ name: `${SHARED}/${name}`, content: `${WHAT_GOES_HERE[name] ?? '/* What is different goes here. */'}\n` },
-		{ name: `${ROOM}/${name}`, content: `@import "../${theme}/${name}";\n@import "../${SHARED}/${name}";\n\n/* What is only for the screens of the room goes here. */\n` }
-	]);
-
-/** The files of a theme of the user, to give them with the settings that use it: [{ name, content }], such as css/colors.css */
-export const filesOfTheme = (theme) => (userThemes().includes(theme) ? [...SHEET_FOLDERS.map((folder) => [folder, sheetFolder(theme, folder)]), ['assets', assetsFolder(theme)]] : [])
-	.flatMap(([part, folder]) => filesIn(folder).map(({ name, content }) => ({ name: `${part}/${name}`, content })));
 
 /** The option of a plugin that has the theme, if any: `customThemes` uses the style sheets, `themeAssets` only the assets */
 export const themeOptionOf = (options) => options.find((option) => option.customThemes || option.themeAssets);

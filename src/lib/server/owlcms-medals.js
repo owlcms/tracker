@@ -9,11 +9,11 @@
 import {
 	buildMedalLiftsResolver, formatRankDisplay, getUnfinishedCategories, isCategoryFinished, isMedalist
 } from '@owlcms/tracker-core/utils';
-import { isVideo } from '../scoreboard-themes.js';
+import { placeOf } from '../scoreboard-themes.js';
 import { competitionHub } from './competition-hub.js';
-import { boardRow, boardTexts, className, competitionLogos, formatText, isOn, isTrue, THEMES } from './owlcms-board.js';
+import { boardRow, boardTexts, className, competitionLogos, formatText, isOn, isTrue, BY_PLACE } from './owlcms-board.js';
 import { columnProperties, columnRules, sizes } from './owlcms-display-options.js';
-import { boardTheme, sheetAddresses, themeFor } from './board-themes.js';
+import { sheetAddresses, usedTheme } from './board-themes.js';
 import { buildRankContext, hasFeatureSwitch } from './standard-scoreboard-helpers.js';
 
 const ELEMENT = 'resultsmedals-template';
@@ -97,8 +97,8 @@ function askForRanks(fopName, { sessionName, ready, databaseState }) {
  * @param {object} [instance]
  */
 export function medalsBoard(fopName, options = {}, instance = null) {
-	const theme = boardTheme(options);
-	const { video } = THEMES[theme];
+	const place = placeOf(options);
+	const { video } = BY_PLACE[place];
 	const abbreviated = isTrue(options.abbreviatedName);
 	const lang = options.lang || options.language || 'en';
 	const translate = (key, ...values) => formatText(competitionHub.translate(key, lang), ...values);
@@ -186,12 +186,12 @@ export function medalsBoard(fopName, options = {}, instance = null) {
 		element: ELEMENT,
 		attributes: {},
 		properties: {
-			stylesDir: theme,
-			sheetAddresses: sheetAddresses(ELEMENT, themeFor(options), instance, isVideo(options)),
+			stylesDir: `${usedTheme(options.theme)}/${place}`,
+			sheetAddresses: sheetAddresses(ELEMENT, options.theme, place, instance),
 			platformName: className(fopName),
 			darkMode: 'dark',
 			teamWidthClass: rows.some(({ teamName }) => teamName.trim().length > 6) ? 'wideTeams' : 'narrowTeams',
-			...sizes(THEMES[theme], options),
+			...sizes(BY_PLACE[place], options),
 			colorOverride: '',
 			video,
 			t: boardTexts(databaseState, lang),

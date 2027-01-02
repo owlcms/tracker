@@ -13,9 +13,9 @@ import { inferBreakMessage, inferGroupName, isBreakMode } from './attempt-bar-he
 import {
 	ageGroupColumns, buildRankContext, extractLeaders, getAthleteEntries, getLeadersHeader, hasFeatureSwitch, localizeEntryRanks, resolveFlagUrl
 } from './standard-scoreboard-helpers.js';
-import { hasOwlcmsBoard, isVideo } from '../scoreboard-themes.js';
+import { hasOwlcmsBoard, placeOf } from '../scoreboard-themes.js';
 import { columnProperties, columnRules, displayName, sizes } from './owlcms-display-options.js';
-import { boardTheme, sheetAddresses, themeFor } from './board-themes.js';
+import { sheetAddresses, usedTheme } from './board-themes.js';
 
 // Competition.SHORT_TEAM_LENGTH
 const SHORT_TEAM_LENGTH = 6;
@@ -31,12 +31,11 @@ const BOARDS = {
 
 const RESULTS_ELEMENT = 'results-template';
 
-/** What is different for each theme, in BaseResults: `isPublicDisplay`, `isVideo`, the size of the text and the width of the teams */
-export const THEMES = {
-	nogrid: { publicDisplay: false, video: false, sizeOverride: '', twOverride: '' },
-	grid: { publicDisplay: false, video: false, sizeOverride: '', twOverride: '' },
-	public: { publicDisplay: true, video: false, sizeOverride: ' --tableFontSize:1.35em;', twOverride: '' },
-	transparent: { publicDisplay: false, video: true, sizeOverride: ' --tableFontSize:1.35em;', twOverride: '--clubWidth:9em;' }
+/** What is different for each place, in BaseResults: `isPublicDisplay`, `isVideo`, the size of the text and the width of the teams */
+export const BY_PLACE = {
+	css: { publicDisplay: false, video: false, sizeOverride: '', twOverride: '' },
+	'css-public': { publicDisplay: true, video: false, sizeOverride: ' --tableFontSize:1.35em;', twOverride: '' },
+	'css-video': { publicDisplay: false, video: true, sizeOverride: ' --tableFontSize:1.35em;', twOverride: '--clubWidth:9em;' }
 };
 
 /** A text with values, as in Java: formatMessage, and the choices such as {0,choice,0#none|1#one|1<{0} done} */
@@ -238,8 +237,8 @@ export function competitionLogos() {
  */
 export function owlcmsBoard(type, fopName, options = {}, instance = null) {
 	const { element = RESULTS_ELEMENT, boardClass, source, titleKey, titleEnd = ': ', ranking = false, ageGroupRanks = false } = BOARDS[type];
-	const theme = boardTheme(options);
-	const { publicDisplay, video } = THEMES[theme];
+	const place = placeOf(options);
+	const { publicDisplay, video } = BY_PLACE[place];
 	const abbreviated = isTrue(options.abbreviatedName);
 	// the audience, in the venue or not, as opposed to the warmup area
 	const forAudience = publicDisplay || video;
@@ -313,13 +312,13 @@ export function owlcmsBoard(type, fopName, options = {}, instance = null) {
 			...(ranking && forAudience ? { 'always-category-header': 'true' } : {})
 		},
 		properties: {
-			stylesDir: theme,
-			sheetAddresses: sheetAddresses(element, themeFor(options), instance, isVideo(options)),
+			stylesDir: `${usedTheme(options.theme)}/${place}`,
+			sheetAddresses: sheetAddresses(element, options.theme, place, instance),
 			scoreboardType: boardClass,
 			platformName: className(fopName),
 			darkMode: 'dark',
 			teamWidthClass: wideTeams ? 'wideTeams' : 'narrowTeams',
-			...sizes(THEMES[theme], options),
+			...sizes(BY_PLACE[place], options),
 			colorOverride: '',
 			video,
 			t: boardTexts(databaseState, lang),

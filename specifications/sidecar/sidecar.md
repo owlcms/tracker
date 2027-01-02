@@ -79,7 +79,7 @@ Files that users have today are moved once. The release notes give this table:
 The address of the pages does not change: `/local/<name>.html`. Tracker looks in `cache/`, then in `plugins/pages/`. The
 files that the user uploads to a plugin are in the `files/` folder of its instance, and are at `/local/<plugin>/files/<name>`,
 or `/local/<plugin>/<instance>/files/<name>`.
-The files of the [themes](#themes) are at `/local/css/<theme>/`.
+The files of the [themes](#themes) of the user are at `/local/css/<theme>/`.
 Nothing else in `plugins/` or `settings/`, and nothing in `cache/plugins/`, can be read at a `/local/` address.
 
 The `img("name")` function of the credential cards is removed, with its folder `local/img`. No standard template uses it.
@@ -196,24 +196,27 @@ owlcms stays as delivered: the customization is done in Tracker. What owlcms has
 
 | What | Where |
 |---|---|
-| standard themes: No Grid, Grid, Public, Transparent | in the release, copied from owlcms during development (`npm run owlcms-board`) |
-| changes to a standard theme | `settings/themes/<name>/css/` |
-| style sheets of a theme of the user: for the room, for the video stream, and what both have | `css-public/`, `css-video/` and `css/` in `settings/themes/<name>/` |
+| standard themes: No Grid and Grid | in the release, copied from owlcms during development (`npm run owlcms-board`) |
+| style sheets of a theme of the user: for the warmup area, the room and the video stream | `css/`, `css-public/` and `css-video/` in `settings/themes/<name>/` |
+| the style sheets that it started from | `settings/themes/<name>/original/` |
 | logos, backgrounds and videos of a theme | `settings/themes/<name>/assets/` |
 | a style sheet for one scoreboard only | `files/` of its instance |
 
-- **Order.** The file of the instance is used first, then that of `settings/themes/`, then that of the release. Grid is a layer over No Grid, and Transparent over
-  Public, as in owlcms.
-- **Room and video.** The video stream is the same address with `video=true`, as in owlcms. A theme has both versions, because they share the logos, the pictures and the colors:
-  - *TV is a simple override:* `css-video/` is empty, or its style sheets import those of `css-public/`. What is missing there is that of the room, without the background.
-  - *TV is a different design*, such as a frame: its style sheets do not import those of `css-public/`. What is missing there is that of Transparent, then that of `css/`.
-  - In the room, what is missing in `css-public/` is that of the standard theme that it imports, then that of `css/`.
-  - `css/` imports no standard theme. With a standard theme, `video=true` is Transparent and `public=true` is Public. A theme of the user has its room version with or without `public=true`; `video=true` wins. The settings of the instance are the same for both.
-- **Addresses.** They are those of owlcms, `/local/css/<name>/`, then the folder for a theme of the user. `../public/colors.css`, `../otherTheme/colors.css` and `../../logos/` are redirected, so a theme made
-  for owlcms works without changes, except for the pictures that owlcms does not send.
+- **Three places.** A theme has the style sheets for the warmup area, the room and the video stream, because they share the logos and the pictures. Only the address selects them, as in owlcms:
+  `css/` without a parameter, `css-public/` with `public=true`, `css-video/` with `video=true`, which wins. The settings of the instance are the same for the three.
+  - The standard themes have the same three folders. In No Grid, they are the styles `nogrid`, `public` and `transparent` of owlcms. In Grid, the colors of `grid` are added to each.
+  - *TV is a simple override:* the style sheets of `css-video/` import those of `css-public/`, and remove the background.
+  - *TV is a different design*, such as a frame: they do not import them.
+- **A theme works alone.** All its links stay within the theme, and Tracker adds nothing to them: what a page shows is what the files say. When a style sheet is missing, the one of No Grid is
+  used so that the screen is not blank, and the home page says so.
+- **Updates.** A theme is a copy, so an update of Tracker does not change it. An LLM does the merge, as the `README.md` of the theme says, from `original/`, the theme, and the style sheets of
+  the running Tracker in `/owlcms-board/`. The home page says when `original/` is no longer a standard theme of this version.
+- **Order.** The file of the instance is used first, except for the video stream, then that of the theme.
+- **Addresses.** `/local/css/<name>/<folder>/` and `/local/css/<name>/assets/`, the same as on the disk. `/rankings/public` and `/rankings/transparent`, named after the styles of owlcms, are
+  redirected to No Grid with `public=true` or `video=true`.
 - **Assets** have the same names in all the themes, such as `logoLeft` and `background`, so that other plugins can use them. `logoLeft`, `logoRight` and
   `logoFooter` are the logos of owlcms when the theme has none.
-- **Title font.** `css/bigtitle.css` is loaded by the page, because browsers ignore the fonts of a shadow root. Its font files are in `assets/`. owlcms has it in `local/fonts/`.
+- **Title font.** `bigtitle.css`, in `css-public/` and `css-video/`, is loaded by the page, because browsers ignore the fonts of a shadow root. Its font files are in `assets/`. owlcms has it in `local/fonts/`.
 - **In a plugin.** An option with `themeAssets: true` offers all the themes of the user, also those that only have assets. Stream Control has one: its graphics are those of the
   theme, then those of the competition, and its uploads go in the theme. Its scoreboards are those of Tracker in this theme, or else in the theme for all the scoreboards; without a
   theme, those of owlcms. The room TV has the version for the room, and the streams and the LED wall the one for video. The plugin gets the folder from `assetsFolderOf(theme)` in `$lib/server/theme-assets.js`.
@@ -469,7 +472,7 @@ in `extensions/` are also read, until they are all moved to `plugins/`.
 
 1. **Upload and download of themes**, for a Tracker on another computer or in the cloud. They must ask for the control panel token, which Tracker
    [does not receive](../fly-volume/fly-volume.md#control-panel-token). Nothing is done before that.
-2. **Import from owlcms.** The folder is copied by hand. An action for it is not planned for now.
+2. **Import from owlcms.** An LLM does it. An action for it is not planned for now.
 3. **Theme in Celebrations.** It could use the assets of a theme, as Stream Control does.
 4. **Place of the theme buttons.** They are no longer only for the standard scoreboards, and need another place on the home page.
 

@@ -17,21 +17,21 @@ export default {
 			key: 'scoreboardUrl',
 			label: 'Scoreboard',
 			type: 'text',
-			default: '/start-order/public',
+			default: '/start-order/nogrid',
 			description: 'Address of the scoreboard: a page of the tracker, or a page of OWLCMS that starts with /displays. The platform is added.'
 		},
 		{
 			key: 'startListUrl',
 			label: 'Start List',
 			type: 'text',
-			default: '/start-list/public',
+			default: '/start-list/nogrid',
 			description: 'Shown until the introduction is done. If this is empty, the scoreboard stays.'
 		},
 		{
 			key: 'medalsUrl',
 			label: 'Medals',
 			type: 'text',
-			default: '/medals/public',
+			default: '/medals/nogrid',
 			description: 'Shown during the medal ceremony. If this is empty, the scoreboard stays.'
 		},
 		{

@@ -21,7 +21,7 @@
  */
 
 import { messageText } from '../message-texts.js';
-import { filesOfTheme, selectedTheme, themeOptionOf } from './board-themes.js';
+import { customThemes, filesOfTheme, missingSheets, selectedTheme, themeOptionOf } from './board-themes.js';
 import { themeInstancesOf } from './theme-instances.js';
 import { bumpCacheEpoch } from './cache-epoch.js';
 import { competitionHub } from './competition-hub.js';
@@ -545,6 +545,17 @@ class ScoreboardRegistry {
 		return inTheme ? inTheme.type : `${instancesNameOf(scoreboard)}/${first.folder}`;
 	}
 
+	/**
+	 * The address for one that has the name of a style of OWLCMS, which is a place and not a theme: /rankings/public is
+	 * /rankings/nogrid?public=true, and /rankings/transparent has video=true.
+	 * @returns {{ type: string, parameter: string } | null}
+	 */
+	placeAddress(type) {
+		const [, core, style] = /^(.+)\/(public|transparent)$/.exec(type) || [];
+		if (!core || this.scoreboards.has(type) || !themeOptionOf(this.scoreboards.get(core)?.config?.options ?? [])) return null;
+		return { type: this.pageType(core, 'nogrid'), parameter: style === 'public' ? 'public' : 'video' };
+	}
+
 	instanceAt(type) {
 		const scoreboard = this.scoreboards.get(type);
 		return scoreboard?.config?.instanceOf && !scoreboard.isSubPage ? scoreboard : null;
@@ -552,7 +563,9 @@ class ScoreboardRegistry {
 
 	/** What is wrong in the plugins folder, for the home page */
 	getDropinProblems() {
-		return [...dropinErrors(), ...[...this.refusedDropins, ...this.refusedInstances].map((refused) => ({ ...refused, previousInUse: false }))];
+		const incomplete = customThemes().map((theme) => ({ plugin: `settings/themes/${theme}`, missing: missingSheets(theme) })).filter(({ missing }) => missing.length > 0)
+			.map(({ plugin, missing }) => ({ plugin, message: `missing, No Grid is used instead: ${missing.join(', ')}` }));
+		return [...dropinErrors(), ...[...this.refusedDropins, ...this.refusedInstances, ...incomplete].map((refused) => ({ ...refused, previousInUse: false }))];
 	}
 
 	/** Where the browser finds the pages of a scoreboard: those of a drop-in, or null for the pages in the build */

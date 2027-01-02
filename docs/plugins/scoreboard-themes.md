@@ -1,7 +1,23 @@
 # Changing the Theme of a Scoreboard
 
-You can have a scoreboard with your own colors, sizes and layout, without writing a plugin. This works for the **No Grid**, **Grid**, **Public** and **Transparent** themes of the
+You can have a scoreboard with your own colors, sizes and layout, without writing a plugin. This works for the **No Grid** and **Grid** themes of the
 Standard Scoreboard, Lifting Order, Rankings, Multiple Age Groups, Start List, Medals and Attempt Board.
+
+## The warmup area, the room and the video stream
+
+A theme has a version for each of the three places where a scoreboard is shown. The address of the page selects it, as in OWLCMS:
+
+| Place | Address | In OWLCMS, it is |
+|---|---|---|
+| the warmup area | `/rankings` | No Grid, or Grid |
+| the room | `/rankings?public=true` | Public |
+| the video stream | `/rankings?video=true` | Transparent: what is behind the scoreboard is seen in OBS |
+
+- This works for the scoreboards, the medals, the start list and the attempt board. The settings are the same in the three places.
+- If an address has both, `video=true` is used.
+- **Scoreboard with Start List and Medals** is for the room, or for the video stream with `video=true`.
+- **Mobile-Responsive** has no version for the room or for the video stream: those of No Grid are used.
+- The current attempt is at the top in the warmup area only, and the decision section is for the room and the video stream, as in OWLCMS. The settings of each theme can change this.
 
 ## Sizes and columns
 
@@ -20,18 +36,19 @@ A theme is a folder that all the scoreboards share, as in OWLCMS. Yours are in `
 
 | Folder | What it has |
 |---|---|
-| `settings/themes/<name>/css/` | the style sheets for what the screens of the room and the video stream have in common, such as the colors and the logos |
-| `settings/themes/<name>/css-public/` | the style sheets for the screens of the room |
-| `settings/themes/<name>/css-video/` | the style sheets for the [video stream](#video-stream). It can be empty. |
-| `settings/themes/<name>/assets/` | the logos, the backgrounds and the videos, for both |
+| `settings/themes/<name>/css/` | the style sheets for the warmup area |
+| `settings/themes/<name>/css-public/` | the style sheets for the room |
+| `settings/themes/<name>/css-video/` | the style sheets for the video stream |
+| `settings/themes/<name>/assets/` | the logos, the backgrounds, the videos and the fonts, for the three |
+| `settings/themes/<name>/original/` | the style sheets that the theme started from, to [update it](#when-the-scoreboards-change). No page uses them. |
 
 1. On the home page, open the **Standard Scoreboards** section. At the bottom, choose **New Theme**.
-2. Type a name, such as *Blue*, and select the theme to start from, such as **Public**.
+2. Type a name, such as *Blue*, and select the theme to start from, such as **No Grid**.
 
 *Blue* is now in the list of each scoreboard and of the attempt board, after the themes that come with Tracker. Its addresses are `/rankings/blue`, `/medals/blue` and so on. Each
-scoreboard has its own settings for it, which start as those of the theme that you started from.
+scoreboard has its own settings for it.
 
-The style sheets are in `settings/themes/Blue/css/`. What you change there changes all the scoreboards that have this theme. An open page uses the changes at its next update.
+The new theme is a complete copy. What you change in `settings/themes/Blue/` changes all the scoreboards that have this theme. An open page uses the changes at its next update.
 
 **Open Themes Directory**, next to **New Theme**, opens `settings/themes/`. It is only there when the browser is on the computer of Tracker. A folder that you add is a
 theme as soon as the home page is opened again.
@@ -40,91 +57,53 @@ To have the same theme everywhere, select it in **Theme for all the scoreboards*
 
 - The addresses without a theme, such as `/rankings` and `/medals`, open this theme, with the settings that you saved for it.
 - So does **Scoreboard with Start List and Medals**, unless you changed its addresses.
-- The other addresses, such as `/rankings/public`, do not change. The Mobile-Responsive rankings are at `/rankings/default`.
+- The other addresses, such as `/rankings/grid`, do not change. The Mobile-Responsive rankings are at `/rankings/default`.
 - A page that is already open has the new theme once it is loaded again.
 
 Give the addresses without a theme to the screens: the next competition then only needs another theme selected.
 
 To have other settings with the same theme, such as other columns in another room, use **Copy As New** in the settings of the scoreboard. The copy has its own name and address.
 
-What you change in `css` is for the room and for the video stream. For example, in `css/colors.css`:
+For example, for a dark blue background in the room, change this line at the top of `css-public/colors.css`:
 
 ```css
-* {
-    --videoHeaderBackgroundColor: #0b1f3a;
+--pageBackgroundColor: #0b1f3a;
+```
+
+For a picture behind the scoreboards, add this at the end of `css-public/results.css`. The attempt board has its own file, `css-public/attemptboard.css`.
+
+```css
+.wrapper {
+    background: url('../assets/background') center / cover no-repeat;
 }
 ```
 
-What is only for the room, such as the background picture, goes in `css-public`. Its style sheets start with the import of the same one of the theme that you started from, then
-of the one in `css`. Keep these lines first, and add what is different after them. For example, in `css-public/colors.css`:
-
-```css
-@import "../public/colors.css";
-@import "../css/colors.css";
-
-* {
-    --pageBackgroundImage: url('assets/background.png');
-}
-```
-
-- A style sheet that is not in `css-public` is that of the theme that you started from, then that of `css`. So you can delete those that you do not change, except `css-public/colors.css`, which
-  says what the theme starts from.
-- The style sheets of `css` do not import another theme: the video stream would also have its background.
+- **A theme works alone.** What its style sheets import, and their pictures, are always in the folder of the theme. Tracker adds nothing to what they say.
+- The colors that are only for the competition are usually in `css-public` and `css-video`, so that the warmup area stays plain. If you want them there too, put them in `css`.
+- If a theme lacks a style sheet, the one of No Grid is used, and the home page says which one is missing.
 
 To delete a theme, delete its folder. It is then no longer in the lists. The settings that you saved for it stay, and are shown in **No Grid** until you delete them.
 
-### Video stream
+### The video stream
 
-Add `video=true` to the address of a page for the video stream, as in OWLCMS: `/rankings?video=true`. What is behind the scoreboard is then seen in OBS, and the header with the logos
-is above the athletes. The settings are the same as in the room. This works for the scoreboards, the medals, the attempt board and **Scoreboard with Start List and Medals**.
-
-- **The same design as in the room.** Leave `css-video` empty: the video stream has the style sheets of the room, without the background.
-  To change something else, add only the style sheet that is different. It imports the one of the room. For example, `css-video/colors.css`:
+- **The same design as in the room.** A new theme starts like this: the style sheets of `css-video` import those of `css-public`, and only have what is different. For example, `css-video/results.css`:
 
   ```css
-  @import "../css-public/colors.css";
+  @import "../css-public/results.css";
 
-  * {
-      --pageBackgroundColor: transparent;
-      --pageBackgroundImage: none;
-      --forcedScreenAspectRatio: initial;
-      --blockBackgroundColor: rgb(0 0 0 / 0.6);
+  .wrapper {
+      background-image: none;
   }
   ```
 
-- **Another design**, such as a frame around the picture, when the room has a full screen background. The style sheets of `css-video` do not import those of `css-public`. They start from **Transparent**,
-  and have nothing from the room. For example, `css-video/results.css`:
+  The background color is already transparent, in `css-video/colors.css`. Remove the picture if you added one in the room, as here, and the same in `attemptboard.css`.
 
-  ```css
-  @import "../transparent/results.css";
-  @import "../css/results.css";
-  ```
-
-  A style sheet that is not in `css-video` is then that of **Transparent**, then that of `css`.
-
-With a theme that comes with Tracker, `video=true` is **Transparent**.
-
-`public=true` is for the screens of the room, also as in OWLCMS. It is **Public** with a theme that comes with Tracker, or with Mobile-Responsive. A theme of your own has its version for the
-room with or without it. If an address has both, `video=true` is used.
+- **Another design**, such as a simple header on the stream when the room has a full screen background. The style sheets of `css-video` then import nothing from `css-public`: replace each of these imports by
+  the original text of the style sheet, which is in `original/css-public`, then make your changes. Claude can do it.
 
 ### Logos, backgrounds and videos
 
-Put them in the `assets` folder of the theme. In a style sheet, the address is `assets/` and the name:
-
-```css
-* {
-    --pageBackgroundImage: url('assets/background.png');
-}
-```
-
-In a style sheet, you can use these addresses:
-
-| In a style sheet | What it is |
-|---|---|
-| `@import "../public/colors.css"` | the same style sheet of another theme |
-| `@import "../css/colors.css"` | the same style sheet, in the `css` folder of this theme. `css-public` is the same. |
-| `url('assets/logoLeft.png')` | a file in the `assets` folder of this theme |
-| `url('../../logos/name.png')` | a file in `local/logos` of OWLCMS, which Tracker receives |
+Put them in the `assets` folder of the theme. In a style sheet, the address is `../assets/` and the name, with or without the type: `url('../assets/background')`.
 
 Use these names, so that the other plugins also find them: `logoLeft`, `logoRight`, `logoMain`, `logoCeremonies`, `logoFooter`, `background`, `sponsorsFooter`, `sponsorsFull`,
 `welcome`, `countdown`, `goodLift`, `noLift`, `newRecord` and `replay`. A theme can also have files with other names, for its own style sheets.
@@ -135,14 +114,14 @@ Use these names, so that the other plugins also find them: `logoLeft`, `logoRigh
 
 ### Title font
 
-The **Public** and **Transparent** themes have the title and the waiting page in a font named `BigTitle`, as in OWLCMS, or in Arial when there is none. To choose it, put the font file in the
-`assets` folder of the theme, and create `css/bigtitle.css`:
+In the room and on the video stream, the title and the waiting page are in a font named `BigTitle`, as in OWLCMS, or in Arial when there is none. To choose it, put the font file in the
+`assets` folder of the theme, and create `css-public/bigtitle.css`. For the video stream, create `css-video/bigtitle.css` too: it can import the other one.
 
 ```css
 @font-face {
     font-family: 'BigTitle';
     font-weight: 100 900;
-    src: url('assets/BigTitle.woff2') format('woff2');
+    src: url('../assets/BigTitle.woff2') format('woff2');
 }
 ```
 
@@ -151,36 +130,20 @@ and change their addresses in `bigtitle.css`.
 
 ### Use a theme made for OWLCMS
 
-Copy its folder from `local/css/` of OWLCMS, and name it `css-public`. For example, `local/css/myTheme/` becomes `settings/themes/myTheme/css-public/`. If you have another folder for the
-video, such as `local/css/myThemeTV/`, name it `css-video`, in the same theme. It is not needed when it only removes the background. The addresses are the same as in OWLCMS:
-`../public/results.css` is the one of the Public theme, and `../../logos/name.png` is a logo, which Tracker gets from OWLCMS. Other pictures, such as
-`../../img/background.png`, are not sent to Tracker: copy them in the `assets` folder of the theme, and change their address to `assets/background.png`. If a theme imports another
-one of yours, copy both.
+Its style sheets import those of OWLCMS, and have other addresses for the pictures. Create a theme, then ask Claude to put the design of the one of OWLCMS in it. For example:
 
-### Change one of the themes that come with Tracker
-
-Put the style sheet in a folder with the name of the theme, always in `css`: `settings/themes/nogrid/css/`, or the same for `grid`, `public` and `transparent`. For example, `settings/themes/nogrid/css/results.css` is
-used by all the scoreboards in No Grid, instead of the one that comes with Tracker. Your themes that start from No Grid also get it.
-
-As in OWLCMS, Grid is a layer over No Grid, and Transparent is a layer over Public. What you change in `settings/themes/nogrid/css/` is also in Grid, and what you change in
-`settings/themes/public/css/` is also in Transparent. The Attempt Board of Public and Transparent is that of No Grid, with other colors.
-
-To start from the original, import it with its full address:
-
-```css
-@import "/owlcms-board/nogrid/results.css";
-```
+> Read `settings/themes/Blue/README.md`. Put the design of `local/css/myTheme/` of OWLCMS in `css-public`, and that of `local/css/myThemeTV/` in `css-video`. Copy the pictures, the logos and the fonts in `assets`.
 
 ### Change a single scoreboard
 
 A style sheet that is in the `files` folder of a scoreboard is used by that scoreboard only, whatever its theme, and not for the video stream: for example `settings/rankings/main-hall/files/colors.css`.
-It can start with `@import "/local/css/Blue/colors.css";`.
+It can start with `@import "/local/css/Blue/css-public/colors.css";`.
 
 ## Ask Claude
 
 Start Claude in the folder of your Tracker, or in the folder of the theme. For example:
 
-> Read `settings/themes/Blue/README.md`. In these style sheets, change the background to dark blue (#0b1f3a), and make the names and the totals 15% larger. The columns must still fit on a 1920 x 1080 screen.
+> Read `settings/themes/Blue/README.md`. In the style sheets for the room, change the background to dark blue (#0b1f3a), and make the names and the totals 15% larger. The columns must still fit on a 1920 x 1080 screen.
 
 Then look at the page, and ask for one change at a time. A screenshot helps.
 
@@ -202,7 +165,14 @@ Then look at the page, and ask for one change at a time. A screenshot helps.
 
 **Download**, in the settings of a scoreboard, gives a zip file with its settings and its theme. Unpack it in the `settings` folder of the other Tracker.
 
-## When OWLCMS changes its style sheets
+## When the scoreboards change
 
-A new version of Tracker can come with new style sheets. Your themes import them, so they get what is new, and keep what you changed.
-Look at your scoreboards after an update: a change that you made may no longer be right.
+A theme is a copy: an update of Tracker never changes it. But a new version can have something new on a scoreboard, such as a column, for which the theme has no rules. The home page then
+says which themes started from older style sheets. They still work, and you can update them when you want.
+
+The `original` folder of the theme has the style sheets that it started from, so what you changed on purpose can be told apart from what is new. The `README.md` of the theme explains how
+to do it. Start Claude in the folder of your Tracker, while Tracker is running:
+
+> Update the theme `settings/themes/Blue`, as its `README.md` says.
+
+Then look at the scoreboards in the three places.

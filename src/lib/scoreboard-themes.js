@@ -1,9 +1,10 @@
 /**
  * The themes of the standard scoreboards: that of the tracker, which adapts to the size of the screen, and those of OWLCMS
  * with the same name. Each scoreboard comes with all of them, as instances: see docs/plugins/instances.md.
+ * The theme is the look, and the address of the page is the place where it is: see placeOf.
  */
 
-const OWLCMS_LABELS = { nogrid: 'No Grid', grid: 'Grid', public: 'Public', transparent: 'Transparent' };
+const OWLCMS_LABELS = { nogrid: 'No Grid', grid: 'Grid' };
 const LABELS = { responsive: 'Mobile-Responsive', ...OWLCMS_LABELS };
 export const OWLCMS_THEMES = Object.keys(OWLCMS_LABELS);
 
@@ -13,14 +14,20 @@ export const isOwlcmsTheme = (theme) => OWLCMS_THEMES.includes(theme);
 /** whether a theme is for the boards of OWLCMS: those of OWLCMS, and those of the user. See server/board-themes.js */
 export const isBoardTheme = (theme) => Boolean(theme) && theme !== 'responsive';
 
-/** As in OWLCMS, video=true in the address of a page is for the video stream: what is behind the board is seen. See server/board-themes.js */
+/** As in OWLCMS, video=true in the address of a page is for the video stream: what is behind the board is seen. */
 export const isVideo = (options) => [true, 'true'].includes(options?.video);
 
 /** As in OWLCMS, public=true is for the screens of the room, and video=true wins */
 export const isPublic = (options) => [true, 'true'].includes(options?.public) && !isVideo(options);
 
+/** The places where a scoreboard is, which are the folders of the style sheets in a theme: see server/board-themes.js */
+export const PLACES = ['css', 'css-public', 'css-video'];
+
+/** The place of a page with these options: the warmup area, unless its address has public=true or video=true. */
+export const placeOf = (options) => (isVideo(options) ? 'css-video' : isPublic(options) ? 'css-public' : 'css');
+
 /** whether a page with these options has a board of OWLCMS. The one that adapts to the screen is neither for the video stream nor for public=true. */
-export const hasOwlcmsBoard = (options) => isBoardTheme(options?.theme) || isVideo(options) || isPublic(options);
+export const hasOwlcmsBoard = (options) => isBoardTheme(options?.theme) || placeOf(options) !== 'css';
 
 /** the user can add themes, which are then in the list, and have an instance of each scoreboard: see server/theme-instances.js */
 const WITH_CUSTOM_THEMES = { customThemes: true };
@@ -115,22 +122,24 @@ const displayOptions = (columns) => [
 export const DISPLAY_OPTIONS = displayOptions(Object.keys(COLUMN_LABELS));
 export const START_LIST_DISPLAY_OPTIONS = displayOptions(START_LIST_COLUMNS);
 
-/** in OWLCMS, a feature switch shows the decision section on the warmup scoreboards */
-const DECISIONS_AS_IN_OWLCMS = {
-	key: 'showDecisionSection',
+/** An option that depends on the place, as in OWLCMS, unless the user chooses */
+const asInOwlcms = (key) => ({
+	key,
 	type: 'select',
 	options: ['auto', 'true', 'false'],
 	choiceLabels: { auto: 'As set in OWLCMS', true: 'Yes', false: 'No' },
 	default: 'auto'
-};
+});
+/** in OWLCMS, the current attempt is only at the top in the warmup area, and a feature switch shows the decision section there */
+const DEPENDING_ON_PLACE = ['showCurrentAttempt', 'showDecisionSection'].map(asInOwlcms);
 
 const instance = (folder, theme, options) => ({ folder, name: LABELS[theme], options: [{ key: 'theme', default: theme, hidden: true }, ...options] });
 
 /**
  * The instances of a scoreboard that only has the themes of OWLCMS. The first one has the address of the scoreboard.
- * @param {Record<string, object[]>} [options] for each theme, what is different in the options of the scoreboard
+ * @param {object[]} [options] what is different in the options of the scoreboard
  */
-export const owlcmsInstances = (options = {}) => OWLCMS_THEMES.map((theme) => instance(theme, theme, options[theme] || []));
+export const owlcmsInstances = (options = []) => OWLCMS_THEMES.map((theme) => instance(theme, theme, options));
 
 /** The same for one that had settings before it had themes: the first one keeps them. */
 export const owlcmsInstancesWithSettings = () => owlcmsInstances().map((each, index) => (index === 0 ? { ...each, folder: 'default' } : each));
@@ -140,16 +149,4 @@ export const owlcmsInstancesWithSettings = () => owlcmsInstances().map((each, in
  * settings that the scoreboard had before there were themes. The others start as the same scoreboard does in OWLCMS.
  * @param {object[]} [owlcmsOptions] what else is different in OWLCMS for this scoreboard
  */
-export function themeInstances(owlcmsOptions = []) {
-	const warmup = [DECISIONS_AS_IN_OWLCMS, ...owlcmsOptions];
-	return [
-		instance('default', 'responsive', []),
-		...owlcmsInstances({
-			nogrid: warmup,
-			grid: warmup,
-			public: [{ key: 'showCurrentAttempt', default: false }, ...owlcmsOptions],
-			// the board never shows it on video
-			transparent: [{ key: 'showCurrentAttempt', default: false, hidden: true }, ...owlcmsOptions]
-		})
-	];
-}
+export const themeInstances = (owlcmsOptions = []) => [instance('default', 'responsive', []), ...owlcmsInstances([...DEPENDING_ON_PLACE, ...owlcmsOptions])];

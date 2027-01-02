@@ -10,6 +10,7 @@
 
 import { existsSync, readdirSync } from 'node:fs';
 import { extname, join, parse } from 'node:path';
+import { bundledFile } from './bundled-file.js';
 import { cacheFolder, themesFolder } from './folders.js';
 import { isFileName } from './plugin-files.js';
 
@@ -23,6 +24,8 @@ const TYPES = ['.webm', '.mp4', '.svg', '.png', '.jpg', '.jpeg', '.webp', '.gif'
 
 /** The logos that OWLCMS can have in local/logos, for a theme that does not have its own: the first that is found */
 const OWLCMS_LOGOS = { logoLeft: ['header_left', 'left'], logoRight: ['header_right', 'right'], logoFooter: ['footer_left'] };
+/** and those that the boards come with */
+const BOARD_LOGOS = { logoLeft: 'left.png', logoRight: 'right.png' };
 
 /** the file with this name in a folder, whatever its type */
 function fileNamed(folder, name) {
@@ -48,5 +51,5 @@ export function themeAsset(theme, name) {
 		const received = fileNamed(join(cacheFolder(), 'logos'), logo);
 		if (received) return received;
 	}
-	return null;
+	return BOARD_LOGOS[wanted] ? bundledFile(`owlcms-board/logos/${BOARD_LOGOS[wanted]}`) : null;
 }

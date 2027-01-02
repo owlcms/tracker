@@ -1336,6 +1336,11 @@
                   <button type="button" class="lumo-btn lumo-btn-secondary" on:click={() => callThemeAction('openFolder')}>{t('Tracker.Home.OpenThemes')}</button>
                 {/if}
               </div>
+              {#if data.themesToUpdate?.length > 0}
+                <div class="lumo-banner lumo-banner-warning" role="status">
+                  <p class="banner-text">{t('Tracker.Home.ThemesToUpdate', data.themesToUpdate.join(', '))}</p>
+                </div>
+              {/if}
             {/if}
           {/if}
         </section>

@@ -31,7 +31,7 @@ const athlete = (key, sessionName, ranks, more = {}) => ({
 	participations: Object.entries(ranks).map(([categoryCode, [snatchRank, cleanJerkRank, totalRank, categoryScoreRank = totalRank]]) => ({ categoryCode, snatchRank, cleanJerkRank, totalRank, categoryScoreRank })),
 	...more
 });
-const medals = (options) => medalsBoard('A', { theme: 'public', ...options }).properties;
+const medals = (options) => medalsBoard('A', { theme: 'nogrid', public: true, ...options }).properties;
 /** { category: 'rank key' of each row } */
 const shown = () => Object.fromEntries(medals().medalCategories.map(({ categoryName, leaders }) => [categoryName, leaders.map((row) => `${row.medalRank} ${row.startNumber}`).join(', ')]));
 
@@ -155,8 +155,8 @@ describe('the other boards', () => {
 	});
 
 	it('have the entry totals in the start list', () => {
-		const { element, properties } = owlcmsBoard('start-list', 'A', { theme: 'public' });
-		expect([element, properties.stylesDir]).toEqual(['startlist-template', 'public']);
+		const { element, properties } = owlcmsBoard('start-list', 'A', { theme: 'nogrid', public: true });
+		expect([element, properties.stylesDir]).toEqual(['startlist-template', 'nogrid/css-public']);
 		expect(athletes('start-list').map(({ entryTotal }) => entryTotal)).toEqual(['170', '-', '-', '-']);
 	});
 });
