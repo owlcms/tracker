@@ -92,7 +92,7 @@ export async function GET({ url, request }) {
 		await scoreboardRegistry.initialize();
 
 		// Extract parameters
-		const type = scoreboardRegistry.pageType(url.searchParams.get('type') || 'lifting-order');
+		const type = scoreboardRegistry.pageType(url.searchParams.get('type') || 'lifting-order', url.searchParams.get('theme'));
 		const fopName = url.searchParams.get('fop');
 
 		// Check if FOP is required for this scoreboard type

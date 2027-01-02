@@ -531,15 +531,17 @@ class ScoreboardRegistry {
 	/**
 	 * The plugin or the instance whose page is at an address. The address of a core that comes with instances of its own is
 	 * that of the first one: /start-order is /start-order/default. When a theme is selected for all the scoreboards, it is that of
-	 * the one that comes with the core for this theme, with its saved settings.
+	 * the one that comes with the core for this theme, with its saved settings. The address can also name the theme: /start-order?theme=blue
+	 * @param {string} type
+	 * @param {string} [asked] the theme in the address
 	 */
-	pageType(type) {
+	pageType(type, asked = '') {
 		const scoreboard = this.scoreboards.get(type);
 		const [first] = isCore(scoreboard?.config) ? standardInstancesOf(scoreboard) : [];
 		if (!first) return type;
-		const theme = selectedTheme();
-		const inTheme = theme && this.getAllScoreboards().find(({ isSubPage, config }) => !isSubPage && config.instanceOf === scoreboard.type
+		const ofTheme = (theme) => theme && this.getAllScoreboards().find(({ isSubPage, config }) => !isSubPage && config.instanceOf === scoreboard.type
 			&& config.standardInstance && themeOptionOf(config.options)?.default === theme);
+		const inTheme = ofTheme(asked) || ofTheme(selectedTheme());
 		return inTheme ? inTheme.type : `${instancesNameOf(scoreboard)}/${first.folder}`;
 	}
 

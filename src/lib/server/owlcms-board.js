@@ -13,9 +13,9 @@ import { inferBreakMessage, inferGroupName, isBreakMode } from './attempt-bar-he
 import {
 	ageGroupColumns, buildRankContext, extractLeaders, getAthleteEntries, getLeadersHeader, hasFeatureSwitch, localizeEntryRanks, resolveFlagUrl
 } from './standard-scoreboard-helpers.js';
-import { isBoardTheme } from '../scoreboard-themes.js';
+import { hasOwlcmsBoard, isVideo } from '../scoreboard-themes.js';
 import { columnProperties, columnRules, displayName, sizes } from './owlcms-display-options.js';
-import { baseTheme, sheetAddresses } from './board-themes.js';
+import { boardTheme, sheetAddresses } from './board-themes.js';
 
 // Competition.SHORT_TEAM_LENGTH
 const SHORT_TEAM_LENGTH = 6;
@@ -238,7 +238,7 @@ export function competitionLogos() {
  */
 export function owlcmsBoard(type, fopName, options = {}, instance = null) {
 	const { element = RESULTS_ELEMENT, boardClass, source, titleKey, titleEnd = ': ', ranking = false, ageGroupRanks = false } = BOARDS[type];
-	const theme = baseTheme(options.theme);
+	const theme = boardTheme(options);
 	const { publicDisplay, video } = THEMES[theme];
 	const abbreviated = isTrue(options.abbreviatedName);
 	// the audience, in the venue or not, as opposed to the warmup area
@@ -314,7 +314,7 @@ export function owlcmsBoard(type, fopName, options = {}, instance = null) {
 		},
 		properties: {
 			stylesDir: theme,
-			sheetAddresses: sheetAddresses(element, options.theme, instance),
+			sheetAddresses: sheetAddresses(element, options.theme, instance, isVideo(options)),
 			scoreboardType: boardClass,
 			platformName: className(fopName),
 			darkMode: 'dark',
@@ -396,7 +396,7 @@ function withShortNames(data, type, fopName, options) {
 
 /** The data of a standard scoreboard, for its theme: with the themes of OWLCMS, the board has its own rows. */
 export function withOwlcmsBoard(type, fopName, options, data, instance = null) {
-	if (!isBoardTheme(options?.theme) || data.status === 'waiting') return data;
+	if (!hasOwlcmsBoard(options) || data.status === 'waiting') return data;
 	const { sortedAthletes, liftingOrderAthletes, startOrderAthletes, leaders, records, ageGroups, ...others } = data;
 	const shown = isTrue(options.abbreviatedName) ? withShortNames(others, type, fopName, options) : others;
 	return { ...shown, board: owlcmsBoard(type, fopName, options, instance) };

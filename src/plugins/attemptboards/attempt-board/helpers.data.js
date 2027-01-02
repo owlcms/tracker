@@ -5,6 +5,7 @@
  * and the plates gallery are those of the tracker.
  */
 
+import { isVideo } from '$lib/scoreboard-themes.js';
 import { competitionHub } from '$lib/server/competition-hub.js';
 import { waitingMessage } from '$lib/server/home-page-texts.js';
 import { owlcmsAttemptBoard } from '$lib/server/owlcms-attempt-board.js';
@@ -273,6 +274,7 @@ export function getScoreboardData(fopName = 'A', options = {}, { instance = null
 			fopName, fopUpdate, databaseState, translations, breakTitle, breakMessage, review, instance,
 			athletes: competitionHub.getSessionAthletes({ fopName }) || [],
 			theme: options.theme,
+			video: isVideo(options),
 			options: { showPlates, threeDPlates }
 		}),
 		timer,

@@ -23,7 +23,7 @@ export async function load({ params, url }) {
 		await scoreboardRegistry.refreshDropins();
 		
 		// Get the plugin from the route param (e.g., "lifting-order")
-		const type = scoreboardRegistry.pageType(params.plugin);
+		const type = scoreboardRegistry.pageType(params.plugin, url.searchParams.get('theme'));
 		
 		// Check if the plugin exists
 		const scoreboard = scoreboardRegistry.getScoreboard(type);

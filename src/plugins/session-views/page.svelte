@@ -12,8 +12,15 @@
 	$: addresses = data.addresses || {};
 </script>
 
+<svelte:head>
+	{#if data.video}
+		<!-- what is behind the page, such as a video in OBS, is seen -->
+		<style>html, body { background: transparent !important; }</style>
+	{/if}
+</svelte:head>
+
 {#each Object.entries(addresses) as [view, address] (view)}
-	<iframe class:visible={view === data.view} src={address} title={view} aria-hidden={view !== data.view}></iframe>
+	<iframe class:visible={view === data.view} class:video={data.video} src={address} title={view} aria-hidden={view !== data.view}></iframe>
 {/each}
 {#if !addresses.scoreboard}
 	<div class="configuration-error">{t('NoScoreboard')}</div>
@@ -41,6 +48,10 @@
 		border: 0;
 		background: #000;
 		visibility: hidden;
+	}
+
+	iframe.video {
+		background: transparent;
 	}
 
 	iframe.visible {

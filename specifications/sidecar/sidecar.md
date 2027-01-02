@@ -197,24 +197,33 @@ owlcms stays as delivered: the customization is done in Tracker. What owlcms has
 | What | Where |
 |---|---|
 | standard themes: No Grid, Grid, Public, Transparent | in the release, copied from owlcms during development (`npm run owlcms-board`) |
-| style sheets of a theme of the user, or changes to a standard one | `settings/themes/<name>/css/` |
+| changes to a standard theme | `settings/themes/<name>/css/` |
+| style sheets of a theme of the user: for the room, for the video stream, and what both have | `css-public/`, `css-video/` and `css/` in `settings/themes/<name>/` |
 | logos, backgrounds and videos of a theme | `settings/themes/<name>/assets/` |
 | a style sheet for one scoreboard only | `files/` of its instance |
 
 - **Order.** The file of the instance is used first, then that of `settings/themes/`, then that of the release. Grid is a layer over No Grid, and Transparent over
   Public, as in owlcms.
-- **Addresses.** They are those of owlcms, `/local/css/<name>/`, so a theme made for owlcms works without changes, except for the pictures that owlcms does not send.
+- **Room and video.** The video stream is the same address with `video=true`, as in owlcms. A theme has both versions, because they share the logos, the pictures and the colors:
+  - *TV is a simple override:* `css-video/` is empty, or its style sheets import those of `css-public/`. What is missing there is that of the room, without the background.
+  - *TV is a different design*, such as a frame: its style sheets do not import those of `css-public/`. What is missing there is that of Transparent, then that of `css/`.
+  - In the room, what is missing in `css-public/` is that of the standard theme that it imports, then that of `css/`.
+  - `css/` imports no standard theme. With a standard theme, `video=true` is Transparent. The settings of the instance are the same for both.
+- **Addresses.** They are those of owlcms, `/local/css/<name>/`, then the folder for a theme of the user. `../public/colors.css`, `../otherTheme/colors.css` and `../../logos/` are redirected, so a theme made
+  for owlcms works without changes, except for the pictures that owlcms does not send.
 - **Assets** have the same names in all the themes, such as `logoLeft` and `background`, so that other plugins can use them. `logoLeft`, `logoRight` and
   `logoFooter` are the logos of owlcms when the theme has none.
 - **Title font.** `css/bigtitle.css` is loaded by the page, because browsers ignore the fonts of a shadow root. Its font files are in `assets/`. owlcms has it in `local/fonts/`.
 - **In a plugin.** An option with `themeAssets: true` offers all the themes of the user, also those that only have assets. Stream Control has one: its graphics are those of the
-  theme, then those of the competition, and its uploads go in the theme. The plugin gets the folder from `assetsFolderOf(theme)` in `$lib/server/theme-assets.js`.
+  theme, then those of the competition, and its uploads go in the theme. Its scoreboards are those of Tracker in this theme, or else in the theme for all the scoreboards; without a
+  theme, those of owlcms. The room TV has the version for the room, and the streams and the LED wall the one for video. The plugin gets the folder from `assetsFolderOf(theme)` in `$lib/server/theme-assets.js`.
 - **Theme or settings.** The colors, pictures and layout are in the theme. The columns, the sizes, the leaders and the records are settings of each instance, and win over the theme.
-- **In the lists.** Each folder of `settings/themes/` that has a `css` folder is listed for the seven scoreboards, such as `/rankings/blue` for *Blue*. An instance that the user made
+- **In the lists.** Each folder of `settings/themes/` that has one of the folders for style sheets is listed for the seven scoreboards, such as `/rankings/blue` for *Blue*. An instance that the user made
   with the name of the theme is used for it; if it has another theme, it stays as it is, and the theme is not listed for that scoreboard.
 - **Copy As New** copies the settings of a scoreboard. The copy has the same theme.
 - **Theme for all the scoreboards** is in `settings/themes/settings.json5`. The address of a scoreboard without a theme, such as `/rankings`, is then that of its instance for this theme,
   with its saved settings (`pageType` in the registry). Without it, this address is that of the first instance. The addresses with a theme do not change.
+  `/rankings?theme=blue` is the instance of this theme: Stream Control names the theme of the competition in this way.
 - **New Theme**, at the bottom of the Standard Scoreboards section, makes a theme. **Open Themes Directory** opens `settings/themes/`. It is only shown when the browser is on the computer of Tracker:
   elsewhere the folder cannot be opened.
 - Since they are in `settings/`, the themes are kept on updates and included in zips. **Download** of an instance includes its theme.
@@ -463,10 +472,8 @@ in `extensions/` are also read, until they are all moved to `plugins/`.
 2. **Import from owlcms.** The folder is copied by hand. An action for it is not planned for now.
 3. **Theme in Celebrations.** It could use the assets of a theme, as Stream Control does.
 4. **Place of the theme buttons.** They are no longer only for the standard scoreboards, and need another place on the home page.
-5. **Scoreboards in Stream Control.** They are the pages of owlcms, without the theme. They could be those of Tracker in the theme for all the scoreboards: with the background in the
-   venue, and transparent in the stream.
 
 ### Others
 
-6. In the cloud, is a second port or host name possible for the sidecar? How its files are kept is in [Persistent files on fly.io](../fly-volume/fly-volume.md).
-7. The points marked *proposed* above: the dialog for the sections, `plugin.json`, `reload: 'restart'`, and zips without the competition data.
+5. In the cloud, is a second port or host name possible for the sidecar? How its files are kept is in [Persistent files on fly.io](../fly-volume/fly-volume.md).
+6. The points marked *proposed* above: the dialog for the sections, `plugin.json`, `reload: 'restart'`, and zips without the competition data.

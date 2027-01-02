@@ -45,6 +45,7 @@ At the bottom of the **Standard Scoreboards** section:
 - **Theme for all the scoreboards** selects one theme, such as that of the competition. All the cards then start with it, and the addresses without a theme, such as `/rankings`, open it, with its
   saved settings. You can still select another theme on a card. With **None**, each scoreboard has its own.
 - **New Theme** makes a theme, which you or Claude can change. It is then in the list of each of the standard scoreboards.
+  For the video stream, add `video=true` to an address: `/rankings?video=true`. The theme can have another design there.
 - **Open Themes Directory** opens the folder of your themes. It is only there when the browser is on the computer of Tracker.
 
 See [Changing the theme of a scoreboard](../plugins/scoreboard-themes.md).

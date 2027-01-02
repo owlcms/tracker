@@ -31,13 +31,13 @@ describe('the view of the public', () => {
 
 describe('the address of a view', () => {
 	it('is in OWLCMS for /displays, and in the tracker for the others', () => {
-		expect(frameAddress('/displays/publicMedals', 'A', 'fr')).toBe('/proxy/displays/publicMedals?fop=A');
-		expect(frameAddress('/start-order/public', 'A', 'fr')).toBe('/start-order/public?fop=A&lang=fr');
-		expect(frameAddress('https://example.org/a?b=c', 'A', 'fr')).toBe('https://example.org/a?b=c');
+		expect(frameAddress('/displays/publicMedals', 'A', { language: 'fr' })).toBe('/proxy/displays/publicMedals?fop=A');
+		expect(frameAddress('/start-order/public', 'A', { language: 'fr' })).toBe('/start-order/public?fop=A&lang=fr');
+		expect(frameAddress('https://example.org/a?b=c', 'A', { language: 'fr' })).toBe('https://example.org/a?b=c');
 	});
 
 	it('keeps the parameters that it has', () => {
-		expect(frameAddress('/rankings/public?fop=B&lang=es&showLeaders=true', 'A', 'fr')).toBe('/rankings/public?fop=B&lang=es&showLeaders=true');
+		expect(frameAddress('/rankings/public?fop=B&lang=es&showLeaders=true', 'A', { language: 'fr' })).toBe('/rankings/public?fop=B&lang=es&showLeaders=true');
 		expect(frameAddress(' /displays/publicStartList?token=x ', 'Platform 1')).toBe('/proxy/displays/publicStartList?token=x&fop=Platform+1');
 	});
 
@@ -46,6 +46,16 @@ describe('the address of a view', () => {
 		expect(inSelectedTheme({ ...defaults, medalsUrl: '/medals/grid' }, config.options)).toEqual({
 			...defaults, scoreboardUrl: '/start-order', startListUrl: '/start-list', medalsUrl: '/medals/grid'
 		});
+	});
+
+	it('has the theme of the page when it has none, and is for the video stream as the page', () => {
+		const options = { scoreboardUrl: '/rankings', startListUrl: '/start-list/grid', medalsUrl: '/displays/publicMedals', theme: 'blue', video: true, lang: 'fr' };
+		expect(viewAddresses(options, 'A')).toEqual({
+			scoreboard: '/rankings?fop=A&lang=fr&theme=blue&video=true',
+			startList: '/start-list/grid?fop=A&lang=fr&video=true',
+			medals: '/proxy/displays/publicMedals?fop=A&video=true'
+		});
+		expect(frameAddress('https://example.org/a', 'A', { theme: 'blue', video: true })).toBe('https://example.org/a');
 	});
 
 	it('is not there for a view that is not used', () => {

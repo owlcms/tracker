@@ -109,6 +109,7 @@ describe('the themes', () => {
 		});
 		expect(board('session-results')).toMatchObject({ attributes: {}, properties: { stylesDir: 'nogrid', scoreboardType: 'Results', video: false } });
 		expect(board('session-results', { theme: 'grid' }).properties).toMatchObject({ stylesDir: 'grid', video: false, sizeOverride: '' });
+		for (const theme of ['grid', 'responsive']) expect(board('session-results', { theme, video: true }).properties).toMatchObject({ stylesDir: 'transparent', video: true });
 		expect(board('rankings', { theme: 'transparent' })).toMatchObject({
 			attributes: { 'always-category-header': 'true' }, properties: { stylesDir: 'transparent', video: true, twOverride: '--clubWidth:9em;' }
 		});

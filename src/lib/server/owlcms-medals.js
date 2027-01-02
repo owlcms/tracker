@@ -9,10 +9,11 @@
 import {
 	buildMedalLiftsResolver, formatRankDisplay, getUnfinishedCategories, isCategoryFinished, isMedalist
 } from '@owlcms/tracker-core/utils';
+import { isVideo } from '../scoreboard-themes.js';
 import { competitionHub } from './competition-hub.js';
 import { boardRow, boardTexts, className, competitionLogos, formatText, isOn, isTrue, THEMES } from './owlcms-board.js';
 import { columnProperties, columnRules, sizes } from './owlcms-display-options.js';
-import { baseTheme, sheetAddresses } from './board-themes.js';
+import { boardTheme, sheetAddresses } from './board-themes.js';
 import { buildRankContext, hasFeatureSwitch } from './standard-scoreboard-helpers.js';
 
 const ELEMENT = 'resultsmedals-template';
@@ -96,7 +97,7 @@ function askForRanks(fopName, { sessionName, ready, databaseState }) {
  * @param {object} [instance]
  */
 export function medalsBoard(fopName, options = {}, instance = null) {
-	const theme = baseTheme(options.theme);
+	const theme = boardTheme(options);
 	const { video } = THEMES[theme];
 	const abbreviated = isTrue(options.abbreviatedName);
 	const lang = options.lang || options.language || 'en';
@@ -186,7 +187,7 @@ export function medalsBoard(fopName, options = {}, instance = null) {
 		attributes: {},
 		properties: {
 			stylesDir: theme,
-			sheetAddresses: sheetAddresses(ELEMENT, options.theme, instance),
+			sheetAddresses: sheetAddresses(ELEMENT, options.theme, instance, isVideo(options)),
 			platformName: className(fopName),
 			darkMode: 'dark',
 			teamWidthClass: rows.some(({ teamName }) => teamName.trim().length > 6) ? 'wideTeams' : 'narrowTeams',

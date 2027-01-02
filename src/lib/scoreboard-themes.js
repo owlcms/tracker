@@ -13,6 +13,12 @@ export const isOwlcmsTheme = (theme) => OWLCMS_THEMES.includes(theme);
 /** whether a theme is for the boards of OWLCMS: those of OWLCMS, and those of the user. See server/board-themes.js */
 export const isBoardTheme = (theme) => Boolean(theme) && theme !== 'responsive';
 
+/** As in OWLCMS, video=true in the address of a page is for the video stream: what is behind the board is seen. See server/board-themes.js */
+export const isVideo = (options) => [true, 'true'].includes(options?.video);
+
+/** whether a page with these options has a board of OWLCMS. The one that adapts to the screen is not for the video stream. */
+export const hasOwlcmsBoard = (options) => isBoardTheme(options?.theme) || isVideo(options);
+
 /** the user can add themes, which are then in the list, and have an instance of each scoreboard: see server/theme-instances.js */
 const WITH_CUSTOM_THEMES = { customThemes: true };
 
