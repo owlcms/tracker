@@ -1,5 +1,5 @@
 /* Copied from OWLCMS by scripts/sync-owlcms-board.js: do not edit */
-@import "../css-public/resultsMulti.css?v=5054427d09cd";
+@import "../css-public/resultsMulti.css?v=3cfa9585e6df";
 
 /* Video output is plain 16:9; the public theme's black letterbox bands do not apply. */
 :host {

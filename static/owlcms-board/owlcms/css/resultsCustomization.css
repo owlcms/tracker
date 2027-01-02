@@ -395,7 +395,7 @@ td.custom2 div {
 
 :host table.results td.categoryGroupHeader {
     grid-column: 1 / -1;
-    justify-content: left;
+    justify-content: start;
     font-weight: bold;
     font-size: 105%;
     padding-bottom: 0.1em;

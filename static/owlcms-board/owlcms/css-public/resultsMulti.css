@@ -7,8 +7,8 @@
 */
 
 /* Import base styles - only override the grid template */
-@import url('results.css?v=5054427d09cd');
-@import url('resultsDecisionSection.css?v=5054427d09cd');
+@import url('results.css?v=3cfa9585e6df');
+@import url('resultsDecisionSection.css?v=3cfa9585e6df');
 
 /* Override grid layout for multi-category scoreboard */
 table {
