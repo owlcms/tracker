@@ -132,7 +132,7 @@ and change their addresses in `bigtitle.css`.
 
 Its style sheets import those of OWLCMS, and have other addresses for the pictures. Create a theme, then ask Claude to put the design of the one of OWLCMS in it. For example:
 
-> Read `settings/themes/Blue/README.md`. Put the design of `local/css/myTheme/` of OWLCMS in `css-public`, and that of `local/css/myThemeTV/` in `css-video`. Copy the pictures, the logos and the fonts in `assets`.
+> In the theme `settings/themes/Blue`, put the design of `local/css/myTheme/` of OWLCMS in `css-public`, and that of `local/css/myThemeTV/` in `css-video`. Copy the pictures, the logos and the fonts in `assets`.
 
 ### Change a single scoreboard
 
@@ -141,9 +141,9 @@ It can start with `@import "/local/css/Blue/css-public/colors.css";`.
 
 ## Ask Claude
 
-Start Claude in the folder of your Tracker, or in the folder of the theme. For example:
+Start Claude in the folder of your Tracker, or in the folder of the theme. Each theme has its instructions for the agents in `AGENTS.md`, which they read by themselves. For example:
 
-> Read `settings/themes/Blue/README.md`. In the style sheets for the room, change the background to dark blue (#0b1f3a), and make the names and the totals 15% larger. The columns must still fit on a 1920 x 1080 screen.
+> In the theme `settings/themes/Blue`, for the room, change the background to dark blue (#0b1f3a), and make the names and the totals 15% larger. The columns must still fit on a 1920 x 1080 screen.
 
 Then look at the page, and ask for one change at a time. A screenshot helps.
 
@@ -170,9 +170,9 @@ Then look at the page, and ask for one change at a time. A screenshot helps.
 A theme is a copy: an update of Tracker never changes it. But a new version can have something new on a scoreboard, such as a column, for which the theme has no rules. The home page then
 says which themes started from older style sheets. They still work, and you can update them when you want.
 
-The `original` folder of the theme has the style sheets that it started from, so what you changed on purpose can be told apart from what is new. The `README.md` of the theme explains how
+The `original` folder of the theme has the style sheets that it started from, so what you changed on purpose can be told apart from what is new. The `AGENTS.md` of the theme explains how
 to do it. Start Claude in the folder of your Tracker, while Tracker is running:
 
-> Update the theme `settings/themes/Blue`, as its `README.md` says.
+> Update the theme `settings/themes/Blue` for the new version of Tracker.
 
 Then look at the scoreboards in the three places.

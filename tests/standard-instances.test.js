@@ -183,7 +183,7 @@ describe('the themes of the scoreboards', () => {
 	it('can be made by the user, as a copy with what it started from', async () => {
 		expect(await sendThemes({ action: 'create', name: 'paPublic', theme: 'nogrid' })).toMatchObject({ success: true, name: 'paPublic' });
 		const at = join(folder, 'paPublic');
-		expect(readdirSync(at).sort()).toEqual(['README.md', 'assets', 'css', 'css-public', 'css-video', 'original']);
+		expect(readdirSync(at).sort()).toEqual(['AGENTS.md', 'CLAUDE.md', 'README.md', 'assets', 'css', 'css-public', 'css-video', 'original']);
 		for (const place of places) {
 			expect(readdirSync(join(at, place))).toEqual(readdirSync(join(before, 'static/owlcms-board/nogrid', place)));
 			for (const name of readdirSync(join(at, place))) {
@@ -212,6 +212,7 @@ describe('the themes of the scoreboards', () => {
 		expect([read('paTV/css-public/colors.css'), read('paTV/assets/background.png')]).toEqual(['/* ours */', 'picture']);
 		expect(read('paTV/original/css-public/colors.css')).toBe(read('paPublic/original/css-public/colors.css'));
 		expect(read('paTV/README.md')).toMatch(/^# paTV:/);
+		expect(read('paTV/AGENTS.md')).toMatch(/^# Instructions for the theme paTV\n/);
 	});
 
 	it('say when the style sheets that they started from are no longer those of the tracker', () => {
@@ -442,8 +443,11 @@ describe('the themes of the scoreboards', () => {
 
 	it('say how to change and to update them', () => {
 		expect(themes.createTheme('Blue', 'nogrid').success).toBe(true);
-		const readme = readFileSync(join(folder, 'Blue/README.md'), 'utf8');
-		for (const said of ['/rankings?public=true', '/rankings?video=true', 'logoLeft, logoRight, logoMain', '/owlcms-board/nogrid/<folder>/<file>', 'original/<folder>/<file>']) expect(readme).toMatch(said);
+		const [readme, agents, claude] = ['README.md', 'AGENTS.md', 'CLAUDE.md'].map((name) => readFileSync(join(folder, 'Blue', name), 'utf8'));
+		// Claude does not read AGENTS.md, but what CLAUDE.md imports
+		expect(claude).toBe('@AGENTS.md\n');
+		expect(readme).toMatch('Update the theme Blue');
+		for (const said of ['/rankings?public=true', '/rankings?video=true', 'logoLeft, logoRight, logoMain', '/owlcms-board/nogrid/<folder>/<file>', 'original/<folder>/<file>']) expect(agents).toMatch(said);
 	});
 
 	it('come with a scoreboard that is downloaded', async () => {

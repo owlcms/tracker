@@ -209,7 +209,7 @@ owlcms stays as delivered: the customization is done in Tracker. What owlcms has
   - *TV is a different design*, such as a frame: they do not import them.
 - **A theme works alone.** All its links stay within the theme, and Tracker adds nothing to them: what a page shows is what the files say. When a style sheet is missing, the one of No Grid is
   used so that the screen is not blank, and the home page says so.
-- **Updates.** A theme is a copy, so an update of Tracker does not change it. An LLM does the merge, as the `README.md` of the theme says, from `original/`, the theme, and the style sheets of
+- **Updates.** A theme is a copy, so an update of Tracker does not change it. An LLM does the merge, as the `AGENTS.md` of the theme says, from `original/`, the theme, and the style sheets of
   the running Tracker in `/owlcms-board/`. The home page says when `original/` is no longer a standard theme of this version.
 - **Order.** The file of the instance is used first, except for the video stream, then that of the theme.
 - **Addresses.** `/local/css/<name>/<folder>/` and `/local/css/<name>/assets/`, the same as on the disk. `/rankings/public` and `/rankings/transparent`, named after the styles of owlcms, are

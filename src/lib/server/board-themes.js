@@ -28,6 +28,7 @@ import { themesFolder } from './folders.js';
 import { isFileName } from './plugin-files.js';
 import { filesIn } from './plugin-instances.js';
 import { assetsFolder } from './theme-assets.js';
+import { themeTexts } from './theme-texts.js';
 
 const DEFAULT_THEME = 'nogrid';
 /** the names of the styles of OWLCMS, which are places here, and that of the theme that adapts to the screen */
@@ -153,86 +154,6 @@ export function isFromOlderSheets(theme) {
 export const filesOfTheme = (theme) => (userThemes().includes(theme) ? ['', ...PLACES, 'assets', ...PLACES.map((place) => `${ORIGINAL}/${place}`)] : [])
 	.flatMap((folder) => filesIn(join(themesFolder(), theme, folder)).map(({ name, content }) => ({ name: folder ? `${folder}/${name}` : name, content })));
 
-const readme = (name) => `# ${name}: a theme for the scoreboards
-
-This theme is used by all the scoreboards that have "${name}" in their settings. An open page uses the changes at its next update. The
-tracker never changes these files.
-
-| Folder | For | In the address | It started from, in OWLCMS |
-|---|---|---|---|
-| css/ | the warmup area | /rankings | css/nogrid, or css/grid |
-| css-public/ | the room | /rankings?public=true | css/public |
-| css-video/ | the video stream: what is behind the scoreboard is seen | /rankings?video=true | css/transparent |
-| assets/ | the logos, backgrounds, videos and fonts, for the three | | |
-| original/ | the style sheets that this theme started from. Do not change them: no page uses them. | | |
-
-## Rules
-
-- A theme is complete. What a style sheet imports, and its pictures, are always in this folder: "../css-public/colors.css", "./results.css" or
-  "../assets/logoLeft". Nothing is added to what the files say.
-- The colors that are only for the competition are usually in css-public/ and css-video/. Put them in css/ too if the warmup area must have them.
-- Keep the imports first in a file.
-- The same design in the room and on video: a new theme starts like this. Each style sheet of css-video/ imports the one of css-public/, and has what is different after it.
-  The background color is already transparent there. If css-public/results.css or attemptboard.css has a background picture, remove it in the same file of css-video/:
-
-      @import "../css-public/results.css";
-
-      .wrapper {
-        background-image: none;
-      }
-
-- Another design on video: the style sheets of css-video/ import nothing from css-public/. Replace each of these imports by the text of original/css-public/, and copy
-  resultsDecisionSection.css there, then make the changes.
-- A style sheet can only hide, move or restyle what is on the page. It cannot add content.
-
-## Where things are
-
-- The colors are variables, in colors.css. The sizes and the columns are variables at the top of results.css, and of resultsMultiCustomization.css for
-  the multiple age groups.
-- For the scoreboards, put the other changes in the files with a name that ends with Customization.css: they are loaded last.
-  For the attempt board, everything but the colors is in attemptboard.css.
-
-## Title font
-
-bigtitle.css, in css-public/ and css-video/, has the font of the titles. Without it, they are in Arial. Name the font BigTitle:
-
-    @font-face {
-      font-family: 'BigTitle';
-      font-weight: 100 900;
-      src: url("../assets/BigTitle.woff2") format("woff2");
-    }
-
-A font in another style sheet has no effect, because browsers ignore it there.
-
-## Assets
-
-Use these names, with any type (.svg, .png, .jpg, .webp, .webm, .mp4), so that the other plugins find them too: logoLeft, logoRight, logoMain,
-logoCeremonies, logoFooter, background, sponsorsFooter, sponsorsFull, welcome, countdown, goodLift, noLift, newRecord, replay.
-The address does not need the type: "../assets/logoLeft". When logoLeft, logoRight or logoFooter is not here, it is header_left, header_right or
-footer_left of local/logos in OWLCMS.
-
-## Update this theme for a new version of the tracker
-
-The boards come from OWLCMS, and a new version can have a new column or a new element that this theme has no rules for. The home page says when the
-style sheets of the tracker are no longer those of original/. The update is a merge, to ask of an LLM such as Claude: "Update this theme, as its README says".
-
-There are three versions of each style sheet:
-1. original/<folder>/<file>: what the theme started from.
-2. <folder>/<file>: the theme. Its differences from 1 were made on purpose.
-3. The new one: /owlcms-board/nogrid/<folder>/<file> in the running tracker, or /owlcms-board/grid/ if css/ started from css/grid.
-   Leave out its first line, and the ?v=... of its imports. In its logos, url('../assets/logoLeft') and url('../assets/logoRight') replace var(--board-logo-left, ...) and
-   var(--board-logo-right, ...).
-
-For each style sheet:
-- 1 and 3 are the same: change nothing.
-- 1 and 2 are the same: take 3.
-- All are different: keep the look of 2, and add what the boards now need, such as the rules of a new column, in the colors of this theme.
-- 2 is another design, with little left of 1: change only what the boards now require, and say what was changed.
-
-A style sheet of 2 that only imports another one of this theme gets the changes of that one. Then replace the files of original/ with those of 3, and
-say what to look at on the screens: the warmup area, the room and the video stream.
-`;
-
 /** What is in the folder of the themes, for a user who opens it */
 const FOLDER_README = `# The themes of the scoreboards
 
@@ -244,7 +165,8 @@ Scoreboards on the home page of the tracker, makes one. To delete a theme, delet
 - <name>/css-video/ has those for the video stream: the addresses with video=true.
 - <name>/assets/ has its logos, backgrounds, videos and fonts.
 
-The README.md of each theme says how to change it, and how to update it for a new version of the tracker.
+The README.md of each theme says how to change it, and how to update it for a new version of the tracker, with an AI agent. The agents read its
+AGENTS.md by themselves.
 See https://github.com/owlcms/tracker/blob/main/docs/plugins/scoreboard-themes.md
 `;
 
@@ -280,7 +202,7 @@ export function createTheme(typed, theme) {
 			mkdirSync(dirname(join(temporary, file.name)), { recursive: true });
 			writeFileSync(join(temporary, file.name), file.content);
 		}
-		writeFileSync(join(temporary, 'README.md'), readme(name));
+		for (const text of themeTexts(name)) writeFileSync(join(temporary, text.name), text.content);
 		renameSync(temporary, folder);
 	} finally {
 		rmSync(temporary, { recursive: true, force: true });
