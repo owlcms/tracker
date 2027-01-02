@@ -116,6 +116,35 @@ Tracker and its wrapper page do steps 1, 3 and 4: the plugin has no code for the
 
 A page with `category: 'documents'` is different: it is produced once, when it is opened, and is not refreshed.
 
+## Tracker styles for control pages
+
+Control pages can use Tracker's Lumo styles at `/plugin-styles/lumo.css` and its saved light or dark preference.
+The styles are scoped to `.lumo-app`, so they do not affect scoreboards or overlays.
+
+```svelte
+<script>
+  import { onMount } from 'svelte';
+  import { colorScheme, initColorScheme, COLOR_SCHEME_KEY } from '$lib/theme.js';
+
+  onMount(() => {
+    initColorScheme();
+    const changed = (event) => {
+      if (event.key === COLOR_SCHEME_KEY || event.key === null) initColorScheme();
+    };
+    window.addEventListener('storage', changed);
+    return () => window.removeEventListener('storage', changed);
+  });
+</script>
+
+<svelte:head><link rel="stylesheet" href="/plugin-styles/lumo.css" /></svelte:head>
+<div class="lumo-app" data-color-scheme={$colorScheme}>
+  <button class="lumo-btn lumo-btn-primary">Save</button>
+</div>
+```
+
+The `storage` listener updates an open page when the preference changes in another tab. The stylesheet and
+`$lib/theme.js` come from Tracker; they do not need to be copied into the plugin.
+
 ## Clocks and decisions
 
 These must be shown at once, so Tracker does not call the plugin for them. On the page of a platform, the wrapper page changes these fields of `data` directly:
