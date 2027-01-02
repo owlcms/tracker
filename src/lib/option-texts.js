@@ -25,6 +25,7 @@ export const EXISTING_TEXTS = {
 	'Break Timer': 'BreakButton.Caption',
 	'Cancel': 'Cancel',
 	'Category': 'Category',
+	'Default': 'Default',
 	'Challenge': 'PublicMsg.CHALLENGE',
 	'Checkpoints': 'Tracker.Card.checkpoints.name',
 	'Clean & Jerk': 'Clean_and_Jerk',

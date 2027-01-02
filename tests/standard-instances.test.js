@@ -200,6 +200,26 @@ describe('the instances that come with a plugin', () => {
 
 });
 
+describe('the home page', () => {
+	it('has the versions of OWLCMS and of the tracker, and the name of the first settings in its language', async () => {
+		const { competitionHub } = await import('../src/lib/server/competition-hub.js');
+		const { version } = JSON.parse(readFileSync(join(before, 'package.json'), 'utf8'));
+		// OWLCMS has not sent its database
+		expect((await home()).versions).toEqual({ owlcms: null, tracker: version });
+		const spies = [
+			vi.spyOn(competitionHub, 'getDatabaseState').mockReturnValue({ config: { appVersion: '70.0.0-beta05' } }),
+			vi.spyOn(competitionHub, 'getAvailableLocales').mockReturnValue(['en', 'fr']),
+			vi.spyOn(competitionHub, 'getTranslations').mockImplementation(({ locale } = {}) => (locale === 'fr' ? { Default: 'Défaut' } : { Default: 'Default' }))
+		];
+		const { load } = await import('../src/routes/+page.server.js');
+		const url = new URL('http://tracker.test/?lang=fr');
+		const shown = await load({ url, cookies: { get: () => undefined }, request: new Request(url), getClientAddress: () => '127.0.0.1' });
+		for (const spy of spies) spy.mockRestore();
+		expect(shown.versions).toEqual({ owlcms: '70.0.0-beta05', tracker: version });
+		expect(shown.scoreboards.find(({ type }) => type === 'rankings/default').instanceName).toBe('Défaut');
+	});
+});
+
 describe('the themes of the scoreboards', () => {
 	const folder = join(tracker, 'settings/themes');
 	const write = (path, text) => {
