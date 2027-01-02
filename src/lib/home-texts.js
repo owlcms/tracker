@@ -135,8 +135,18 @@ export function fillText(text, ...values) {
 	return String(text).replace(/\{(\d+)\}/g, (placeholder, index) => (index in values ? String(values[index]) : placeholder));
 }
 
-// written from right to left, which the pages of the tracker do not support
+// written from right to left. The style sheets that come from OWLCMS are made for it.
 const RIGHT_TO_LEFT = ['ar', 'he'];
 
-/** The language of the texts of the tracker for a chosen language: English for those written from right to left. */
-export const interfaceLanguage = (language) => (RIGHT_TO_LEFT.includes(String(language || '').split(/[-_]/)[0].toLowerCase()) ? 'en' : language);
+/** The direction of a page in a language, for the dir attribute */
+export const textDirection = (language) => (RIGHT_TO_LEFT.includes(String(language || '').split(/[-_]/)[0].toLowerCase()) ? 'rtl' : 'ltr');
+
+/**
+ * A sentence that is still in English on a page written from right to left: the browser would put its period at the left. It is
+ * marked as reading from left to right. A name or a value, which does not end as a sentence does, is left as it is.
+ */
+export function readingOrder(text, language) {
+	if (textDirection(language) !== 'rtl' || typeof text !== 'string') return text;
+	const english = /[.!?…:]\s*$/.test(text) && !/[\u0590-\u08FF]/.test(text);
+	return english ? `\u2066${text}\u2069` : text;
+}

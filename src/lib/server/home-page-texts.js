@@ -1,6 +1,6 @@
 import { competitionHub } from './competition-hub.js';
 import { textsFor } from './plugin-translations.js';
-import { CATEGORY_TEXTS, HOME_TEXTS, OWLCMS_TEXTS, WAITING_KEY, cardKeys, interfaceLanguage } from '../home-texts.js';
+import { CATEGORY_TEXTS, HOME_TEXTS, OWLCMS_TEXTS, WAITING_KEY, cardKeys, readingOrder } from '../home-texts.js';
 // Node loads this file as it is for the plugins of the plugins folder: it needs the type
 import waitingTexts from './waiting-texts.json' with { type: 'json' };
 
@@ -58,18 +58,16 @@ export function pageLanguages() {
 
 /** The text in a language, or else the English. The hub has already completed the regional languages with their base one. */
 function translated(key, chosen, english, own = null) {
-	const locale = interfaceLanguage(chosen);
-	const text = textsFor(own, locale)[key];
-	if (text) return text;
-	const received = competitionHub.getAvailableLocales().includes(locale) ? competitionHub.getTranslations({ locale }) : {};
-	return received[key] || english;
+	const text = textsFor(own, chosen)[key];
+	if (text) return readingOrder(text, chosen);
+	const received = competitionHub.getAvailableLocales().includes(chosen) ? competitionHub.getTranslations({ locale: chosen }) : {};
+	return readingOrder(received[key] || english, chosen);
 }
 
 /** The message of all the pages while there is no data from OWLCMS; the tracker has its own copy for when nothing was received. */
 export function waitingMessage(chosen) {
-	const language = interfaceLanguage(chosen);
-	return competitionHub.getTranslations({ locale: language })?.[WAITING_KEY]
-		|| waitingTexts[matchLanguage(language, Object.keys(waitingTexts))]
+	return competitionHub.getTranslations({ locale: chosen })?.[WAITING_KEY]
+		|| waitingTexts[matchLanguage(chosen, Object.keys(waitingTexts))]
 		|| OWLCMS_TEXTS[WAITING_KEY];
 }
 
@@ -88,7 +86,7 @@ export function homeTexts(locale) {
 export function cardTexts(type, config, standard, locale, own = null) {
 	const keys = cardKeys(type, config);
 	const text = (field) => (standard && standard[field] !== config[field]
-		? config[field]
+		? readingOrder(config[field], locale)
 		: translated(keys[field], locale, config[field], own));
 	return { name: text('name'), description: text('description') };
 }

@@ -1853,7 +1853,7 @@
     display: none;
     position: absolute;
     top: 100%;
-    right: 0;
+    inset-inline-end: 0;
     z-index: 20;
     flex-direction: column;
     gap: 0.25rem;
@@ -1915,7 +1915,7 @@
     display: flex;
     flex-wrap: wrap;
     gap: var(--lumo-space-s);
-    margin-left: var(--lumo-space-xl);
+    margin-inline-start: var(--lumo-space-xl);
   }
 
   .new-theme {

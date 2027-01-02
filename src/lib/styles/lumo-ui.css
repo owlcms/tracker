@@ -403,7 +403,7 @@
   font-family: inherit;
   font-size: var(--lumo-font-size-l);
   font-weight: 600;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
   user-select: none;
   transition: background-color 0.12s ease;
@@ -431,13 +431,19 @@
   flex-shrink: 0;
 }
 
-.lumo-app .lumo-details-summary[aria-expanded='true'] .lumo-details-chevron {
+/* closed, it points to the text, also from right to left */
+[dir='rtl'] .lumo-app .lumo-details-chevron {
+  transform: scaleX(-1);
+}
+
+.lumo-app .lumo-details-summary[aria-expanded='true'] .lumo-details-chevron,
+[dir='rtl'] .lumo-app .lumo-details-summary[aria-expanded='true'] .lumo-details-chevron {
   transform: rotate(90deg);
   color: var(--lumo-primary-text-color);
 }
 
 .lumo-app .lumo-details-count {
-  margin-left: auto;
+  margin-inline-start: auto;
   font-size: var(--lumo-font-size-xs);
   font-weight: 500;
   color: var(--lumo-secondary-text-color);
@@ -498,17 +504,17 @@
   padding: 0.75rem var(--lumo-space-l);
   border-radius: var(--lumo-border-radius-m);
   border: 1px solid var(--lumo-contrast-10pct);
-  border-left-width: 3px;
+  border-inline-start-width: 3px;
   background-color: var(--lumo-base-color);
 }
 
 .lumo-app .lumo-banner-info {
-  border-left-color: var(--lumo-primary-color);
+  border-inline-start-color: var(--lumo-primary-color);
   background-color: var(--lumo-primary-color-10pct);
 }
 
 .lumo-app .lumo-banner-error {
-  border-left-color: var(--lumo-error-color);
+  border-inline-start-color: var(--lumo-error-color);
   background-color: var(--lumo-error-color-10pct);
   color: var(--lumo-error-text-color);
 }
@@ -717,7 +723,7 @@
 .lumo-app .lumo-toast-container {
   position: fixed;
   bottom: var(--lumo-space-l);
-  right: var(--lumo-space-l);
+  inset-inline-end: var(--lumo-space-l);
   z-index: 1100;
   display: flex;
   flex-direction: column;

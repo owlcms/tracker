@@ -5,7 +5,7 @@ import ExcelJS from 'exceljs';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mapDialogTexts, translateEnglish } from '../../src/lib/option-texts.js';
 import { MESSAGE_TEXTS, messageText } from '../../src/lib/message-texts.js';
-import { interfaceLanguage } from '../../src/lib/home-texts.js';
+import { textDirection, readingOrder } from '../../src/lib/home-texts.js';
 import { addDialogTexts } from '../../scripts/translations.js';
 
 const hub = vi.hoisted(() => ({ texts: {} }));
@@ -125,8 +125,21 @@ describe('the translations.xlsx of a plugin', () => {
 });
 
 describe('right-to-left languages', () => {
-	it('are shown in English', () => {
-		for (const language of ['ar', 'he', 'he-IL', 'ar_EG']) expect(interfaceLanguage(language)).toBe('en');
-		for (const language of ['fr_CA', 'hy', 'el', undefined]) expect(interfaceLanguage(language)).toBe(language);
+	it('have pages from right to left', () => {
+		for (const language of ['ar', 'he', 'he-IL', 'ar_EG']) expect(textDirection(language)).toBe('rtl');
+		for (const language of ['en', 'fr_CA', 'hy', 'el', undefined]) expect(textDirection(language)).toBe('ltr');
+	});
+});
+
+describe('an English sentence on a page written from right to left', () => {
+	it('keeps its period at the end', () => {
+		expect(readingOrder('Shows the medals.', 'he')).toBe('\u2066Shows the medals.\u2069');
+		expect(readingOrder('Name:', 'ar_EG')).toBe('\u2066Name:\u2069');
+	});
+	it('leaves the other texts as they are', () => {
+		expect(readingOrder('Shows the medals.', 'fr')).toBe('Shows the medals.');
+		expect(readingOrder('Our Club', 'he')).toBe('Our Club');
+		expect(readingOrder('OWLCMS דחה את הגישה.', 'he')).toBe('OWLCMS דחה את הגישה.');
+		expect(readingOrder(undefined, 'he')).toBeUndefined();
 	});
 });

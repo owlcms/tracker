@@ -1,14 +1,14 @@
 import { competitionHub } from './competition-hub.js';
 import { textsFor } from './plugin-translations.js';
 import { EXISTING_TEXTS, mapDialogTexts, translateEnglish } from '../option-texts.js';
-import { interfaceLanguage } from '../home-texts.js';
+import { readingOrder } from '../home-texts.js';
 
 /** The home page and the pages of the plugins name their language in this header when they call an action */
 export const LANGUAGE_HEADER = 'x-tracker-language';
 
 /** The texts of OWLCMS in a language, with those of the plugin on top when it has a translations.xlsx */
 export function textsOf(chosen, translations = null) {
-	const language = interfaceLanguage(chosen) || 'en';
+	const language = chosen || 'en';
 	const received = competitionHub.getTranslations?.({ locale: language }) || {};
 	return translations ? { ...received, ...textsFor(translations, language) } : received;
 }
@@ -17,7 +17,7 @@ export function textsOf(chosen, translations = null) {
 function translator(language, translations) {
 	const english = textsOf('en', translations);
 	const wanted = textsOf(language, translations);
-	return (text) => translateEnglish(text, english, wanted);
+	return (text) => readingOrder(translateEnglish(text, english, wanted), language);
 }
 
 /** a text written in English, such as a message made with messageText, in a language */
