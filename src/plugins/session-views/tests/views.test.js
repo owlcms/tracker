@@ -55,6 +55,7 @@ describe('the address of a view', () => {
 			startList: '/start-list/grid?fop=A&lang=fr&video=true',
 			medals: '/proxy/displays/publicMedals?fop=A&video=true'
 		});
+		expect(viewAddresses({ scoreboardUrl: '/rankings', public: true }, 'A')).toEqual({ scoreboard: '/rankings?fop=A&public=true' });
 		expect(frameAddress('https://example.org/a', 'A', { theme: 'blue', video: true })).toBe('https://example.org/a');
 	});
 

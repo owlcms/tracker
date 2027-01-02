@@ -13,7 +13,7 @@ import { isVideo } from '../scoreboard-themes.js';
 import { competitionHub } from './competition-hub.js';
 import { boardRow, boardTexts, className, competitionLogos, formatText, isOn, isTrue, THEMES } from './owlcms-board.js';
 import { columnProperties, columnRules, sizes } from './owlcms-display-options.js';
-import { boardTheme, sheetAddresses } from './board-themes.js';
+import { boardTheme, sheetAddresses, themeFor } from './board-themes.js';
 import { buildRankContext, hasFeatureSwitch } from './standard-scoreboard-helpers.js';
 
 const ELEMENT = 'resultsmedals-template';
@@ -187,7 +187,7 @@ export function medalsBoard(fopName, options = {}, instance = null) {
 		attributes: {},
 		properties: {
 			stylesDir: theme,
-			sheetAddresses: sheetAddresses(ELEMENT, options.theme, instance, isVideo(options)),
+			sheetAddresses: sheetAddresses(ELEMENT, themeFor(options), instance, isVideo(options)),
 			platformName: className(fopName),
 			darkMode: 'dark',
 			teamWidthClass: rows.some(({ teamName }) => teamName.trim().length > 6) ? 'wideTeams' : 'narrowTeams',

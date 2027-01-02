@@ -15,7 +15,7 @@ import {
 } from './standard-scoreboard-helpers.js';
 import { hasOwlcmsBoard, isVideo } from '../scoreboard-themes.js';
 import { columnProperties, columnRules, displayName, sizes } from './owlcms-display-options.js';
-import { boardTheme, sheetAddresses } from './board-themes.js';
+import { boardTheme, sheetAddresses, themeFor } from './board-themes.js';
 
 // Competition.SHORT_TEAM_LENGTH
 const SHORT_TEAM_LENGTH = 6;
@@ -314,7 +314,7 @@ export function owlcmsBoard(type, fopName, options = {}, instance = null) {
 		},
 		properties: {
 			stylesDir: theme,
-			sheetAddresses: sheetAddresses(element, options.theme, instance, isVideo(options)),
+			sheetAddresses: sheetAddresses(element, themeFor(options), instance, isVideo(options)),
 			scoreboardType: boardClass,
 			platformName: className(fopName),
 			darkMode: 'dark',

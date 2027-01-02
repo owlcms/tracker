@@ -208,7 +208,7 @@ owlcms stays as delivered: the customization is done in Tracker. What owlcms has
   - *TV is a simple override:* `css-video/` is empty, or its style sheets import those of `css-public/`. What is missing there is that of the room, without the background.
   - *TV is a different design*, such as a frame: its style sheets do not import those of `css-public/`. What is missing there is that of Transparent, then that of `css/`.
   - In the room, what is missing in `css-public/` is that of the standard theme that it imports, then that of `css/`.
-  - `css/` imports no standard theme. With a standard theme, `video=true` is Transparent. The settings of the instance are the same for both.
+  - `css/` imports no standard theme. With a standard theme, `video=true` is Transparent and `public=true` is Public. A theme of the user has its room version with or without `public=true`; `video=true` wins. The settings of the instance are the same for both.
 - **Addresses.** They are those of owlcms, `/local/css/<name>/`, then the folder for a theme of the user. `../public/colors.css`, `../otherTheme/colors.css` and `../../logos/` are redirected, so a theme made
   for owlcms works without changes, except for the pictures that owlcms does not send.
 - **Assets** have the same names in all the themes, such as `logoLeft` and `background`, so that other plugins can use them. `logoLeft`, `logoRight` and

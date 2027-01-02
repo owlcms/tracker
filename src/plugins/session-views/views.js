@@ -1,15 +1,15 @@
 import { normalizeScoreboardUrl } from '../../lib/celebrations-scoreboard-url.js';
 import { isCountingDown } from '../../lib/owlcms-board/board-state.js';
-import { isVideo } from '../../lib/scoreboard-themes.js';
+import { isPublic, isVideo } from '../../lib/scoreboard-themes.js';
 
 /** the views, and the option that has the address of each */
 const ADDRESSES = { scoreboard: 'scoreboardUrl', startList: 'startListUrl', medals: 'medalsUrl' };
 
 /**
  * The address of a view for a platform: /displays is in OWLCMS, and the other pages are in the tracker.
- * @param {{ language?: string, theme?: string, video?: boolean }} [options] those of the page. The theme is for an address that has none: /rankings
+ * @param {{ language?: string, theme?: string, video?: boolean, forPublic?: boolean }} [options] those of the page. The theme is for an address that has none: /rankings
  */
-export function frameAddress(address, fopName, { language, theme, video = false } = {}) {
+export function frameAddress(address, fopName, { language, theme, video = false, forPublic = false } = {}) {
 	const text = String(address || '').trim();
 	const ofOwlcms = /^\/(displays|proxy)(?=[/?]|$)/.test(text);
 	const url = text.startsWith('/') && !text.startsWith('//') && !ofOwlcms ? text : normalizeScoreboardUrl(text);
@@ -22,6 +22,7 @@ export function frameAddress(address, fopName, { language, theme, video = false 
 		if (!ofOwlcms && !params.has('lang') && language) params.set('lang', language);
 		if (!ofOwlcms && !params.has('theme') && theme && /^\/[^/]+\/?$/.test(page)) params.set('theme', theme);
 		if (video && !params.has('video')) params.set('video', 'true');
+		if (forPublic && !params.has('public')) params.set('public', 'true');
 	}
 	return params.size > 0 ? `${page}?${params}` : page;
 }
@@ -35,9 +36,9 @@ export function inSelectedTheme(options, declared) {
 	return { ...options, ...Object.fromEntries(unchanged.map(({ key, default: address }) => [key, address.replace(/\/[^/]+$/, '')])) };
 }
 
-/** The addresses of the views that are used. With video=true in the address of the page, they are those for the video stream. */
+/** The addresses of the views that are used. They have the video=true or the public=true of the page. */
 export function viewAddresses(options, fopName) {
-	const shared = { language: options.lang || options.language, theme: options.theme, video: isVideo(options) };
+	const shared = { language: options.lang || options.language, theme: options.theme, video: isVideo(options), forPublic: isPublic(options) };
 	return Object.fromEntries(Object.entries(ADDRESSES)
 		.map(([view, key]) => [view, frameAddress(options[key], fopName, shared)])
 		.filter(([, address]) => address));

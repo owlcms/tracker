@@ -34,7 +34,7 @@ import { dirname, join } from 'node:path';
 import JSON5 from 'json5';
 import { messageText } from '../message-texts.js';
 import { SHEETS_VERSION } from '../owlcms-board/copied/sheetsVersion.js';
-import { isOwlcmsTheme, isVideo, OWLCMS_THEMES } from '../scoreboard-themes.js';
+import { isOwlcmsTheme, isPublic, isVideo, OWLCMS_THEMES } from '../scoreboard-themes.js';
 import { bundledFile } from './bundled-file.js';
 import { themesFolder } from './folders.js';
 import { isFileName } from './plugin-files.js';
@@ -137,8 +137,11 @@ export function baseTheme(theme) {
 	return [ROOM, SHARED].flatMap((folder) => importedFrom(sheetFolder(used, folder))).find(isOwlcmsTheme) ?? ROOM_THEME;
 }
 
+/** The theme for a page with these options: public=true is Public, except for a theme of the user, which has its own version for the room. */
+export const themeFor = (options) => (isPublic(options) && isOwlcmsTheme(usedTheme(options.theme)) ? ROOM_THEME : options.theme);
+
 /** The theme of OWLCMS for a page with these options: on video, the boards are always those of the video stream. */
-export const boardTheme = (options) => (isVideo(options) ? VIDEO_THEME : baseTheme(options.theme));
+export const boardTheme = (options) => (isVideo(options) ? VIDEO_THEME : baseTheme(themeFor(options)));
 
 /** a file of a theme that comes with the tracker, or null */
 function shippedFile(theme, name) {

@@ -6,6 +6,7 @@
  */
 
 import { isVideo } from '$lib/scoreboard-themes.js';
+import { themeFor } from '$lib/server/board-themes.js';
 import { competitionHub } from '$lib/server/competition-hub.js';
 import { waitingMessage } from '$lib/server/home-page-texts.js';
 import { owlcmsAttemptBoard } from '$lib/server/owlcms-attempt-board.js';
@@ -273,7 +274,7 @@ export function getScoreboardData(fopName = 'A', options = {}, { instance = null
 		board: owlcmsAttemptBoard({
 			fopName, fopUpdate, databaseState, translations, breakTitle, breakMessage, review, instance,
 			athletes: competitionHub.getSessionAthletes({ fopName }) || [],
-			theme: options.theme,
+			theme: themeFor(options),
 			video: isVideo(options),
 			options: { showPlates, threeDPlates }
 		}),

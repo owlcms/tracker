@@ -221,6 +221,15 @@ describe('the themes of the scoreboards', () => {
 		expect(themes.baseTheme('paTV')).toBe('grid');
 	});
 
+	it('are for the room with public=true: Public, or the version of the user', async () => {
+		for (const theme of ['nogrid', 'transparent', 'responsive', 'deleted', undefined]) expect([themes.themeFor({ theme, public: true }), themes.boardTheme({ theme, public: 'true' })]).toEqual(['public', 'public']);
+		// as in OWLCMS, video=true wins
+		expect(themes.boardTheme({ theme: 'nogrid', public: true, video: true })).toBe('transparent');
+		expect(themes.boardTheme({ theme: 'nogrid', public: false })).toBe('nogrid');
+		write('blue/css-public/colors.css', '@import "../grid/colors.css";');
+		expect([themes.themeFor({ theme: 'blue', public: true }), themes.boardTheme({ theme: 'blue', public: true })]).toEqual(['blue', 'grid']);
+	});
+
 	it('have the version of the room without its background for the video stream, when they have no other', async () => {
 		write('paPublic/css/colors.css', '* { --a: 1 }');
 		write('paPublic/css-public/colors.css', '@import "../public/colors.css";\n@import "../css/colors.css";\n* { --pageBackgroundImage: url("assets/background.png") }');

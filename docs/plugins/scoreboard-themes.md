@@ -104,6 +104,9 @@ is above the athletes. The settings are the same as in the room. This works for 
 
 With a theme that comes with Tracker, `video=true` is **Transparent**.
 
+`public=true` is for the screens of the room, also as in OWLCMS. It is **Public** with a theme that comes with Tracker, or with Mobile-Responsive. A theme of your own has its version for the
+room with or without it. If an address has both, `video=true` is used.
+
 ### Logos, backgrounds and videos
 
 Put them in the `assets` folder of the theme. In a style sheet, the address is `assets/` and the name:
