@@ -64,8 +64,10 @@ const themeFolders = () => (existsSync(themesFolder()) ? readdirSync(themesFolde
 /** The themes of the user, by name */
 const userThemes = () => themeFolders().filter((name) => !isOwlcmsTheme(name)).sort((a, b) => a.localeCompare(b));
 
-/** Those for the scoreboards. One that has no style sheets is only for the other plugins. */
-export const customThemes = () => userThemes().filter((name) => PLACES.some((place) => existsSync(folderOf(name, place))));
+const hasSheets = (theme) => PLACES.some((place) => existsSync(folderOf(theme, place)));
+
+/** Those for the scoreboards: with style sheets, or with assets only, in which case the style sheets are those of OWLCMS. */
+export const customThemes = () => userThemes().filter((name) => hasSheets(name) || existsSync(assetsFolder(name)));
 
 /** The theme to use for the one that is asked for: its folder can have been deleted */
 export const usedTheme = (theme) => (isOwlcmsTheme(theme) || customThemes().includes(theme) ? theme : DEFAULT_THEME);
@@ -140,8 +142,11 @@ export function themeContent(theme, place, name) {
 	return ALL_SHEETS.includes(name) ? { other: `/owlcms-board/${DEFAULT_THEME}/${place}/${name}?v=${SHEETS_VERSION}` } : null;
 }
 
-/** What a theme of the user does not have, such as css-video/colors.css, or css-video when it has nothing there */
-export const missingSheets = (theme) => PLACES.flatMap((place) => {
+/**
+ * What a theme of the user does not have, such as css-video/colors.css, or css-video when it has nothing there. One that has no
+ * style sheets at all is not incomplete: it is for the graphics.
+ */
+export const missingSheets = (theme) => (hasSheets(theme) ? PLACES : []).flatMap((place) => {
 	const missing = ALL_SHEETS.filter((name) => !existsSync(join(folderOf(theme, place), name)));
 	return missing.length === ALL_SHEETS.length ? [place] : missing.map((name) => `${place}/${name}`);
 });
@@ -231,8 +236,10 @@ export function createTheme(typed, theme) {
 	// two names that differ by the case are the same folder on Windows and macOS
 	if (taken.some((other) => other.toLowerCase() === name.toLowerCase())) return { success: false, message: messageText('NameUsed', name) };
 	const source = usedTheme(theme);
-	const sheets = isOwlcmsTheme(source) ? standardSheets(source) : [];
-	const files = isOwlcmsTheme(source) ? [...sheets, ...sheets.map((sheet) => ({ ...sheet, name: `${ORIGINAL}/${sheet.name}` }))] : filesOfTheme(source);
+	// a theme that has no style sheets uses those of OWLCMS: the copy gets them, to be changed
+	const standard = isOwlcmsTheme(source) ? source : hasSheets(source) ? null : DEFAULT_THEME;
+	const sheets = standard ? standardSheets(standard) : [];
+	const files = [...sheets, ...sheets.map((sheet) => ({ ...sheet, name: `${ORIGINAL}/${sheet.name}` })), ...(isOwlcmsTheme(source) ? [] : filesOfTheme(source))];
 	const folder = join(themesFolder(), name);
 	const temporary = join(themesFolder(), `.${name}.tmp`);
 	rmSync(temporary, { recursive: true, force: true });

@@ -474,8 +474,9 @@ describe('the themes of the scoreboards', () => {
 		expect(await asset('paPublic', 'goodLift.webm', { range: 'bytes=0-1' })).toEqual([206, 'video/webm', 'vi']);
 		for (const [theme, file] of [['paPublic', 'noLift'], ['paPublic', '../css/colors.css'], ['..', 'background'], ['deleted', 'goodLift']]) expect((await asset(theme, file))[0]).toBe(404);
 		for (const address of ['assets/logoLeft.svg?v=1', 'css-public/colors.css']) expect(hasOwnRoute(`/local/css/paPublic/${address}`)).toBe(true);
-		// without style sheets, it is not a theme for the scoreboards
-		expect(themes.customThemes()).toEqual([]);
+		// a theme with assets only is for the scoreboards too, with the style sheets of OWLCMS
+		expect(themes.customThemes()).toEqual(['paPublic']);
+		expect(themes.missingSheets('paPublic')).toEqual([]);
 	});
 
 	it('have the logos of OWLCMS when they do not have their own', async () => {
