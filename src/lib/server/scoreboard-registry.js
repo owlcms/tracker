@@ -531,8 +531,8 @@ class ScoreboardRegistry {
 
 	/**
 	 * The plugin or the instance whose page is at an address. The address of a core that comes with instances of its own is
-	 * that of the first one: /start-order is /start-order/default. When a theme is selected for all the scoreboards, as that of OWLCMS is
-	 * at the start, it is that of the one that comes with the core for this theme, with its saved settings. The address can also name the theme: /start-order?theme=blue
+	 * that of the first one: /start-order is /start-order/default. When a theme is selected for all the scoreboards, it is that of
+	 * the one that comes with the core for this theme, with its saved settings. The address can also name the theme: /start-order?theme=blue
 	 * @param {string} type
 	 * @param {string} [asked] the theme in the address
 	 */

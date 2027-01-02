@@ -44,7 +44,8 @@ in the list, and cannot be deleted. Their settings can be changed, and **Copy As
 At the top of the **Standard Scoreboards** section:
 
 - **Theme for all the scoreboards** selects one theme, such as that of the competition. All the cards then start with it, and the addresses without a theme, such as `/rankings`, open it, with its
-  saved settings. You can still select another theme on a card. It is **OWLCMS** until you select another one. With **None**, each scoreboard has the first theme of its list.
+  saved settings. You can still select another theme on a card. With **None**, each scoreboard has the first theme of its list.
+  Until you choose **Apply** for the first time, the cards start with **OWLCMS**, and the addresses without a theme are as in Tracker 4.0. A card always opens the theme and the style that it shows.
 - **Style**, next to it once a theme is selected, is the style that the cards open. Choose **Apply** to have the two on all the cards.
 - **New Theme** makes a theme, which you or Claude can change. It is then in the list of each of the standard scoreboards.
 - **Open Themes Directory** opens the folder of your themes. It is only there when the browser is on the computer of Tracker.

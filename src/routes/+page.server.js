@@ -1,6 +1,6 @@
 import { owlcmsPlatforms, scoreboardRegistry } from '$lib/server/scoreboard-registry.js';
 import { competitionHub } from '$lib/server/competition-hub.js';
-import { customThemes, isFromOlderSheets, selectedStyle, selectedTheme, withCustomThemes } from '$lib/server/board-themes.js';
+import { customThemes, isFromOlderSheets, themeOfCards, withCustomThemes } from '$lib/server/board-themes.js';
 import { isFromThisComputer } from '$lib/server/open-file.js';
 import { OWLCMS_THEME_OPTION, STYLE_SUB_INSTANCES } from '$lib/scoreboard-themes.js';
 import { withUploadButton } from '$lib/plugin-upload.js';
@@ -30,6 +30,7 @@ export async function load({ url, cookies, request, getClientAddress }) {
 	// Get available scoreboards
 	const allScoreboards = scoreboardRegistry.getAllScoreboards();
 	const textsOf = (sb) => cardTexts(sb.type, sb.config, scoreboardRegistry.getStandardConfig(sb.pluginPath), language, sb.translations);
+	const forCards = themeOfCards();
 	const scoreboards = allScoreboards
 		.filter(sb => !sb.isSubPage) // Exclude sub-pages (e.g., export pages)
 		.map(sb => {
@@ -62,7 +63,7 @@ export async function load({ url, cookies, request, getClientAddress }) {
 				options,
 				category: sb.config.category || 'standard',
 				hasInstances: Boolean(sb.config.instances), // One card, with a choice of settings
-				mainInstance: sb.config.standardInstances ? scoreboardRegistry.pageType(sb.type) : null, // The one at the address of the plugin
+				mainInstance: sb.config.standardInstances ? scoreboardRegistry.pageType(sb.type, forCards.theme) : null, // The one that the card starts with
 				instanceOf: sb.config.instanceOf || null, // The type of the card that this instance is on
 				instanceName,
 				standardInstance, // 1, 2... for those that come with the plugin or with a theme: they are first, and cannot be deleted
@@ -175,9 +176,10 @@ export async function load({ url, cookies, request, getClientAddress }) {
 	return {
 		scoreboards,
 		themes,
-		selectedTheme: selectedTheme(),
+		selectedTheme: forCards.theme,
 		styles: choicesOf(STYLE_SUB_INSTANCES),
-		selectedStyle: selectedStyle(),
+		selectedStyle: forCards.style,
+		themeIsSelected: forCards.isSelected, // or else it is only what the cards start with
 		themesToUpdate: customThemes().filter(isFromOlderSheets),
 		canOpenFolders: isFromThisComputer({ request, getClientAddress }),
 		dropinProblems: scoreboardRegistry.getDropinProblems(),

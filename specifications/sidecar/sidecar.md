@@ -229,7 +229,8 @@ owlcms stays as delivered: the customization is done in Tracker. What owlcms has
   with the name of the theme is used for it; if it has another theme, it stays as it is, and the theme is not listed for that scoreboard.
 - **Copy As New** copies the settings of a scoreboard. The copy has the same theme.
 - **Theme for all the scoreboards** is in `settings/themes/settings.json5`. The address of a scoreboard without a theme, such as `/rankings`, is then that of its instance for this theme,
-  with its saved settings (`pageType` in the registry). Without this file, the theme is OWLCMS. When the user selected None, this address is that of the first instance. The addresses with a theme do not change.
+  with its saved settings (`pageType` in the registry). Without it, or with None, this address is that of the first instance: an update does not change what `/rankings` shows.
+  Without the file, the cards start with OWLCMS (`themeOfCards`). What you see is what you get: a card opens an address that has the theme and the style that it shows. The addresses with a theme do not change.
   `/rankings?theme=blue` is the instance of this theme: Stream Control names the theme of the competition in this way.
 - **New Theme**, at the bottom of the Standard Scoreboards section, makes a theme. **Open Themes Directory** opens `settings/themes/`. It is only shown when the browser is on the computer of Tracker:
   elsewhere the folder cannot be opened.

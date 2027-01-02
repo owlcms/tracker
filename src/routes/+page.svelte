@@ -913,8 +913,8 @@
   // the theme and the style for all the scoreboards, in the two lists: what was chosen there, until it is applied
   let chosenForAll = {};
   $: forAll = { theme: data.selectedTheme, style: data.selectedStyle || data.styles?.[0]?.value, ...chosenForAll };
-  // Apply stands out when what is in the lists is not in use
-  $: forAllChanged = forAll.theme !== data.selectedTheme || (forAll.theme !== '' && forAll.style !== data.selectedStyle);
+  // Apply stands out when what is in the lists is not in use, which is also so until something is selected
+  $: forAllChanged = !data.themeIsSelected || forAll.theme !== data.selectedTheme || (forAll.theme !== '' && forAll.style !== data.selectedStyle);
 
   /** Apply: all the cards then start with this theme and this style */
   async function applyToAll() {

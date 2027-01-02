@@ -58,8 +58,11 @@ The new theme is a complete copy. What you change in `settings/themes/Blue/` cha
 **Open Themes Directory**, next to **New Theme**, opens `settings/themes/`. It is only there when the browser is on the computer of Tracker. A folder that you add is a
 theme as soon as the home page is opened again.
 
-To have the same theme everywhere, select it in **Theme for all the scoreboards**, next to **New Theme**, then choose **Apply**. It is **OWLCMS** until you select another one. With **None**, each scoreboard
+To have the same theme everywhere, select it in **Theme for all the scoreboards**, next to **New Theme**, then choose **Apply**. With **None**, each scoreboard
 has the first theme of its list, which is **Mobile-Responsive** for those that have it.
+
+Until you choose **Apply** for the first time, the cards start with **OWLCMS**, and `/rankings`, `/lifting-order` and `/start-order` are Mobile-Responsive, as in Tracker 4.0. A card always opens the
+theme and the style that it shows. Once you choose **Apply**:
 
 - The addresses without a theme, such as `/rankings` and `/medals`, open this theme, with the settings that you saved for it.
 - So does **Scoreboard with Start List and Medals**, unless you changed its addresses.

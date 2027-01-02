@@ -8,7 +8,7 @@ export function instancesOf(scoreboards, card) {
 		.sort((a, b) => (a.standardInstance || Number.MAX_VALUE) - (b.standardInstance || Number.MAX_VALUE) || a.instanceName.localeCompare(b.instanceName, undefined, { numeric: true }));
 }
 
-/** the one chosen on the card, or else the one at the address of the plugin, or the first one; null when there is none */
+/** the one chosen on the card, or else the one that the card starts with, or the first one; null when there is none */
 export function chosenInstance(scoreboards, card, chosen) {
 	const instances = instancesOf(scoreboards, card);
 	const find = (type) => instances.find((instance) => instance.type === type);

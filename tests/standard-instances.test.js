@@ -56,19 +56,26 @@ describe('the instances that come with a plugin', () => {
 		expect(existsSync(settings)).toBe(false);
 	});
 
-	it('have the address of the plugin for the one of OWLCMS, until the user selects another theme or none', async () => {
+	it('start with the one of OWLCMS on the cards, and the addresses without a theme do not change, until the user selects a theme or none', async () => {
 		const plugins = ['start-order', 'lifting-order', 'rankings', 'multi-age-groups'];
-		const at = (asked) => plugins.map((plugin) => registry.pageType(plugin, asked));
-		expect(at()).toEqual(plugins.map((plugin) => `${plugin}/owlcms`));
-		expect(at('responsive')).toEqual(plugins.map((plugin) => `${plugin}/default`));
+		const { load } = await import('../src/routes/+page.server.js');
+		const shown = async () => {
+			const url = new URL('http://tracker.test/');
+			const { scoreboards, selectedTheme, themeIsSelected } = await load({ url, cookies: { get: () => undefined }, request: new Request(url), getClientAddress: () => '127.0.0.1' });
+			const cards = plugins.map((plugin) => scoreboards.find(({ type }) => type === plugin).mainInstance);
+			return { cards, addresses: plugins.map((plugin) => registry.pageType(plugin)), selectedTheme, themeIsSelected };
+		};
+		const [responsive, owlcms] = ['default', 'owlcms'].map((folder) => plugins.map((plugin) => `${plugin}/${folder}`));
+		expect(await shown()).toEqual({ cards: owlcms, addresses: responsive, selectedTheme: 'owlcms', themeIsSelected: false });
 		// it is not written: only what the user selects is
 		expect(existsSync(join(tracker, 'settings/themes'))).toBe(false);
-		expect((await sendThemes({ action: 'select', theme: '' })).success).toBe(true);
-		expect(at()).toEqual(plugins.map((plugin) => `${plugin}/default`));
+		await sendThemes({ action: 'select', theme: 'owlcms' });
+		expect(await shown()).toEqual({ cards: owlcms, addresses: owlcms, selectedTheme: 'owlcms', themeIsSelected: true });
+		await sendThemes({ action: 'select', theme: '' });
+		expect(await shown()).toEqual({ cards: responsive, addresses: responsive, selectedTheme: '', themeIsSelected: true });
 	});
 
-	it('have the address of the plugin for the first one, when no theme is selected for all the scoreboards', async () => {
-		await sendThemes({ action: 'select', theme: '' });
+	it('have the address of the plugin for the first one', async () => {
 		expect(registry.pageType('rankings')).toBe('rankings/default');
 		expect(registry.pageType('rankings/owlcms')).toBe('rankings/owlcms');
 		expect(registry.pageType('celebrations')).toBe('celebrations');
@@ -424,8 +431,8 @@ describe('the themes of the scoreboards', () => {
 		expect(registry.getScoreboard('credentials/papublic')).toBeUndefined();
 		// with the same options as those of OWLCMS
 		expect(option('rankings/papublic', 'showCurrentAttempt')).toMatchObject({ type: 'select', default: 'auto' });
-		// the address of a plugin does not change when a theme is made
-		expect(registry.pageType('rankings')).toBe('rankings/owlcms');
+		// the address of a plugin is still that of its first instance
+		expect(registry.pageType('rankings')).toBe('rankings/default');
 		rmSync(join(folder, 'paPublic'), { recursive: true });
 		await registry.refreshDropins();
 		for (const plugin of plugins) expect(registry.getScoreboard(`${plugin}/papublic`)).toBeUndefined();

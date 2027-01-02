@@ -15,6 +15,7 @@ export function keepWhileWaiting(shown, received) {
 		themes: received.themes?.map((theme) => shown.themes?.find(({ value }) => value === theme.value) ?? theme),
 		selectedTheme: received.selectedTheme,
 		selectedStyle: received.selectedStyle,
+		themeIsSelected: received.themeIsSelected,
 		scoreboards: received.scoreboards.map((scoreboard) => {
 			const known = before.get(scoreboard.type);
 			if (!known) return scoreboard;
