@@ -46,7 +46,9 @@ export default {
 			label: 'Language',
 			type: 'select',
 			options: 'dynamic:locales',
-			default: 'en',
+			// blank: that of the person who looks at the page, as on the home page
+			floating: true,
+			default: '',
 			description: 'Language of the texts'
 		}
 	]

@@ -13,10 +13,12 @@ import { isCore } from '$lib/server/plugin-delegation.js';
 import { competitionHub } from '$lib/server/competition-hub.js';
 import { pageTexts } from '$lib/server/plugin-texts.js';
 import { buildOptions } from '$lib/server/build-options.js';
+import { LANGUAGE_COOKIE, homePageLanguage } from '$lib/server/home-page-texts.js';
+import { languageIn } from '$lib/url-language.js';
 import { refreshResourcesForDocuments } from '$lib/server/document-refresh.js';
 import { error, isRedirect, redirect } from '@sveltejs/kit';
 
-export async function load({ params, url }) {
+export async function load({ params, url, cookies, request }) {
 	try {
 		// Initialize registry
 		await scoreboardRegistry.initialize();
@@ -74,7 +76,11 @@ export async function load({ params, url }) {
 			reservedKeys: new Set(['fop', 'noExpiry']),
 			registry: scoreboardRegistry,
 			forPage: true,
-			onSmallScreen
+			onSmallScreen,
+			// chosen as on the home page
+			language: homePageLanguage({
+				requested: languageIn(url.searchParams), saved: cookies?.get(LANGUAGE_COOKIE), acceptLanguage: request?.headers.get('accept-language')
+			})
 		});
 		const options = optionsOn(false);
 

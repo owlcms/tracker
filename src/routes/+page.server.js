@@ -137,6 +137,8 @@ export async function load({ url, cookies, request, getClientAddress }) {
 					if (b === defaultLang) return 1;
 					return byLanguageName(a, b);
 				});
+				// the blank one follows the language of the home page
+				if (opt.floating) opt.options.unshift('');
 			} else if (opt.options === 'dynamic:championships') {
 				opt.options = activeChampionshipNames(databaseState);
 			} else if (opt.options === 'dynamic:templates') {

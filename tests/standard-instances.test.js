@@ -220,6 +220,23 @@ describe('the home page', () => {
 	});
 });
 
+describe('the language of a scoreboard', () => {
+	it('is that of the person who looks when none is saved or asked for', async () => {
+		const { competitionHub } = await import('../src/lib/server/competition-hub.js');
+		const locales = vi.spyOn(competitionHub, 'getAvailableLocales').mockReturnValue(['en', 'fr', 'he']);
+		const languageAt = async (address) => (await open(address)).options.language;
+		expect(option('rankings/default', 'language').default).toBe('');
+		expect([await languageAt('/rankings?fop=A'), await languageAt('/rankings?fop=A&lang=he')]).toEqual(['en', 'he']);
+		// one that is saved stays, and an address wins
+		await send('rankings', 'saveOptions', { language: 'fr' });
+		expect([await languageAt('/rankings?fop=A'), await languageAt('/rankings?fop=A&lang=he')]).toEqual(['fr', 'he']);
+		// blank again
+		await send('rankings', 'saveOptions', { language: '' });
+		expect(option('rankings/default', 'language').default).toBe('');
+		locales.mockRestore();
+	});
+});
+
 describe('the themes of the scoreboards', () => {
 	const folder = join(tracker, 'settings/themes');
 	const write = (path, text) => {

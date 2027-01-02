@@ -697,7 +697,8 @@
   /** the address on a card: with what was chosen in the dialog, unless the plugin only opens what is saved */
   $: getCardUrl = (scoreboard, fop) => cardUrl(scoreboard, fop, scoreboardOptions, lookOn);
   function cardUrl(scoreboard, fop, _options, _lookOn) {
-    if (keepsChoices(scoreboard)) return getScoreboardUrl(scoreboard.type, fop);
+    // a scoreboard has its theme, its style and its language in the address, so that the address shows what the card does
+    if (keepsChoices(scoreboard) || lookOn(scoreboard)) return getScoreboardUrl(scoreboard.type, fop);
     return `/${scoreboard.address}${fop && scoreboard.fopRequired !== false ? `?fop=${encodeURIComponent(fop)}` : ''}`;
   }
 
@@ -716,9 +717,12 @@
     // the theme and the style are always there, so that the page is the one that the card shows
     const look = lookOn(scoreboard);
 
+    const floatingLanguage = scoreboard?.options?.some((option) => option.key === 'language' && option.floating);
+
     // Add configured options to URL (only if different from default)
     Object.entries(options).forEach(([key, value]) => {
       if (look && key in look) return;
+      if (key === 'language' && floatingLanguage) return;
       // Find the option config to get its default value
       const optionConfig = scoreboard?.options?.find(opt => opt.key === key);
       // Secrets never go in a URL: pages use the saved default (Replays also gets the typed value through session storage).
@@ -734,7 +738,8 @@
     if (look) Object.entries(lookInAddress(look)).forEach(([name, parameter]) => params.append(name, parameter));
 
     // a page without a language of its own is in that of the home page
-    if (!(scoreboard?.options || []).some((option) => option.key === 'language')) params.append('lang', data.language);
+    if (floatingLanguage) params.append('lang', options.language || data.language);
+    else if (!(scoreboard?.options || []).some((option) => option.key === 'language')) params.append('lang', data.language);
     return `/${scoreboard?.address ?? type}?${params.toString()}`;
   }
 

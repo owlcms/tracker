@@ -17,10 +17,11 @@ import { existingTheme, lookForAll, themeNamed, themeOptionOf } from './board-th
  *        - registry instance, needed to look up base scoreboard for delegating extensions
  * @param {boolean} [params.forPage] - for a page: the theme and the style of a scoreboard are those to show. Otherwise, as to save them, they are empty
  *        when they are not pinned.
+ * @param {string} [params.language] - for a page: the language of the scoreboards that have none, that of the person who looks
  * @param {boolean} [params.onSmallScreen] - see isSmallTouchScreen in small-screen.js
  * @returns {Object} Fully-resolved options object
  */
-export function buildOptions({ scoreboard, url, reservedKeys = new Set(), registry = null, forPage = false, onSmallScreen = false }) {
+export function buildOptions({ scoreboard, url, reservedKeys = new Set(), registry = null, forPage = false, onSmallScreen = false, language: pageLanguage = 'en' }) {
 	const options = {};
 	const optionTypes = {};
 
@@ -91,6 +92,11 @@ export function buildOptions({ scoreboard, url, reservedKeys = new Set(), regist
 	if (language) {
 		options.lang = language;
 		options.language = language;
+	}
+
+	if (forPage && !options.language && scoreboard?.config?.options?.some?.((option) => option.key === 'language' && option.floating)) {
+		options.language = pageLanguage;
+		options.lang = pageLanguage;
 	}
 
 	// 5. The look of a scoreboard: see lookOf. A theme that was deleted is none.

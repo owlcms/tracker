@@ -100,6 +100,9 @@ If you rename a platform in OWLCMS, open the old one, use **Copy As New** with t
 The list at the top of the page selects the language. It is the one of OWLCMS when the page is opened with the **Plug-ins** menu entry.
 `?lang=fr` can be added to the address of a page.
 
+The **Language** of a standard scoreboard is blank in its settings. The scoreboard is then in the language of the home page, and the buttons of its card have this language in their address. A screen that opens an address without `lang` is
+in the language of its browser. To keep a scoreboard in one language, select it and choose **Save**.
+
 ## Where your settings are
 
 What you save or upload is in the `settings` folder of Tracker, in a folder for each plugin and instance. The control panel copies it when it
