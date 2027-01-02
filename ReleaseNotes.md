@@ -24,6 +24,7 @@
   - On a phone or a small tablet, it is the same board in the colors of the other Mobile-Responsive scoreboards.
   - Its address is still `/attempt-board`, and it keeps the settings that you saved.
 - 4.1.0: Home page: the Attempt Board is in the Standard Scoreboards section. The Attempt Bar and the Lower Third are in the Video section. Their addresses have not changed.
+- 4.1.0: Home page: the **?** at the top shows the versions of OWLCMS and of Tracker. The number of cards in a row follows the width of the window.
 - 4.1.0: Home page: a separate Tracker lists the **Jury** and **Checkpoints** sections again. Only the Docker image, which is for the cloud, does not have them.
 - 4.1.0: Home page: what you choose in the settings of a scoreboard is used each time it is opened, from the dialog or from the card, without having to save it. It is forgotten when the home page is loaded again.
 - 4.1.0: **Rankings** does not show the leaders unless you turn them on in its settings, as in OWLCMS: they are already in the rankings.

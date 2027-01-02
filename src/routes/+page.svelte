@@ -1935,7 +1935,8 @@
 
   .scoreboards-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    /* as many as there is room for. In this width, the list of a scoreboard can show a name with its theme and its style. */
+    grid-template-columns: repeat(auto-fill, minmax(min(318px, 100%), 1fr));
     gap: var(--lumo-space-m);
     padding: var(--lumo-space-s) var(--lumo-space-l) var(--lumo-space-l);
   }

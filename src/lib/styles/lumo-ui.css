@@ -194,7 +194,7 @@
 
 .lumo-app .lumo-navbar-inner {
   width: 100%;
-  max-width: 1440px;
+  max-width: 1920px;
   margin: 0 auto;
   padding: var(--lumo-space-s) var(--lumo-space-l);
   display: flex;
@@ -238,7 +238,7 @@
    --------------------------------------------------------------------------- */
 .lumo-app .lumo-main {
   width: 100%;
-  max-width: 1440px;
+  max-width: 1920px;
   margin: 0 auto;
   padding: var(--lumo-space-l);
   flex: 1;
