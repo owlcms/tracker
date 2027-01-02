@@ -107,6 +107,7 @@ export const OWLCMS_TEXTS = {
 	'Download': 'Download',
 	'Add': 'Add',
 	'ColorScheme.Light': 'Light Mode',
+	'About': 'About',
 	'ColorScheme.Dark': 'Dark Mode'
 };
 

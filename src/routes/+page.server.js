@@ -192,6 +192,7 @@ export async function load({ url, cookies, request, getClientAddress }) {
 		availableLocales,
 		languageNames,
 		builtIn: isBuiltInTracker(),
-		versionInfo
+		// the one of OWLCMS comes with its database
+		versions: { owlcms: databaseState?.config?.appVersion || null, tracker: versionInfo.trackerVersion }
 	};
 }
