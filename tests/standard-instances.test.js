@@ -330,6 +330,29 @@ describe('the themes of the scoreboards', () => {
 		expect([themes.selectedTheme(), registry.pageType('rankings')]).toEqual(['', 'rankings/default']);
 	});
 
+	it('are named in an address without regard to capitals, and mobile is the one that adapts to the screen', async () => {
+		const { buildOptions } = await import('../src/lib/server/build-options.js');
+		write('paPublic/css/colors.css', '');
+		await registry.refreshDropins();
+		// the page, and the theme that it is drawn with
+		const shown = (plugin, theme) => {
+			const type = registry.pageType(plugin, theme);
+			return [type, buildOptions({ scoreboard: registry.getScoreboard(type), url: new URL(`http://tracker.test/${plugin}?theme=${theme}`), registry }).theme];
+		};
+		for (const theme of ['mobile', 'Mobile', 'responsive', 'RESPONSIVE']) expect(shown('rankings', theme)).toEqual(['rankings/default', 'responsive']);
+		for (const theme of ['owlcms', 'OWLCMS']) expect(shown('rankings', theme)).toEqual(['rankings/owlcms', 'owlcms']);
+		for (const theme of ['paPublic', 'papublic', 'PAPUBLIC']) expect(shown('attempt-board', theme)).toEqual(['attempt-board/papublic', 'paPublic']);
+		expect(shown('rankings/owlcms', 'Mobile')).toEqual(['rankings/owlcms', 'responsive']);
+		expect(['constructor', '', null].map((theme) => themes.themeNamed(theme))).toEqual(['constructor', '', null]);
+		// a theme of the user with this name is the one that is asked for
+		write('mobile/css/colors.css', '');
+		await registry.refreshDropins();
+		expect(shown('rankings', 'Mobile')).toEqual(['rankings/mobile', 'mobile']);
+		// another plugin can have themes of its own
+		const scoreboard = { config: { options: [{ key: 'theme', type: 'select', options: ['OWLCMS'] }] } };
+		expect(buildOptions({ scoreboard, url: new URL('http://tracker.test/other?theme=OWLCMS') }).theme).toBe('OWLCMS');
+	});
+
 	it('have a style for all the scoreboards, for their cards only', async () => {
 		const select = (values) => sendThemes({ action: 'select', ...values });
 		const { load } = await import('../src/routes/+page.server.js');

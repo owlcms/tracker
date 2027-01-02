@@ -67,6 +67,14 @@ has the first theme of its list, which is **Mobile-Responsive** for those that h
 - The other addresses, such as `/rankings/owlcms`, do not change. The Mobile-Responsive rankings are at `/rankings/default`.
 - A page that is already open has the new theme once it is loaded again.
 
+An address can also name the theme, whatever theme is selected for all the scoreboards. Capitals do not matter:
+
+| Address | Theme |
+|---|---|
+| `/rankings?theme=mobile` | Mobile-Responsive, for the scoreboards that have it. It has no styles. |
+| `/rankings?theme=owlcms` | OWLCMS |
+| `/rankings?theme=blue&public=true` | your theme *Blue*, in the style Public |
+
 Give the addresses without a theme to the screens: the next competition then only needs another theme selected.
 
 To have other settings with the same theme, such as other columns in another room, use **Copy As New** in the settings of the scoreboard. The copy has its own name and address.

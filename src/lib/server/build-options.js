@@ -1,4 +1,5 @@
 import { languageIn } from '../url-language.js';
+import { themeNamed, themeOptionOf } from './board-themes.js';
 
 /**
  * Shared option-building logic for all endpoints.
@@ -76,6 +77,10 @@ export function buildOptions({ scoreboard, url, reservedKeys = new Set(), regist
 		else if (value === 'false') options[key] = false;
 		else options[key] = value;
 	}
+
+	// 3b. The theme as it is named in the address. A plugin that has other themes of its own has other names.
+	const themeKey = Array.isArray(scoreboard?.config?.options) ? themeOptionOf(scoreboard.config.options)?.key : null;
+	if (themeKey && url.searchParams.has(themeKey) && !reservedKeys.has(themeKey)) options[themeKey] = themeNamed(options[themeKey]);
 
 	// 4. The language of the address has two names, and the plugins read either one
 	const language = languageIn(url.searchParams);

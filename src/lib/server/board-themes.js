@@ -34,6 +34,8 @@ import { themeTexts } from './theme-texts.js';
 const [DEFAULT_THEME] = OWLCMS_THEMES;
 /** the names of the styles, which an address can have in the place of a theme, and that of the theme that adapts to the screen */
 const OTHER_NAMES = [...STYLE_NAMES, 'responsive'];
+/** the short names that an address can have for a theme: /rankings?theme=mobile */
+const SHORT_NAMES = new Map([['mobile', 'responsive']]);
 const ORIGINAL = 'original';
 
 /** What each board of OWLCMS loads, as in its render(); these import others */
@@ -64,6 +66,17 @@ export const customThemes = () => userThemes().filter((name) => PLACES.some((pla
 
 /** The theme to use for the one that is asked for: its folder can have been deleted */
 export const usedTheme = (theme) => (isOwlcmsTheme(theme) || customThemes().includes(theme) ? theme : DEFAULT_THEME);
+
+/**
+ * The theme that an address asks for. It is typed by hand: capitals do not matter, and there is a short name for the theme that adapts to the
+ * screen. A name that is not that of a theme stays as it is.
+ */
+export function themeNamed(asked) {
+	const names = [...userThemes(), ...OWLCMS_THEMES, 'responsive'];
+	if (!asked || names.includes(asked)) return asked;
+	const lower = String(asked).toLowerCase();
+	return names.find((name) => name.toLowerCase() === lower) ?? SHORT_NAMES.get(lower) ?? asked;
+}
 
 const selectionFile = () => join(themesFolder(), 'settings.json5');
 

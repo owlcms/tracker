@@ -21,7 +21,7 @@
  */
 
 import { messageText } from '../message-texts.js';
-import { customThemes, filesOfTheme, missingSheets, selectedTheme, themeOptionOf } from './board-themes.js';
+import { customThemes, filesOfTheme, missingSheets, selectedTheme, themeNamed, themeOptionOf } from './board-themes.js';
 import { themeInstancesOf } from './theme-instances.js';
 import { OWLCMS_THEMES, STYLE_NAMES, STYLE_SUB_INSTANCES } from '../scoreboard-themes.js';
 import { bumpCacheEpoch } from './cache-epoch.js';
@@ -542,7 +542,7 @@ class ScoreboardRegistry {
 		if (!first) return type;
 		const ofTheme = (theme) => theme && this.getAllScoreboards().find(({ isSubPage, config }) => !isSubPage && config.instanceOf === scoreboard.type
 			&& config.standardInstance && themeOptionOf(config.options)?.default === theme);
-		const inTheme = ofTheme(asked) || ofTheme(selectedTheme());
+		const inTheme = ofTheme(themeNamed(asked)) || ofTheme(selectedTheme());
 		return inTheme ? inTheme.type : `${instancesNameOf(scoreboard)}/${first.folder}`;
 	}
 
