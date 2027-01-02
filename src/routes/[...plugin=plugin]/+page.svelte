@@ -63,7 +63,7 @@
 		// Correlate this stateless API call with our SSE stream so the server can
 		// track liveness and reap streams whose client has stopped querying.
 		if (browser) {
-			params.set('clientId', getClientId());
+			params.set('clientId', getClientId(data.fopName));
 		}
 
 		for (const [key, value] of Object.entries(data.options || {})) {

@@ -21,12 +21,47 @@ let reconnectWhenVisible = false;
 let visibilityHookInstalled = false;
 
 /**
+ * A page shown in a frame of another page of the tracker, such as a view of the Scoreboard with Ceremonies, does not open a
+ * stream of its own: it adds its subscribers to that of the page around it. The page around offers it as window.trackerFeed.
+ * Both are from the tracker, so the browser lets one call the other. A stream is for one platform: only a page of the same one
+ * can use it.
+ */
+let borrowed = null;
+const borrowedSubscriptions = new Set();
+
+function feedAround(fop) {
+	try {
+		if (typeof window === 'undefined' || window.parent === window) return null;
+		const feed = window.parent.trackerFeed;
+		return fop && feed?.fop === fop ? feed : null;
+	} catch {
+		// the page around is from another site
+		return null;
+	}
+}
+
+function stopBorrowing() {
+	borrowedSubscriptions.forEach((stop) => stop());
+	borrowedSubscriptions.clear();
+}
+
+function borrow(feed) {
+	if (!borrowed) {
+		// the page around keeps running when this one goes away: it must forget it
+		window.addEventListener('pagehide', stopBorrowing);
+	}
+	borrowed = feed;
+}
+
+/**
  * Stable per-tab client id. The same id is sent on the SSE connection and on
  * every /api/scoreboard request, letting the server correlate the stateless API
  * calls with this SSE stream and reap streams whose client has stopped querying.
+ * A page that uses the stream of the page around it has its id, so that its requests keep that stream alive.
+ * @param {string|null} [fop] the platform of the page
  */
-export function getClientId() {
-	return connectionId;
+export function getClientId(fop = currentFop) {
+	return feedAround(fop)?.clientId ?? connectionId;
 }
 
 /**
@@ -70,6 +105,13 @@ function ensureVisibilityHook() {
  */
 export function connectSSE(lang = 'en', fop = null, scoreboard = currentScoreboard, noExpiry = currentNoExpiry) {
 	const keepAlive = noExpiry === true;
+	const feed = feedAround(fop);
+	if (feed) {
+		language = lang;
+		currentFop = fop;
+		borrow(feed);
+		return null;
+	}
 	// If a matching stream is already open or still connecting, reuse it. EventSource
 	// starts in CONNECTING, so treating only OPEN as reusable causes rapid close/reopen
 	// churn when subscribeSSE or Svelte reactive statements call connectSSE again.
@@ -94,6 +136,8 @@ export function connectSSE(lang = 'en', fop = null, scoreboard = currentScoreboa
 	currentNoExpiry = keepAlive;
 	reconnectWhenVisible = false;
 	ensureVisibilityHook();
+	// for the pages in the frames of this one
+	if (fop && typeof window !== 'undefined') window.trackerFeed = { fop, clientId: connectionId, subscribe: subscribeSSE };
 	const fopParam = fop ? `&fop=${encodeURIComponent(fop)}` : '';
 	const sbParam = scoreboard ? `&sb=${encodeURIComponent(scoreboard)}` : '';
 	const noExpiryParam = keepAlive ? '&noExpiry=true' : '';
@@ -147,6 +191,15 @@ export function connectSSE(lang = 'en', fop = null, scoreboard = currentScoreboa
  * @returns {Function} Unsubscribe function
  */
 export function subscribeSSE(callback) {
+	if (borrowed) {
+		const stop = borrowed.subscribe(callback);
+		borrowedSubscriptions.add(stop);
+		return () => {
+			borrowedSubscriptions.delete(stop);
+			stop();
+		};
+	}
+
 	subscribers.add(callback);
 	clientCount++;
 	console.log(`[SSE] Client connected (${clientCount} active, lang=${language}, fop=${currentFop || 'global'})`);
@@ -190,6 +243,8 @@ export function getSubscriberCount() {
  * reconnects the stream when the user returns to the tab.
  */
 export function pauseSSEUntilVisible() {
+	// the stream of the page around is for it to pause
+	if (borrowed) return;
 	if (reconnectTimer) {
 		clearTimeout(reconnectTimer);
 		reconnectTimer = null;
@@ -210,6 +265,10 @@ export function pauseSSEUntilVisible() {
  * automatic reconnect until the user explicitly reloads the page.
  */
 export function disconnectSSE() {
+	if (borrowed) {
+		stopBorrowing();
+		return;
+	}
 	if (reconnectTimer) {
 		clearTimeout(reconnectTimer);
 		reconnectTimer = null;

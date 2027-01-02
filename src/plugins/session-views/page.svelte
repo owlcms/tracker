@@ -1,6 +1,7 @@
 <script>
 	/**
 	 * All the views are loaded, each in its frame, and only one is visible: there is nothing to wait for when it changes.
+	 * Those of the tracker use the live connection of this page: see sse-client.js.
 	 */
 	import { page } from '$app/stores';
 	import { pageTranslator } from '$lib/page-texts.js';
