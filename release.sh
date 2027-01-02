@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-REVISION="${1:-4.1.0-beta01}"
+REVISION="${1:-4.1.0-beta02}"
 TRACKER_CORE="${2:-2.4.1}"
 # Usage: ./release.sh [tracker-version] [tracker-core-version] [tracker-core-branch] [--submodules]
 # If the tracker-core tag does not exist, the tracker release calls ../tracker-core/release.sh
