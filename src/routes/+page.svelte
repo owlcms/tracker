@@ -1221,7 +1221,7 @@
                 </div>
                 {#if forAllHasStyles}
                   <div class="lumo-field for-all">
-                    <label for="style-for-all">{t('Tracker.Option.style')}</label>
+                    <label for="style-for-all">{t('Tracker.Home.StyleForAll')}</label>
                     <select id="style-for-all" value={forAll.style} on:change={(event) => { chosenForAll = { ...chosenForAll, style: event.currentTarget.value }; }}>
                       {#each data.styles as style (style.value)}
                         <option value={style.value}>{style.label}</option>

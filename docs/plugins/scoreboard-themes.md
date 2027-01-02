@@ -53,7 +53,7 @@ A theme is a folder that all the scoreboards share, as in OWLCMS. Yours are in `
 1. On the home page, open the **Standard Scoreboards** section. At the top, choose **New Theme**.
 2. Type a name, such as *Blue*, and select the theme to start from, such as **OWLCMS**.
 
-*Blue* is now in the lists of themes, with the same four styles. Select it in **Theme for all the scoreboards** to use it everywhere, or name it in an address: `/rankings?theme=blue`.
+*Blue* is now in the lists of themes, with the same four styles. Select it in **Default Theme** to use it everywhere, or name it in an address: `/rankings?theme=blue`.
 
 The new theme is a complete copy. What you change in `settings/themes/Blue/` changes all the scoreboards that have this theme. An open page uses the changes at its next update.
 

@@ -42,7 +42,7 @@ Some instances come with the plugin, such as **Default** for the standard scoreb
 A **theme** has the colors, the logos and the fonts. A **style** is one of its four layouts, as in OWLCMS: **No Grid**, **Grid**, **Public** for the screens of the room, and **Transparent** for the video stream.
 All the scoreboards share them. At the top of the **Standard Scoreboards** section:
 
-- **Theme for all the scoreboards** and **Style** select those of all the scoreboards. Choose **Apply**. They are **OWLCMS** and **No Grid** until you select others.
+- **Default Theme** and **Default Style** select those of all the scoreboards; the saved settings of a scoreboard can override them. Choose **Apply**. They are **OWLCMS** and **No Grid** until you select others.
   On a phone or a small tablet, the scoreboards have **Mobile-Responsive**, which has no styles, in the place of the selected theme.
 - **New Theme** makes a theme, which you or Claude can change.
 - **Open Themes Directory** opens the folder of your themes. It is only there when the browser is on the computer of Tracker.

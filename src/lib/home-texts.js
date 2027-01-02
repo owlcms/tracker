@@ -67,9 +67,9 @@ export const HOME_TEXTS = {
 	'Tracker.Home.ChooseItem': 'Choose an item…',
 	'Tracker.Home.InvalidList': 'Invalid {0}: {1}',
 	// the themes, at the bottom of the standard scoreboards
-	'Tracker.Home.ThemeForAll': 'Theme for all the scoreboards',
-	'Tracker.Home.ThemeForAll.help': 'Set all scoreboards to use the selected theme and style; each can then override the selection.',
-	'Tracker.Option.style': 'Style',
+	'Tracker.Home.ThemeForAll': 'Default Theme',
+	'Tracker.Home.StyleForAll': 'Default Style',
+	'Tracker.Home.ThemeForAll.help': 'Individual scoreboard settings can override the default theme and style.',
 	'Tracker.Option.action.createTheme': 'New Theme',
 	'Tracker.Option.action.createTheme.prompt': 'Name of the new theme:',
 	'Tracker.Option.action.createTheme.help': 'Make a theme of your own, which starts the same as the one selected. All the scoreboards can use it.',
