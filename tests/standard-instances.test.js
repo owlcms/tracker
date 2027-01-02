@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, existsSync, mkdirSync, utimesSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, existsSync, symlinkSync, mkdirSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import AdmZip from 'adm-zip';
@@ -518,5 +518,17 @@ describe('the themes of the scoreboards', () => {
 		expect(await download('rankings/default')).toEqual(['rankings/default/config-override.json5']);
 		await sendThemes({ action: 'select', theme: 'paPublic' });
 		expect(await download('rankings/default')).toEqual(['rankings/default/config-override.json5', ...themeFiles]);
+	});
+});
+
+describe('a theme folder that is a link', () => {
+	it('is a theme, and a link to nothing is not', async () => {
+		const { customThemes } = await import('../src/lib/server/board-themes.js');
+		const elsewhere = join(tracker, 'a competition', 'linked');
+		mkdirSync(join(elsewhere, 'css'), { recursive: true });
+		mkdirSync(join(tracker, 'settings/themes'), { recursive: true });
+		symlinkSync(elsewhere, join(tracker, 'settings/themes/linked'), 'junction');
+		symlinkSync(join(tracker, 'nowhere'), join(tracker, 'settings/themes/broken'), 'junction');
+		expect(customThemes()).toEqual(['linked']);
 	});
 });

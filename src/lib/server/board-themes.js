@@ -54,9 +54,12 @@ const TITLE_FONT = 'bigtitle';
 const folderOf = (theme, place) => join(themesFolder(), theme, place);
 const isThemeName = (name) => /^[\p{L}\p{N}][\p{L}\p{M}\p{N} _-]{0,79}$/u.test(name) && name.trim() === name;
 
+/** a theme folder can be a link to one that is kept elsewhere, such as with the files of a competition; a link to nothing is not one */
+const isFolder = (entry) => entry.isDirectory() || (entry.isSymbolicLink() && statSync(join(themesFolder(), entry.name), { throwIfNoEntry: false })?.isDirectory());
+
 /** the folders in settings/themes */
 const themeFolders = () => (existsSync(themesFolder()) ? readdirSync(themesFolder(), { withFileTypes: true }) : [])
-	.filter((entry) => entry.isDirectory() && isThemeName(entry.name)).map(({ name }) => name);
+	.filter((entry) => isFolder(entry) && isThemeName(entry.name)).map(({ name }) => name);
 
 /** The themes of the user, by name */
 const userThemes = () => themeFolders().filter((name) => !isOwlcmsTheme(name)).sort((a, b) => a.localeCompare(b));
