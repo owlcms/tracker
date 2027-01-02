@@ -75,12 +75,12 @@ describe('the answers of the actions', () => {
 			success: false, error: 'file_exists', message: 'Position', confirmMessage: messageText('ReplaceFile', 'Main logo'),
 			optionValues: { a: 'Position' },
 			optionChoices: { a: [{ value: 'none', label: 'Nothing' }, { value: 'Position', label: 'Position' }] },
-			uploads: { logo: { status: 'Nothing', url: '/a' } }
+			uploads: { logo: { status: 'Nothing', url: '/a' } }, uploadsNote: 'Nothing'
 		};
 		expect(translatedResult(result, 'fr')).toEqual({
 			...result, message: 'Emplacement', confirmMessage: 'Remplacer Logo principal ?',
 			optionChoices: { a: [{ value: 'none', label: 'Rien' }, { value: 'Position', label: 'Position' }] },
-			uploads: { logo: { status: 'Rien', url: '/a' } }
+			uploads: { logo: { status: 'Rien', url: '/a' } }, uploadsNote: 'Rien'
 		});
 		expect(translatedResult(result, null)).toBe(result);
 	});

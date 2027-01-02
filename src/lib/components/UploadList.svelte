@@ -1,6 +1,6 @@
 <!--
   The files that can be replaced by uploading one, as a plugin or extension lists them (`uploads` in its config.js).
-  Each has a preview of what is in use, and buttons to download the file and, where the files can be changed, to upload one.
+  Each has a preview of what is in use, and buttons to download the file and to upload one. The second is disabled where the files cannot be changed.
 -->
 <script>
   // [{ key, label, accept, maxFileBytes, previewAt }], from the configuration; previewAt: for an animated picture that ends
@@ -8,6 +8,8 @@
   export let items = [];
   // key -> { url, video, status, canDownload, canUpload }, from the listUploads action
   export let states = {};
+  // why the files cannot be changed, above the list
+  export let note = '';
   // more buttons, for the whole list
   export let actions = [];
   // runs an action definition, as the other buttons of the dialog do
@@ -37,6 +39,7 @@
   }
 </script>
 
+{#if note}<p class="upload-note">{note}</p>{/if}
 <div class="upload-list">
   {#each items as item (item.key)}
     {@const state = states[item.key] || {}}
@@ -58,9 +61,7 @@
         <span class="upload-status">{state.status || ''}</span>
       </div>
       <button type="button" class="lumo-btn lumo-btn-secondary" title={t('Tracker.Home.DownloadFile')} disabled={!state.canDownload} on:click={() => download(item)}>{t('Download')}</button>
-      {#if state.canUpload}
-        <button type="button" class="lumo-btn lumo-btn-secondary" title={t('Tracker.Home.ReplaceFile', item.accept || t('Tracker.Home.AnyType'))} on:click={() => upload(item)}>{t('Tracker.Home.Upload')}</button>
-      {/if}
+      <button type="button" class="lumo-btn lumo-btn-secondary" title={t('Tracker.Home.ReplaceFile', item.accept || t('Tracker.Home.AnyType'))} disabled={!state.canUpload} on:click={() => upload(item)}>{t('Tracker.Home.Upload')}</button>
     </div>
   {/each}
 </div>
@@ -73,6 +74,10 @@
 {/if}
 
 <style>
+  .upload-note {
+    margin: 0 0 var(--lumo-space-m);
+  }
+
   .upload-list {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(24rem, 1fr));

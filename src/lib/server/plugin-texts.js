@@ -34,7 +34,7 @@ export function translatedResult(result, language, translations) {
 	if (!language || !result || typeof result !== 'object') return result;
 	const translate = translator(language, translations);
 	const translated = { ...result };
-	for (const field of ['message', 'confirmMessage', 'lastError']) {
+	for (const field of ['message', 'confirmMessage', 'lastError', 'uploadsNote']) {
 		if (typeof result[field] === 'string') translated[field] = translate(result[field]);
 	}
 	// a choice without a label of its own is data, such as the name of a team or of a file

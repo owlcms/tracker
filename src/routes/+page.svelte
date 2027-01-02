@@ -98,6 +98,8 @@
 
   // What is in use for each file that can be uploaded, from the listUploads action: { [pluginType]: { [key]: {...} } }
   let uploadStates = {};
+  // why the files cannot be changed, from the same action: { [pluginType]: text }
+  let uploadNotes = {};
   const UPLOADS_TAB = '__uploads';
 
   function mergeOptionChoices(pluginType, fop, choices) {
@@ -864,7 +866,10 @@
       const result = await response.json();
 
       mergeOptionChoices(pluginType, getOptionContextKey(fop), result.optionChoices);
-      if (result.uploads) uploadStates = { ...uploadStates, [pluginType]: result.uploads };
+      if (result.uploads) {
+        uploadStates = { ...uploadStates, [pluginType]: result.uploads };
+        uploadNotes = { ...uploadNotes, [pluginType]: result.uploadsNote || '' };
+      }
 
       if (silent) {
         if (!result.success) {
@@ -1501,6 +1506,7 @@
                 <UploadList
                   items={activeTab.uploads}
                   states={uploadStates[modalScoreboard.type]}
+                  note={uploadNotes[modalScoreboard.type]}
                   actions={modalScoreboard.config.uploadActions}
                   run={runModalAction}
                   {t}
