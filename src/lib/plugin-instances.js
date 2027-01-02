@@ -103,6 +103,15 @@ export function unsavedChoices(options = [], values = {}, saved = {}) {
 }
 
 /**
+ * The sections of the home page whose instances are shared by all the cards. Only the scoreboards: their instances are the themes, which
+ * New Theme creates for all of them. In the other sections, the instances of a card are its own.
+ */
+const SHARED_INSTANCES_SECTIONS = ['standard'];
+
+/** Whether the card has the + button. Where the instances are shared, only a card that has none yet does: there is no other way to make one. */
+export const canAddInstance = (card, scoreboard) => !scoreboard || !SHARED_INSTANCES_SECTIONS.includes(card.category);
+
+/**
  * The sub-instances of a plugin (config.subInstances), or null when it has none with these values of its options. For a scoreboard, an
  * instance is a theme, and a sub-instance is a style. They share the settings of the instance, and each is only parameters in its address.
  */

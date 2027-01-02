@@ -33,7 +33,8 @@ several competitions in advance. A set does not have to be a competition: it can
 
 - The **list** selects the instance. The buttons of the card open that one.
 - The **cogwheel** opens its settings. The dialog also has **Save**, **Copy As New**, **Download** and **Delete**. With **Credentials**, what is not saved is forgotten when the dialog closes.
-- **+** creates a new instance, from the standard files and settings.
+- **+** creates a new instance, from the standard files and settings. The cards of the **Standard Scoreboards** do not have it: their instances are the themes, which they share. **New Theme**, at the top of the
+  section, makes one for all of them.
 
 Some instances come with the plugin, such as the themes of the standard scoreboards: **Mobile-Responsive** and **OWLCMS**. They are first
 in the list, and cannot be deleted. Their settings can be changed, and **Copy As New** makes another scoreboard with the same theme.

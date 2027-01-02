@@ -11,7 +11,7 @@
   import UploadList from '$lib/components/UploadList.svelte';
   import OrderedList from '$lib/components/OrderedList.svelte';
   import {
-    chosenInstance, chosenSubInstance, copyName, defaultOf, emptyDialogReason, hasPlatformSettings, hasUnsavedChanges, instancesOf, isSent, keepsChoices, optionsInDialog, platformsToOpen,
+    canAddInstance, chosenInstance, chosenSubInstance, copyName, defaultOf, emptyDialogReason, hasPlatformSettings, hasUnsavedChanges, instancesOf, isSent, keepsChoices, optionsInDialog, platformsToOpen,
     removedPlatforms, subInstancesOf, unsavedChoices, usesPlatforms, withoutScoreboards
   } from '$lib/plugin-instances.js';
   import { fillText } from '$lib/home-texts.js';
@@ -1010,7 +1010,7 @@
   </svg>
 {/snippet}
 
-<!-- Under the introduction of a card: the settings of the plugin. With instances: the one in use, the cog for its settings, and + for a new one -->
+<!-- Under the introduction of a card: the settings of the plugin. With instances: the one in use, the cog for its settings, and + for a new one unless the section shares them -->
 {#snippet cardSettings(card, scoreboard)}
   {#if card.hasInstances}
     <div class="lumo-field">
@@ -1029,13 +1029,15 @@
         {:else}
           <div class="instance-none">{t('Tracker.Home.NoSettings')}</div>
         {/if}
-        <button
-          type="button"
-          class="lumo-btn lumo-btn-secondary lumo-btn-icon"
-          title={t('Tracker.Home.NewHelp')}
-          aria-label={t('Tracker.Home.New')}
-          on:click={() => newInstance(card)}
-        >+</button>
+        {#if canAddInstance(card, scoreboard)}
+          <button
+            type="button"
+            class="lumo-btn lumo-btn-secondary lumo-btn-icon"
+            title={t('Tracker.Home.NewHelp')}
+            aria-label={t('Tracker.Home.New')}
+            on:click={() => newInstance(card)}
+          >+</button>
+        {/if}
         {@render subInstanceList(card, scoreboard)}
       </div>
     </div>

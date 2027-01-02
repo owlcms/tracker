@@ -142,6 +142,17 @@ describe('the instances that come with a plugin', () => {
 		const styles = registry.getScoreboard('session-views').config.subInstances;
 		expect([chosenSubInstance(styles, 'grid', { style: 'transparent' }), chosenSubInstance(styles, undefined, { style: 'transparent' }), chosenSubInstance(styles, 'unknown', { style: '', other: 'grid' })]).toEqual(['grid', 'transparent', 'public']);
 	});
+
+	it('are shared by the cards of their section, which have no + button', async () => {
+		const { canAddInstance } = await import('../src/lib/plugin-instances.js');
+		const { load } = await import('../src/routes/+page.server.js');
+		const url = new URL('http://tracker.test/');
+		const { scoreboards } = await load({ url, cookies: { get: () => undefined }, request: new Request(url), getClientAddress: () => '127.0.0.1' });
+		const card = (type) => scoreboards.find((scoreboard) => scoreboard.type === type);
+		for (const type of ['start-order', 'lifting-order', 'rankings', 'multi-age-groups', 'start-list', 'medals', 'attempt-board']) expect(canAddInstance(card(type), {})).toBe(false);
+		// the instances of the other sections are not shared. And without any instance, there is no other way to make one
+		expect([canAddInstance(card('credentials'), {}), canAddInstance(card('rankings'), null)]).toEqual([true, true]);
+	});
 });
 
 describe('the themes of the scoreboards', () => {

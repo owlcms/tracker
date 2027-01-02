@@ -122,6 +122,9 @@ SELECT PLATFORM
 
 With `instances: true`, the list of the instances, a cogwheel and **+** are in the place of the **Settings** button.
 
+In the **Standard Scoreboards** section (`category: 'standard'`), the cards share their instances, which are the themes: **New Theme** makes one for all of them, and a card has no **+** once it has an instance.
+**Copy As New**, in the settings, makes one for that card only. In the other sections, the instances of a card are its own.
+
 - **An option is in one dialog only**: in that of the platforms if it is `perPlatform`, and in the shared one if not.
 - **The page has nothing to do.** `options` has the values for the platform of the page.
 - **Buttons of the plugin** (`modalActions`) are in the shared dialog, and receive no platform. If the plugin has `perPlatform` options, they are in the
