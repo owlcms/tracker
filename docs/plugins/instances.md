@@ -47,16 +47,16 @@ themes:
 instances: true,
 standardInstances: [
   { folder: 'default', name: 'Mobile-Responsive' },
-  { folder: 'grid', name: 'Grid', options: [{ key: 'theme', default: 'grid', hidden: true }] }
+  { folder: 'owlcms', name: 'OWLCMS', options: [{ key: 'theme', default: 'owlcms', hidden: true }] }
 ],
 options: [
-  { key: 'theme', label: 'Theme', type: 'select', options: ['responsive', 'grid'], default: 'responsive' }
+  { key: 'theme', label: 'Theme', type: 'select', options: ['responsive', 'owlcms'], default: 'responsive' }
 ]
 ```
 
 | Key | |
 |---|---|
-| `folder` | the end of its address, as in `/rankings/grid`, and the name of its settings folder |
+| `folder` | the end of its address, as in `/rankings/owlcms`, and the name of its settings folder |
 | `name` | its name in the list, in English |
 | `options` | what is different for it in the options of the plugin. Here, its theme is not in the dialog. |
 
@@ -66,6 +66,36 @@ options: [
   keeps its address and its saved settings.
 - The settings folder is created when something is saved.
 - The standard scoreboards also have one for each theme that the user makes, after these. See [Changing the theme of a scoreboard](scoreboard-themes.md).
+
+## Sub-instances
+
+An instance can be shown in several ways with the same settings. Each of them is a **sub-instance**. In the standard scoreboards, **an instance is a theme, and a sub-instance is a style**: No Grid, Grid, Public
+or Transparent. The user sees the words *theme* and *style*.
+
+| | Instance | Sub-instance |
+|---|---|---|
+| For a scoreboard, it is | a theme, such as OWLCMS | a style, such as Public |
+| Settings and files | its own | those of the instance |
+| Address | its own: `/rankings/owlcms` | parameters: `/rankings/owlcms?public=true` |
+| Made by | the plugin or the user | the plugin |
+
+The card has a second list, under that of the instances. A plugin declares the choices in `subInstances`, in the same way as an option that has a list:
+
+```javascript
+subInstances: {
+  key: 'style',
+  label: 'Style',
+  options: ['nogrid', 'public'],
+  choiceLabels: { nogrid: 'No Grid', public: 'Public' },
+  default: 'nogrid',
+  inAddress: { nogrid: {}, public: { public: 'true' } }
+}
+```
+
+- `inAddress` has the parameters of each choice. The plugin gets them in its options, as for any parameter: `options.public` is `true`.
+- `visibleWhen` can hide the list for some values of the options, as for an option.
+- The choice is not saved in the settings. The browser remembers it, and it only changes the address that the card and the dialog open.
+- A plugin without `instances: true` can have sub-instances too.
 
 ## Settings of each platform
 

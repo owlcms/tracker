@@ -62,8 +62,8 @@ describe('the OWLCMS attempt board', () => {
 			startNumber: 7, category: 'W 63', attempt: 'Snatch #2', weight: '84', recordMessage: '', nameSizeOverride: ''
 		});
 		expect(state({ attemptNumber: 4, liftTypeKey: 'CLEANJERK' }).attempt).toBe('Clean & Jerk #1');
-		expect(board().properties).toMatchObject({ stylesDir: 'nogrid/css', kgSymbol: '\u00a0kg', sheetAddresses: null });
-		expect(board({}, { options: { theme: 'grid', public: true } }).properties.stylesDir).toBe('grid/css-public');
+		expect(board().properties).toMatchObject({ stylesDir: 'owlcms/css', kgSymbol: '\u00a0kg', sheetAddresses: null });
+		expect(board({}, { options: { theme: 'owlcms', public: true } }).properties.stylesDir).toBe('owlcms/css-public');
 	});
 
 	it('has no missing text in any mode', () => {

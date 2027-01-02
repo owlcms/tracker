@@ -2,18 +2,18 @@
 
 Full-screen display of the current athlete, with the weight, the plates, the clock and the decisions of the referees. It is the attempt board of OWLCMS, with its style sheets.
 
-## Themes
+## Styles
 
-| Theme | Address |
+| Style | Address |
 |---|---|
 | **No Grid** | `/attempt-board?fop=A` |
-| **Grid** | `/attempt-board/grid?fop=A` |
-| **Public** | `/attempt-board/public?fop=A` |
-| **Transparent** | `/attempt-board/transparent?fop=A` |
+| **Grid** | `/attempt-board?fop=A&grid=true` |
+| **Public** | `/attempt-board?fop=A&public=true` |
+| **Transparent** | `/attempt-board?fop=A&video=true` |
 
-They are the same as the themes of OWLCMS with these names. They have the same layout, with different colors. As in OWLCMS, the **Transparent** attempt board has a dark blue background: it is the scoreboards that are transparent.
+They are the styles of OWLCMS with these names. They have the same layout, with different colors. As in OWLCMS, the **Transparent** attempt board has a dark blue background: it is the scoreboards that are transparent.
 
-Each theme has its own settings. **Copy As New** makes another one, which can have a theme of your own: see [Changing the Theme of a Scoreboard](../../docs/plugins/scoreboard-themes.md).
+Choose the style on the card of the home page. You can also have a theme of your own, with the same four styles: see [Changing the Theme of a Scoreboard](../../docs/plugins/scoreboard-themes.md).
 
 ## Layout
 
@@ -81,7 +81,6 @@ Bar weight is automatically determined by gender (20kg men, 15kg women) or platf
 
 | Setting | In the address | Default | |
 |---|---|---|---|
-| Theme | `theme` | that of the instance | `nogrid`, `grid`, `public` or `transparent` |
 | Language | `lang` | `en` | the language of the texts |
 | Show Plates | `showPlates` | yes | the plates on the bar |
 | 3D Plates | `threeDPlates` | yes | |

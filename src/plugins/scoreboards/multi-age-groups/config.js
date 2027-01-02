@@ -1,4 +1,4 @@
-import { DISPLAY_OPTIONS, THEME_OPTIONS, themeInstances } from '../../../lib/scoreboard-themes.js';
+import { DISPLAY_OPTIONS, STYLE_SUB_INSTANCES, THEME_OPTIONS, themeInstances } from '../../../lib/scoreboard-themes.js';
 
 export default {
 	name: 'Scoreboard, Multiple Age Groups',
@@ -9,8 +9,9 @@ export default {
 	order: 350,
 	requiresPictures: false,
 
-	// one instance for each theme. The user can make others, with the options that they need.
+	// one instance for each theme, and a sub-instance is a style. The user can make others, with the options that they need.
 	instances: true,
+	subInstances: STYLE_SUB_INSTANCES,
 	standardInstances: themeInstances(),
 
 	options: [

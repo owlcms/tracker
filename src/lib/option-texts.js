@@ -106,12 +106,18 @@ export function mapDialogTexts(config, text) {
 	// the label of a tab is on any of its options, or else it is the name of the group
 	const labelOfGroup = new Map((config.options || []).filter((option) => option.group && option.groupLabel).map((option) => [option.group, option.groupLabel]));
 
+	const changeOption = (option) => {
+		const changed = change(option, { label: option.key, description: `${option.key}.help` });
+		if (option.choiceLabels) changed.choiceLabels = changeAll(option.choiceLabels, (value) => `${option.key}.${value.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'none'}`);
+		return changed;
+	};
+
 	const result = change(config, { uploadsLabel: 'uploads' });
+	if (config.subInstances) result.subInstances = changeOption(config.subInstances);
 	if (Array.isArray(config.options)) {
 		result.options = config.options.map((option) => {
-			const changed = change(option, { label: option.key, description: `${option.key}.help` });
+			const changed = changeOption(option);
 			if (option.group) changed.groupLabel = text(capitalised(labelOfGroup.get(option.group) || option.group), `group.${option.group}`);
-			if (option.choiceLabels) changed.choiceLabels = changeAll(option.choiceLabels, (value) => `${option.key}.${value.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'none'}`);
 			if (option.actions) changed.actions = option.actions.map(changeButton);
 			return changed;
 		});

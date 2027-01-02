@@ -1,0 +1,10 @@
+/* Copied from OWLCMS by scripts/sync-owlcms-board.js: do not edit */
+@import "../css-public/colors.css?v=5054427d09cd";
+
+* {
+    --pageBackgroundColor: transparent;
+}
+
+.dark {
+    --blockBackgroundColor: rgb(211 211 211 / 0.5);
+}

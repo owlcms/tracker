@@ -1,23 +1,27 @@
 # Changing the Theme of a Scoreboard
 
-You can have a scoreboard with your own colors, sizes and layout, without writing a plugin. This works for the **No Grid** and **Grid** themes of the
+You can have a scoreboard with your own colors, sizes and layout, without writing a plugin. This works for the **OWLCMS** theme of the
 Standard Scoreboard, Lifting Order, Rankings, Multiple Age Groups, Start List, Medals and Attempt Board.
 
-## The warmup area, the room and the video stream
+## The styles
 
-A theme has a version for each of the three places where a scoreboard is shown. The address of the page selects it, as in OWLCMS:
+A theme has the four styles of OWLCMS. The address of the page has the style:
 
-| Place | Address | In OWLCMS, it is |
+| Style | Address | |
 |---|---|---|
-| the warmup area | `/rankings` | No Grid, or Grid |
-| the room | `/rankings?public=true` | Public |
-| the video stream | `/rankings?video=true` | Transparent: what is behind the scoreboard is seen in OBS |
+| **No Grid** | `/rankings` | for the warmup area |
+| **Grid** | `/rankings?grid=true` | the same, with lines and other colors |
+| **Public** | `/rankings?public=true` | for the screens of the room |
+| **Transparent** | `/rankings?video=true` | for the video stream: what is behind the scoreboard is seen in OBS |
 
-- This works for the scoreboards, the medals, the start list and the attempt board. The settings are the same in the three places.
-- If an address has both, `video=true` is used.
-- **Scoreboard with Start List and Medals** is for the room, or for the video stream with `video=true`.
-- **Mobile-Responsive** has no version for the room or for the video stream: those of No Grid are used.
-- The current attempt is at the top in the warmup area only, and the decision section is for the room and the video stream, as in OWLCMS. The settings of each theme can change this.
+To choose it on the home page, use the list under the theme, on the card of the scoreboard. The buttons that open the page then have it in their address. The browser remembers the choice, as for the theme.
+It has no effect on the pages that are already open, nor on the other addresses: one without a style is always No Grid.
+
+- This works for the scoreboards, the medals, the start list and the attempt board. The settings are the same in the four styles.
+- If an address has more than one, `video=true` is used first, then `public=true`.
+- **Scoreboard with Start List and Medals** has the same choice, for its three pages. It starts with Public.
+- **Mobile-Responsive** has no styles: with one in its address, the page has the OWLCMS theme.
+- As in OWLCMS, the current attempt is at the top with No Grid and Grid only, and the decision section is for Public and Transparent. The settings of each theme can change this.
 
 ## Sizes and columns
 
@@ -36,16 +40,17 @@ A theme is a folder that all the scoreboards share, as in OWLCMS. Yours are in `
 
 | Folder | What it has |
 |---|---|
-| `settings/themes/<name>/css/` | the style sheets for the warmup area |
-| `settings/themes/<name>/css-public/` | the style sheets for the room |
-| `settings/themes/<name>/css-video/` | the style sheets for the video stream |
-| `settings/themes/<name>/assets/` | the logos, the backgrounds, the videos and the fonts, for the three |
+| `settings/themes/<name>/css/` | the style sheets of No Grid |
+| `settings/themes/<name>/css-grid/` | the style sheets of Grid. They import those of `css`, and only `colors.css` has more. |
+| `settings/themes/<name>/css-public/` | the style sheets of Public, for the room |
+| `settings/themes/<name>/css-video/` | the style sheets of Transparent, for the video stream |
+| `settings/themes/<name>/assets/` | the logos, the backgrounds, the videos and the fonts, for all the styles |
 | `settings/themes/<name>/original/` | the style sheets that the theme started from, to [update it](#when-the-scoreboards-change). No page uses them. |
 
-1. On the home page, open the **Standard Scoreboards** section. At the bottom, choose **New Theme**.
-2. Type a name, such as *Blue*, and select the theme to start from, such as **No Grid**.
+1. On the home page, open the **Standard Scoreboards** section. At the top, choose **New Theme**.
+2. Type a name, such as *Blue*, and select the theme to start from, such as **OWLCMS**.
 
-*Blue* is now in the list of each scoreboard and of the attempt board, after the themes that come with Tracker. Its addresses are `/rankings/blue`, `/medals/blue` and so on. Each
+*Blue* is now in the list of each scoreboard and of the attempt board, after the themes that come with Tracker, with the same four styles. Its addresses are `/rankings/blue`, `/medals/blue` and so on. Each
 scoreboard has its own settings for it.
 
 The new theme is a complete copy. What you change in `settings/themes/Blue/` changes all the scoreboards that have this theme. An open page uses the changes at its next update.
@@ -53,11 +58,12 @@ The new theme is a complete copy. What you change in `settings/themes/Blue/` cha
 **Open Themes Directory**, next to **New Theme**, opens `settings/themes/`. It is only there when the browser is on the computer of Tracker. A folder that you add is a
 theme as soon as the home page is opened again.
 
-To have the same theme everywhere, select it in **Theme for all the scoreboards**, above **New Theme**:
+To have the same theme everywhere, select it in **Theme for all the scoreboards**, next to **New Theme**, then choose **Apply**:
 
 - The addresses without a theme, such as `/rankings` and `/medals`, open this theme, with the settings that you saved for it.
 - So does **Scoreboard with Start List and Medals**, unless you changed its addresses.
-- The other addresses, such as `/rankings/grid`, do not change. The Mobile-Responsive rankings are at `/rankings/default`.
+- All the cards then have this theme, and the style selected next to it. You can still choose others on a card. For example, select **OWLCMS** and **Grid** to have the grid on all the cards.
+- The other addresses, such as `/rankings/owlcms`, do not change. The Mobile-Responsive rankings are at `/rankings/default`.
 - A page that is already open has the new theme once it is loaded again.
 
 Give the addresses without a theme to the screens: the next competition then only needs another theme selected.
@@ -79,10 +85,15 @@ For a picture behind the scoreboards, add this at the end of `css-public/results
 ```
 
 - **A theme works alone.** What its style sheets import, and their pictures, are always in the folder of the theme. Tracker adds nothing to what they say.
-- The colors that are only for the competition are usually in `css-public` and `css-video`, so that the warmup area stays plain. If you want them there too, put them in `css`.
-- If a theme lacks a style sheet, the one of No Grid is used, and the home page says which one is missing.
+- The colors that are only for the competition are usually in `css-public` and `css-video`, so that the warmup area stays plain. If you want them there too, put them in `css`, or in `css-grid` for the grid.
+- If a theme lacks a style sheet, the one of OWLCMS is used, and the home page says which one is missing.
 
-To delete a theme, delete its folder. It is then no longer in the lists. The settings that you saved for it stay, and are shown in **No Grid** until you delete them.
+To delete a theme, delete its folder. It is then no longer in the lists. The settings that you saved for it stay, and are shown in the **OWLCMS** theme until you delete them.
+
+### A grid in the room
+
+If you prefer the grid, you can open the style **Grid** on the screens of the room. To have it as the Public style of your theme, with its own colors, copy the files of `css-grid` over those of `css-public`. The style
+sheets of `css-video` import those of `css-public`, so the video stream then has the grid too. To keep it as it was, see *Another design*, below. Claude can do it.
 
 ### The video stream
 
@@ -175,4 +186,4 @@ to do it. Start Claude in the folder of your Tracker, while Tracker is running:
 
 > Update the theme `settings/themes/Blue` for the new version of Tracker.
 
-Then look at the scoreboards in the three places.
+Then look at the scoreboards in the styles that you use.

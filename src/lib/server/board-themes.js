@@ -1,13 +1,14 @@
 /**
  * The themes of the boards of OWLCMS, and where their style sheets are. A theme is a folder that all the scoreboards share. It has the
- * style sheets for the three places where a scoreboard is, which the address of the page gives: see placeOf in scoreboard-themes.js.
+ * style sheets for the four styles of OWLCMS. The address of the page has the style: see placeOf in scoreboard-themes.js.
  *
- *   css/          the warmup area
- *   css-public/   the room, with public=true
- *   css-video/    the video stream, with video=true
+ *   css/          No Grid
+ *   css-grid/     Grid, with grid=true
+ *   css-public/   Public, for the room, with public=true
+ *   css-video/    Transparent, for the video stream, with video=true
  *   assets/       its logos, backgrounds, videos and fonts: see theme-assets.js
  *
- * - The themes that come with the tracker are in owlcms-board/<theme>/: No Grid and Grid.
+ * - The one that comes with the tracker, which is the same as in OWLCMS, is in owlcms-board/owlcms/.
  * - Those of the user are in settings/themes/<theme>/, at the addresses /local/css/<theme>/. They are complete: a new one is a copy. What a
  *   style sheet imports is always in the same theme, and nothing is added to what it says.
  * - original/ has the style sheets that a theme of the user started from. They are never used by a page: whoever updates the theme
@@ -22,7 +23,7 @@ import { dirname, join } from 'node:path';
 import JSON5 from 'json5';
 import { messageText } from '../message-texts.js';
 import { SHEETS_VERSION } from '../owlcms-board/copied/sheetsVersion.js';
-import { isOwlcmsTheme, OWLCMS_THEMES, PLACES } from '../scoreboard-themes.js';
+import { isOwlcmsTheme, OWLCMS_THEMES, PLACES, STYLE_NAMES, STYLE_SUB_INSTANCES } from '../scoreboard-themes.js';
 import { bundledFile } from './bundled-file.js';
 import { themesFolder } from './folders.js';
 import { isFileName } from './plugin-files.js';
@@ -30,9 +31,9 @@ import { filesIn } from './plugin-instances.js';
 import { assetsFolder } from './theme-assets.js';
 import { themeTexts } from './theme-texts.js';
 
-const DEFAULT_THEME = 'nogrid';
-/** the names of the styles of OWLCMS, which are places here, and that of the theme that adapts to the screen */
-const OTHER_NAMES = ['public', 'transparent', 'responsive'];
+const [DEFAULT_THEME] = OWLCMS_THEMES;
+/** the names of the styles, which an address can have in the place of a theme, and that of the theme that adapts to the screen */
+const OTHER_NAMES = [...STYLE_NAMES, 'responsive'];
 const ORIGINAL = 'original';
 
 /** What each board of OWLCMS loads, as in its render(); these import others */
@@ -66,31 +67,41 @@ export const usedTheme = (theme) => (isOwlcmsTheme(theme) || customThemes().incl
 
 const selectionFile = () => join(themesFolder(), 'settings.json5');
 
+function selection() {
+	if (!existsSync(selectionFile())) return {};
+	try {
+		return JSON5.parse(readFileSync(selectionFile(), 'utf8')) || {};
+	} catch (error) {
+		console.error(`[Themes] ${selectionFile()} cannot be read: ${error.message}`);
+		return {};
+	}
+}
+
 /**
  * The theme that all the scoreboards have at their address without a theme, such as /rankings. It is '' when none is selected, or
  * when its folder was deleted: each scoreboard then has its first one there.
  */
 export function selectedTheme() {
-	if (!existsSync(selectionFile())) return '';
-	try {
-		const { theme } = JSON5.parse(readFileSync(selectionFile(), 'utf8'));
-		return usedTheme(theme) === theme ? theme : '';
-	} catch (error) {
-		console.error(`[Themes] ${selectionFile()} cannot be read: ${error.message}`);
-		return '';
-	}
+	const { theme } = selection();
+	return theme && usedTheme(theme) === theme ? theme : '';
 }
 
-/** Select the theme for all the scoreboards, or '' for none. */
-export function selectTheme(theme) {
-	if (theme !== '' && usedTheme(theme) !== theme) return { success: false };
+/** The style that goes with it, for the addresses on the cards of the home page. It is '' without a theme for all the scoreboards. */
+export function selectedStyle() {
+	const { style } = selection();
+	return !selectedTheme() ? '' : STYLE_NAMES.includes(style) ? style : STYLE_SUB_INSTANCES.default;
+}
+
+/** Select the theme for all the scoreboards, or '' for none, and the style. Without a style, it stays as it is. */
+export function selectTheme(theme, style = selection().style ?? STYLE_SUB_INSTANCES.default) {
+	if ((theme !== '' && usedTheme(theme) !== theme) || !STYLE_NAMES.includes(style)) return { success: false };
 	mkdirSync(themesFolder(), { recursive: true });
-	writeFileSync(selectionFile(), `// The theme for all the scoreboards, selected on the home page. Empty for none.\n${JSON.stringify({ theme }, null, 2)}\n`);
+	writeFileSync(selectionFile(), `// The theme for all the scoreboards, selected on the home page, empty for none, and the style that the cards open.\n${JSON.stringify({ theme, style }, null, 2)}\n`);
 	return { success: true };
 }
 
 /**
- * What is at the address /local/css/<theme>/<place>/<name>: the `file` of the theme, or `other`, the address of the style sheet of No Grid
+ * What is at the address /local/css/<theme>/<place>/<name>: the `file` of the theme, or `other`, the address of the style sheet of OWLCMS
  * when the theme does not have it, so that a screen is never blank. The home page says which ones are missing.
  * @returns {{ file: string } | { other: string } | null}
  */
@@ -114,7 +125,7 @@ const timesIn = (folder) => (existsSync(folder) ? readdirSync(folder).map((name)
  * change when a file does, so that the pages that are open use it.
  * @param {string} element the board of OWLCMS
  * @param {string} theme
- * @param {string} place css, css-public or css-video
+ * @param {string} place one of PLACES
  * @param {object} [instance] the instance of the plugin, which can have style sheets of its own in its files: they are not for the video stream
  * @returns {Record<string, string> | null} with `bigtitle` when the theme has a title font there, for the page
  */
@@ -160,9 +171,10 @@ const FOLDER_README = `# The themes of the scoreboards
 Each folder here is a theme, and is in the list of all the scoreboards, under its name. New Theme, under the Standard
 Scoreboards on the home page of the tracker, makes one. To delete a theme, delete its folder. To copy it to another tracker, copy its folder.
 
-- <name>/css/ has the style sheets for the warmup area.
-- <name>/css-public/ has those for the room: the addresses with public=true.
-- <name>/css-video/ has those for the video stream: the addresses with video=true.
+- <name>/css/ has the style sheets of the style No Grid.
+- <name>/css-grid/ has those of Grid: the addresses with grid=true.
+- <name>/css-public/ has those of Public, for the room: the addresses with public=true.
+- <name>/css-video/ has those of Transparent, for the video stream: the addresses with video=true.
 - <name>/assets/ has its logos, backgrounds, videos and fonts.
 
 The README.md of each theme says how to change it, and how to update it for a new version of the tracker, with an AI agent. The agents read its
@@ -179,7 +191,7 @@ export function preparedThemesFolder() {
 }
 
 /**
- * Make a theme of the user, which is a copy of another one: one that comes with the tracker, or one of the user.
+ * Make a theme of the user, which is a copy of another one: the one that comes with the tracker, or one of the user.
  * @param {string} typed its name, as typed by the user
  * @param {string} theme the one to start from
  * @returns {{ success: boolean, message: string, name?: string }}

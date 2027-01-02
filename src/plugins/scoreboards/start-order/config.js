@@ -4,7 +4,7 @@
  * Metadata for the "Standard Scoreboard" scoreboard
  */
 
-import { DISPLAY_OPTIONS, THEME_OPTIONS, themeInstances } from '../../../lib/scoreboard-themes.js';
+import { DISPLAY_OPTIONS, STYLE_SUB_INSTANCES, THEME_OPTIONS, themeInstances } from '../../../lib/scoreboard-themes.js';
 
 export default {
 	// Display name
@@ -22,9 +22,10 @@ export default {
 	// Whether this scoreboard requires athlete pictures
 	requiresPictures: false,
 
-	// The scoreboard comes with one instance for each theme.
+	// The scoreboard comes with one instance for each theme, and a sub-instance is a style.
 	// The user can make others, with the options that they need.
 	instances: true,
+	subInstances: STYLE_SUB_INSTANCES,
 	standardInstances: themeInstances(),
 	
 	// User-configurable options

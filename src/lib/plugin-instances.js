@@ -1,5 +1,7 @@
 /** For the home page: the instances of the plugins that can have several, each with its own settings (config.instances). */
 
+import { isOptionVisible } from './option-visibility.js';
+
 /** the instances of a card: those that come with the plugin, in its order, those of the themes of the user, then those that the user made, by name */
 export function instancesOf(scoreboards, card) {
 	return scoreboards.filter((scoreboard) => scoreboard.instanceOf === card.type)
@@ -99,6 +101,21 @@ export function unsavedChoices(options = [], values = {}, saved = {}) {
 	return Object.fromEntries(options.filter((option) => option.type !== 'password' && option.key in values && hasUnsavedChanges([option], values, saved))
 		.map(({ key }) => [key, values[key]]));
 }
+
+/**
+ * The sub-instances of a plugin (config.subInstances), or null when it has none with these values of its options. For a scoreboard, an
+ * instance is a theme, and a sub-instance is a style. They share the settings of the instance, and each is only parameters in its address.
+ */
+export const subInstancesOf = (scoreboard, values) => {
+	const subInstances = scoreboard?.config?.subInstances;
+	return subInstances && isOptionVisible(subInstances, values) ? subInstances : null;
+};
+
+/**
+ * The sub-instance that a card opens: the one chosen there, or else the one for all the cards that have the same choice, or the default.
+ * @param {Record<string, string>} [forAll] by key, such as { style: 'public' }
+ */
+export const chosenSubInstance = (subInstances, chosen, forAll = {}) => [chosen, forAll[subInstances.key]].find((name) => subInstances.options.includes(name)) || subInstances.default;
 
 /** Whether a value is given to the server. An empty text, choice, password or optional number is one: it replaces what is saved. */
 export function isSent(option, value) {

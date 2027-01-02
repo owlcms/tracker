@@ -31,7 +31,7 @@ const athlete = (key, sessionName, ranks, more = {}) => ({
 	participations: Object.entries(ranks).map(([categoryCode, [snatchRank, cleanJerkRank, totalRank, categoryScoreRank = totalRank]]) => ({ categoryCode, snatchRank, cleanJerkRank, totalRank, categoryScoreRank })),
 	...more
 });
-const medals = (options) => medalsBoard('A', { theme: 'nogrid', public: true, ...options }).properties;
+const medals = (options) => medalsBoard('A', { theme: 'owlcms', public: true, ...options }).properties;
 /** { category: 'rank key' of each row } */
 const shown = () => Object.fromEntries(medals().medalCategories.map(({ categoryName, leaders }) => [categoryName, leaders.map((row) => `${row.medalRank} ${row.startNumber}`).join(', ')]));
 
@@ -129,10 +129,10 @@ describe('the other boards', () => {
 		state.startOrder = state.databaseState.athletes.filter(({ sessionName }) => sessionName === '2')
 			.map((entry) => ({ ...entry, athleteKey: String(entry.key), fullName: `NAME${entry.key}`, category: 'SR F 58', entryTotal: entry.key === 2 ? 170 : 0 }));
 	});
-	const athletes = (type) => owlcmsBoard(type, 'A', { theme: 'nogrid' }).properties.athletes.filter(({ isSpacer }) => !isSpacer);
+	const athletes = (type) => owlcmsBoard(type, 'A', { theme: 'owlcms' }).properties.athletes.filter(({ isSpacer }) => !isSpacer);
 
 	it('have a rank for each age group, the youngest first', () => {
-		const { element, properties } = owlcmsBoard('multi-age-groups', 'A', { theme: 'nogrid' });
+		const { element, properties } = owlcmsBoard('multi-age-groups', 'A', { theme: 'owlcms' });
 		expect([element, properties.scoreboardType, properties.ageGroups, properties.nbRanks]).toEqual(['resultsfull-template', 'ResultsMultiRanks', ['U17', 'SR'], '2']);
 		expect(athletes('multi-age-groups').map(({ medalRanks }) => medalRanks)).toEqual([['1', '2'], ['&nbsp;', '4'], ['&nbsp;', '5'], ['&nbsp;', '1']]);
 		expect(athletes('multi-age-groups')[0]).toMatchObject({ snatchRanks: ['1', '2'], cleanJerkRanks: ['1', '1'] });
@@ -151,12 +151,12 @@ describe('the other boards', () => {
 
 	it('have a rank for each championship in a masters session', () => {
 		state.databaseState.sessions[1].masters = true;
-		expect(owlcmsBoard('multi-age-groups', 'A', { theme: 'nogrid' }).properties.ageGroups).toEqual(['Youth', 'Senior']);
+		expect(owlcmsBoard('multi-age-groups', 'A', { theme: 'owlcms' }).properties.ageGroups).toEqual(['Youth', 'Senior']);
 	});
 
 	it('have the entry totals in the start list', () => {
-		const { element, properties } = owlcmsBoard('start-list', 'A', { theme: 'nogrid', public: true });
-		expect([element, properties.stylesDir]).toEqual(['startlist-template', 'nogrid/css-public']);
+		const { element, properties } = owlcmsBoard('start-list', 'A', { theme: 'owlcms', public: true });
+		expect([element, properties.stylesDir]).toEqual(['startlist-template', 'owlcms/css-public']);
 		expect(athletes('start-list').map(({ entryTotal }) => entryTotal)).toEqual(['170', '-', '-', '-']);
 	});
 });

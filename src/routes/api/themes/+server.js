@@ -2,7 +2,7 @@
  * The themes of the scoreboards, which are not those of one plugin: see $lib/server/board-themes.js
  *
  * POST { action: 'create', name, theme }   make a theme, from the one given in `theme`
- * POST { action: 'select', theme }         the theme for all the scoreboards, '' for none
+ * POST { action: 'select', theme, style }  the theme for all the scoreboards, '' for none, and the style that their cards open
  * POST { action: 'openFolder' }            open the folder of the themes, for a browser on the computer of the tracker only
  *
  * The body must be JSON: a page of another site cannot send it.
@@ -27,10 +27,10 @@ async function openFolder() {
 
 export async function POST({ request, getClientAddress }) {
 	if (!request.headers.get('content-type')?.startsWith('application/json')) return json({ success: false, error: 'json_required' }, { status: 415 });
-	const { action, name, theme } = (await request.json().catch(() => null)) || {};
+	const { action, name, theme, style } = (await request.json().catch(() => null)) || {};
 	const answer = (result) => json(translatedResult(result, request.headers.get(LANGUAGE_HEADER)));
 	if (action === 'create') return answer(createListedTheme(name, theme));
-	if (action === 'select') return answer(selectTheme(theme));
+	if (action === 'select') return answer(selectTheme(theme, style));
 	if (action === 'openFolder') {
 		if (!isFromThisComputer({ request, getClientAddress })) return json({ success: false, error: 'not_this_computer' }, { status: 403 });
 		return answer(await openFolder());

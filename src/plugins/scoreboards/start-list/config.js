@@ -1,4 +1,4 @@
-import { OWLCMS_THEME_OPTION, START_LIST_DISPLAY_OPTIONS, owlcmsInstances } from '../../../lib/scoreboard-themes.js';
+import { OWLCMS_THEME_OPTION, START_LIST_DISPLAY_OPTIONS, STYLE_SUB_INSTANCES, owlcmsInstances } from '../../../lib/scoreboard-themes.js';
 
 export default {
 	name: 'Start List',
@@ -9,8 +9,9 @@ export default {
 	order: 360,
 	requiresPictures: false,
 
-	// one instance for each theme. The user can make others.
+	// one instance for each theme, and a sub-instance is a style. The user can make others.
 	instances: true,
+	subInstances: STYLE_SUB_INSTANCES,
 	standardInstances: owlcmsInstances(),
 
 	options: [

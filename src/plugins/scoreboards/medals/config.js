@@ -1,4 +1,4 @@
-import { DISPLAY_OPTIONS, OWLCMS_THEME_OPTION, owlcmsInstances } from '../../../lib/scoreboard-themes.js';
+import { DISPLAY_OPTIONS, OWLCMS_THEME_OPTION, STYLE_SUB_INSTANCES, owlcmsInstances } from '../../../lib/scoreboard-themes.js';
 
 export default {
 	name: 'Medals',
@@ -9,8 +9,9 @@ export default {
 	order: 370,
 	requiresPictures: false,
 
-	// one instance for each theme. The user can make others.
+	// one instance for each theme, and a sub-instance is a style. The user can make others.
 	instances: true,
+	subInstances: STYLE_SUB_INSTANCES,
 	standardInstances: owlcmsInstances(),
 
 	options: [

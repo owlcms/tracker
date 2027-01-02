@@ -68,7 +68,8 @@ export const HOME_TEXTS = {
 	'Tracker.Home.InvalidList': 'Invalid {0}: {1}',
 	// the themes, at the bottom of the standard scoreboards
 	'Tracker.Home.ThemeForAll': 'Theme for all the scoreboards',
-	'Tracker.Home.ThemeForAll.help': 'The cards then start with this theme, and the addresses such as /rankings open it, with its saved settings.',
+	'Tracker.Home.ThemeForAll.help': 'Set all scoreboards to use the selected theme and style; each can then override the selection.',
+	'Tracker.Option.style': 'Style',
 	'Tracker.Option.action.createTheme': 'New Theme',
 	'Tracker.Option.action.createTheme.prompt': 'Name of the new theme:',
 	'Tracker.Option.action.createTheme.help': 'Make a theme of your own, which starts the same as the one selected. All the scoreboards can use it.',
@@ -98,6 +99,7 @@ export const OWLCMS_TEXTS = {
 	'SelectPlatform': 'Select Platform',
 	'Access.Grant.AllPlatforms': 'All platforms',
 	'Save': 'Save',
+	'Apply': 'Apply',
 	'Cancel': 'Cancel',
 	'Close': 'Close',
 	'Delete': 'Delete',

@@ -34,6 +34,7 @@ const RESULTS_ELEMENT = 'results-template';
 /** What is different for each place, in BaseResults: `isPublicDisplay`, `isVideo`, the size of the text and the width of the teams */
 export const BY_PLACE = {
 	css: { publicDisplay: false, video: false, sizeOverride: '', twOverride: '' },
+	'css-grid': { publicDisplay: false, video: false, sizeOverride: '', twOverride: '' },
 	'css-public': { publicDisplay: true, video: false, sizeOverride: ' --tableFontSize:1.35em;', twOverride: '' },
 	'css-video': { publicDisplay: false, video: true, sizeOverride: ' --tableFontSize:1.35em;', twOverride: '--clubWidth:9em;' }
 };

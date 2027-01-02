@@ -2,7 +2,7 @@
 
 /**
  * Copies the boards of OWLCMS (results, multiple age groups, start list, medals, attempt board): their web components, and the
- * style sheets for the themes of the standard scoreboards. The boards are then the same as in OWLCMS. Run it when they change in OWLCMS:
+ * style sheets of the standard scoreboards. The boards are then the same as in OWLCMS. Run it when they change in OWLCMS:
  *
  *   npm run owlcms-board                    uses the OWLCMS repository in ../../owlcms_70
  *   OWLCMS_DIR=<folder> npm run owlcms-board
@@ -10,11 +10,11 @@
  * The copies must not be edited: the changes are made in OWLCMS. Only the addresses of the files are changed here, and the
  * traces, which are for debugging.
  *
- * A theme has everything for the three places where a scoreboard is, and its style sheets only import those of the same theme:
- *   css/         the warmup area, which is css/nogrid in OWLCMS
- *   css-public/  the room, css/public
- *   css-video/   the video stream, css/transparent
- * In OWLCMS, Grid is only for the warmup area. Here its colors are also over those of the two others.
+ * They are a theme, which has a folder for each style of OWLCMS. Its style sheets only import those of the same theme:
+ *   css/         css/nogrid in OWLCMS
+ *   css-grid/    css/grid
+ *   css-public/  css/public, for the room
+ *   css-video/   css/transparent, for the video stream
  */
 
 import { createHash } from 'node:crypto';
@@ -27,22 +27,13 @@ const OWLCMS = resolve(process.env.OWLCMS_DIR || join(TRACKER, '../../owlcms_70'
 
 const BOARDS = ['Results.js', 'ResultsMulti.js', 'ResultsStartList.js', 'ResultsMedals.js', 'AttemptBoard.js'];
 const COMPONENTS = [...BOARDS, 'renderResultsAthleteRow.js', 'TimerElement.js', 'DecisionElement.js', 'Ticker.js'];
-// where each place comes from
-const PLACES = { css: 'nogrid', 'css-public': 'public', 'css-video': 'transparent' };
+// the name of the theme, in src/lib/scoreboard-themes.js
+const THEME = 'owlcms';
+// where each folder comes from
+const PLACES = { css: 'nogrid', 'css-grid': 'grid', 'css-public': 'public', 'css-video': 'transparent' };
 // the ones that the boards use, and the ones that these import
 const SHEETS = ['colors.css', 'results.css', 'resultsCustomization.css', 'resultsMulti.css', 'resultsMultiCustomization.css', 'startListCustomization.css', 'resultsMedalsCustomization.css', 'attemptboard.css'];
 const MORE_SHEETS = { 'css-public': ['resultsDecisionSection.css'] };
-// the cells of Grid have the color of the page, which is transparent on video
-const GRID_ON_VIDEO = `
-/* The cells have the color of the page, which is transparent here. */
-.dark {
-    --BackgroundColor: black;
-    --RecordBoxBackground: black;
-    --RecordValueBackground: black;
-    --RecordNameBackground: black;
-    --RecordLiftTypeBackground: black;
-}
-`;
 // the same for all the themes
 const SHARED_SHEETS = ['decision-lights.css', 'plates.css'];
 const LOGOS = ['left.png', 'right.png', 'owlcms-logo.svg'];
@@ -95,15 +86,11 @@ const sheetOf = (folder, sheet, replacements) => changed(join(resources, 'css', 
 		if (!place) throw new Error(`${folder}/${sheet} imports from ${from}, which is not in a theme`);
 		return `${before}../${place}/`;
 	});
-// what Grid adds to No Grid, without the import
-const ofGrid = (sheet) => changed(join(resources, 'css/grid', sheet)).replace(/@import[^;]*;/g, '').trim();
 for (const [place, folder] of Object.entries(PLACES)) {
 	for (const sheet of [...SHEETS, ...(MORE_SHEETS[place] || [])]) {
-		// the ones of the video stream import those of the room, with their logos
-		const text = sheetOf(folder, sheet, sheet === 'results.css' && place !== 'css-video' ? [logo('left'), logo('right')] : []);
-		sheets.set(`nogrid/${place}/${sheet}`, text);
-		const more = place === 'css' ? ofGrid(sheet) : sheet !== 'colors.css' ? '' : place === 'css-video' ? GRID_ON_VIDEO.trim() : ofGrid(sheet);
-		sheets.set(`grid/${place}/${sheet}`, more ? `${text.trimEnd()}\n\n${more}\n` : text);
+		// the two others import them, with their logos
+		const withLogos = sheet === 'results.css' && ['css', 'css-public'].includes(place);
+		sheets.set(`${THEME}/${place}/${sheet}`, sheetOf(folder, sheet, withLogos ? [logo('left'), logo('right')] : []));
 	}
 }
 for (const sheet of SHARED_SHEETS) sheets.set(`css/${sheet}`, changed(join(resources, 'css', sheet)));

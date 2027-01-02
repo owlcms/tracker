@@ -146,7 +146,7 @@ function boardState({ fopUpdate, athletes, options, breakTitle, breakMessage, re
  * @param {Record<string, string>} board.translations
  * @param {{ showPlates: boolean, threeDPlates: boolean }} board.options
  * @param {string} board.theme one of those of OWLCMS, or of the user
- * @param {string} [board.place] css, css-public or css-video: see placeOf
+ * @param {string} [board.place] the folder of the style: see placeOf
  * @param {string} board.breakTitle the session, during a break
  * @param {string} board.breakMessage what the break is for
  * @param {object} [board.review] the lift under review

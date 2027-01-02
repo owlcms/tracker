@@ -35,20 +35,21 @@ several competitions in advance. A set does not have to be a competition: it can
 - The **cogwheel** opens its settings. The dialog also has **Save**, **Copy As New**, **Download** and **Delete**. With **Credentials**, what is not saved is forgotten when the dialog closes.
 - **+** creates a new instance, from the standard files and settings.
 
-Some instances come with the plugin, such as the themes of the standard scoreboards: **Mobile-Responsive**, **No Grid** and **Grid**. They are first
+Some instances come with the plugin, such as the themes of the standard scoreboards: **Mobile-Responsive** and **OWLCMS**. They are first
 in the list, and cannot be deleted. Their settings can be changed, and **Copy As New** makes another scoreboard with the same theme.
 
 ## Themes
 
-At the bottom of the **Standard Scoreboards** section:
+At the top of the **Standard Scoreboards** section:
 
 - **Theme for all the scoreboards** selects one theme, such as that of the competition. All the cards then start with it, and the addresses without a theme, such as `/rankings`, open it, with its
   saved settings. You can still select another theme on a card. With **None**, each scoreboard has its own.
+- **Style**, next to it once a theme is selected, is the style that the cards open. Choose **Apply** to have the two on all the cards.
 - **New Theme** makes a theme, which you or Claude can change. It is then in the list of each of the standard scoreboards.
 - **Open Themes Directory** opens the folder of your themes. It is only there when the browser is on the computer of Tracker.
 
-The cards open the version for the warmup area. For the screens of the room, add `public=true` to the address: `/rankings?public=true`. For the video stream, add `video=true`:
-`/rankings?video=true`. A theme can have another design in each place.
+As in OWLCMS, the themes have four styles: **No Grid**, **Grid**, **Public** for the screens of the room, and **Transparent** for the video stream. Choose it on the card of a scoreboard, under the theme:
+the page opens with the style in its address, such as `/rankings?public=true`. The browser remembers the choice, as for the theme. It does not change the pages that are already open.
 
 See [Changing the theme of a scoreboard](../plugins/scoreboard-themes.md).
 
@@ -62,8 +63,8 @@ See [Changing the theme of a scoreboard](../plugins/scoreboard-themes.md).
 | the scoreboard | the rest of the time |
 | the medals | during the medal ceremony |
 
-Its settings have the address of each page. They start as pages of Tracker: `/start-order/nogrid`, `/start-list/nogrid` and
-`/medals/nogrid`, in their version for the room. An address that starts with `/displays` is a page of OWLCMS. The platform is added to the address. If the start list or the medals are empty, the scoreboard stays.
+Its settings have the address of each page. They start as pages of Tracker: `/start-order/owlcms`, `/start-list/owlcms` and
+`/medals/owlcms`. The style on the card is for the three pages, and starts with **Public**. An address that starts with `/displays` is a page of OWLCMS. The platform is added to the address. If the start list or the medals are empty, the scoreboard stays.
 
 ## Settings of a platform
 

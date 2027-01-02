@@ -22,12 +22,11 @@ export async function load({ params, url }) {
 		await scoreboardRegistry.initialize();
 		await scoreboardRegistry.refreshDropins();
 		
-		// one that has the name of a style of OWLCMS, such as /rankings/public
-		const place = scoreboardRegistry.placeAddress(params.plugin);
-		if (place) {
-			const query = new URLSearchParams(url.searchParams);
-			query.set(place.parameter, 'true');
-			redirect(307, `/${place.type}?${query}`);
+		// one that has the name of a style of OWLCMS, such as /rankings/grid
+		const styled = scoreboardRegistry.styleAddress(params.plugin);
+		if (styled) {
+			const query = new URLSearchParams({ ...Object.fromEntries(url.searchParams), ...styled.parameters });
+			redirect(307, `/${styled.type}${query.size > 0 ? `?${query}` : ''}`);
 		}
 
 		// Get the plugin from the route param (e.g., "lifting-order")

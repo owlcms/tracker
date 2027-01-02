@@ -23,6 +23,7 @@
 import { messageText } from '../message-texts.js';
 import { customThemes, filesOfTheme, missingSheets, selectedTheme, themeOptionOf } from './board-themes.js';
 import { themeInstancesOf } from './theme-instances.js';
+import { OWLCMS_THEMES, STYLE_NAMES, STYLE_SUB_INSTANCES } from '../scoreboard-themes.js';
 import { bumpCacheEpoch } from './cache-epoch.js';
 import { competitionHub } from './competition-hub.js';
 import { userPluginPath } from './folders.js';
@@ -546,14 +547,13 @@ class ScoreboardRegistry {
 	}
 
 	/**
-	 * The address for one that has the name of a style of OWLCMS, which is a place and not a theme: /rankings/public is
-	 * /rankings/nogrid?public=true, and /rankings/transparent has video=true.
-	 * @returns {{ type: string, parameter: string } | null}
+	 * The address for one that has the name of a style of OWLCMS in the place of a theme: /rankings/grid is /rankings/owlcms?grid=true
+	 * @returns {{ type: string, parameters: Record<string, string> } | null}
 	 */
-	placeAddress(type) {
-		const [, core, style] = /^(.+)\/(public|transparent)$/.exec(type) || [];
-		if (!core || this.scoreboards.has(type) || !themeOptionOf(this.scoreboards.get(core)?.config?.options ?? [])) return null;
-		return { type: this.pageType(core, 'nogrid'), parameter: style === 'public' ? 'public' : 'video' };
+	styleAddress(type) {
+		const [, core, style] = /^(.+)\/([^/]+)$/.exec(type) || [];
+		if (!STYLE_NAMES.includes(style) || this.scoreboards.has(type) || !themeOptionOf(this.scoreboards.get(core)?.config?.options ?? [])) return null;
+		return { type: this.pageType(core, OWLCMS_THEMES[0]), parameters: STYLE_SUB_INSTANCES.inAddress[style] };
 	}
 
 	instanceAt(type) {
@@ -564,7 +564,7 @@ class ScoreboardRegistry {
 	/** What is wrong in the plugins folder, for the home page */
 	getDropinProblems() {
 		const incomplete = customThemes().map((theme) => ({ plugin: `settings/themes/${theme}`, missing: missingSheets(theme) })).filter(({ missing }) => missing.length > 0)
-			.map(({ plugin, missing }) => ({ plugin, message: `missing, No Grid is used instead: ${missing.join(', ')}` }));
+			.map(({ plugin, missing }) => ({ plugin, message: `missing, the style sheets of OWLCMS are used instead: ${missing.join(', ')}` }));
 		return [...dropinErrors(), ...[...this.refusedDropins, ...this.refusedInstances, ...incomplete].map((refused) => ({ ...refused, previousInUse: false }))];
 	}
 

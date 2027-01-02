@@ -1,8 +1,8 @@
 import { owlcmsPlatforms, scoreboardRegistry } from '$lib/server/scoreboard-registry.js';
 import { competitionHub } from '$lib/server/competition-hub.js';
-import { customThemes, isFromOlderSheets, selectedTheme, withCustomThemes } from '$lib/server/board-themes.js';
+import { customThemes, isFromOlderSheets, selectedStyle, selectedTheme, withCustomThemes } from '$lib/server/board-themes.js';
 import { isFromThisComputer } from '$lib/server/open-file.js';
-import { OWLCMS_THEME_OPTION } from '$lib/scoreboard-themes.js';
+import { OWLCMS_THEME_OPTION, STYLE_SUB_INSTANCES } from '$lib/scoreboard-themes.js';
 import { withUploadButton } from '$lib/plugin-upload.js';
 import { activeChampionshipNames } from '$lib/server/championships.js';
 import { isBuiltInTracker, loadLandingPageCategories } from '$lib/server/landing-page-categories.js';
@@ -33,9 +33,13 @@ export async function load({ url, cookies, request, getClientAddress }) {
 	const scoreboards = allScoreboards
 		.filter(sb => !sb.isSubPage) // Exclude sub-pages (e.g., export pages)
 		.map(sb => {
+			// the sub-instances can also depend on the theme
+			const own = sb.config.options || [];
+			const withThemes = withCustomThemes(sb.config.subInstances ? [...own, sb.config.subInstances] : own);
 			const config = translatedDialog({
 				...sb.config,
-				options: withCustomThemes(sb.config.options || []).map((opt) => withUploadButton({
+				...(sb.config.subInstances ? { subInstances: withThemes.at(-1) } : {}),
+				options: withThemes.slice(0, own.length).map((opt) => withUploadButton({
 					...opt,
 					options: Array.isArray(opt.options) ? [...opt.options] : opt.options
 				}))
@@ -161,9 +165,10 @@ export async function load({ url, cookies, request, getClientAddress }) {
 		}
 	}
 
+	const choicesOf = ({ options, choiceLabels }) => options.map((value) => ({ value, label: translatedText(choiceLabels[value], language) }));
 	// the themes that a new one can start from
 	const themes = [
-		...OWLCMS_THEME_OPTION.options.map((theme) => ({ value: theme, label: translatedText(OWLCMS_THEME_OPTION.choiceLabels[theme], language) })),
+		...choicesOf(OWLCMS_THEME_OPTION),
 		...customThemes().map((theme) => ({ value: theme, label: theme }))
 	];
 
@@ -171,6 +176,8 @@ export async function load({ url, cookies, request, getClientAddress }) {
 		scoreboards,
 		themes,
 		selectedTheme: selectedTheme(),
+		styles: choicesOf(STYLE_SUB_INSTANCES),
+		selectedStyle: selectedStyle(),
 		themesToUpdate: customThemes().filter(isFromOlderSheets),
 		canOpenFolders: isFromThisComputer({ request, getClientAddress }),
 		dropinProblems: scoreboardRegistry.getDropinProblems(),

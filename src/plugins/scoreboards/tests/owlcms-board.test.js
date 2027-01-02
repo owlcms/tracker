@@ -42,7 +42,7 @@ const athlete = (key, categoryCode, sattempts, more = {}) => ({
 });
 const category = (code, minimumWeight, maximumWeight) => ({ code, categoryName: code.replace('_', ' '), minimumWeight, maximumWeight });
 
-const board = (type, options) => owlcmsBoard(type, 'A', { theme: 'nogrid', ...options });
+const board = (type, options) => owlcmsBoard(type, 'A', { theme: 'owlcms', ...options });
 /** the order of the rows, with - for a separator */
 const rows = (type, options) => board(type, options).properties.athletes.map((row) => (row.isSpacer ? '-' : row.startNumber)).join(' ');
 
@@ -96,7 +96,7 @@ describe('the themes', () => {
 		expect(shown('session-results')).toEqual({ currentAttempt: true, showLeaders: true, showRecords: true, showDecisionSection: false });
 		expect(shown('session-results', { public: true })).toEqual({ currentAttempt: false, showLeaders: true, showRecords: true, showDecisionSection: true });
 		expect(shown('session-results', { video: true })).toEqual({ currentAttempt: false, showLeaders: true, showRecords: true, showDecisionSection: true });
-		expect(shown('session-results', { theme: 'grid' })).toEqual(shown('session-results'));
+		expect(shown('session-results', { grid: true })).toEqual(shown('session-results'));
 		expect(shown('rankings')).toMatchObject({ showLeaders: false, showRecords: false });
 		state.fopUpdate.decisionSectionOnWarmupScoreboard = 'true';
 		expect(shown('session-results', { showDecisionSection: 'auto' }).showDecisionSection).toBe(true);
@@ -105,16 +105,16 @@ describe('the themes', () => {
 
 	it('use the style sheets with their name', () => {
 		expect(board('rankings', { public: true })).toMatchObject({
-			attributes: { 'ranking-order': 'true', 'always-category-header': 'true' }, properties: { stylesDir: 'nogrid/css-public', scoreboardType: 'ResultsRankingOrder' }
+			attributes: { 'ranking-order': 'true', 'always-category-header': 'true' }, properties: { stylesDir: 'owlcms/css-public', scoreboardType: 'ResultsRankingOrder' }
 		});
-		expect(board('session-results')).toMatchObject({ attributes: {}, properties: { stylesDir: 'nogrid/css', scoreboardType: 'Results', video: false } });
-		expect(board('session-results', { theme: 'grid' }).properties).toMatchObject({ stylesDir: 'grid/css', video: false, sizeOverride: '' });
-		for (const [theme, used] of [['grid', 'grid'], ['responsive', 'nogrid'], ['deleted', 'nogrid']]) {
+		expect(board('session-results')).toMatchObject({ attributes: {}, properties: { stylesDir: 'owlcms/css', scoreboardType: 'Results', video: false } });
+		expect(board('session-results', { grid: 'true' }).properties).toMatchObject({ stylesDir: 'owlcms/css-grid', video: false, sizeOverride: '' });
+		for (const [theme, used] of [['owlcms', 'owlcms'], ['responsive', 'owlcms'], ['deleted', 'owlcms']]) {
 			expect(board('session-results', { theme, public: true }).properties).toMatchObject({ stylesDir: `${used}/css-public`, video: false });
 			expect(board('session-results', { theme, video: true, public: true }).properties).toMatchObject({ stylesDir: `${used}/css-video`, video: true });
 		}
 		expect(board('rankings', { video: true })).toMatchObject({
-			attributes: { 'always-category-header': 'true' }, properties: { stylesDir: 'nogrid/css-video', video: true, twOverride: '--clubWidth:9em;' }
+			attributes: { 'always-category-header': 'true' }, properties: { stylesDir: 'owlcms/css-video', video: true, twOverride: '--clubWidth:9em;' }
 		});
 	});
 
@@ -166,7 +166,7 @@ describe('the sizes, the columns and the names', () => {
 		expect(names({})).toEqual(['ATHLETE 1', fullName, fullName]);
 		expect(names({ abbreviatedName: true })).toEqual(['ATHLETE 1', short, short]);
 		const data = { status: 'ready', currentAttempt: { fullName }, decisionBlock: { athlete: { fullName } } };
-		expect(withOwlcmsBoard('session-results', 'A', { theme: 'nogrid', abbreviatedName: true }, data))
+		expect(withOwlcmsBoard('session-results', 'A', { theme: 'owlcms', abbreviatedName: true }, data))
 			.toMatchObject({ currentAttempt: { fullName: short }, decisionBlock: { athlete: { fullName: short } } });
 	});
 });
@@ -174,7 +174,7 @@ describe('the sizes, the columns and the names', () => {
 it('the responsive theme keeps its data, and the others have the board instead of the rows', () => {
 	const data = { status: 'ready', sortedAthletes: [1], leaders: [2], records: [3], mode: 'WAIT' };
 	expect(withOwlcmsBoard('rankings', 'A', { theme: 'responsive' }, data)).toBe(data);
-	const changed = withOwlcmsBoard('rankings', 'A', { theme: 'nogrid' }, data);
+	const changed = withOwlcmsBoard('rankings', 'A', { theme: 'owlcms' }, data);
 	expect(Object.keys(changed).sort()).toEqual(['board', 'mode', 'status']);
 });
 
