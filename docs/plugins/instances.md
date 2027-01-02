@@ -62,7 +62,7 @@ options: [
 
 - They are first in the list, in this order. The user can change their settings and copy them, but not delete them, nor use their folder for another one.
 - A copy starts with the same values.
-- The address of the plugin is that of the first one: `/rankings` is `/rankings/default`. With `default` as its `folder`, a plugin that had no instances
+- The address of the plugin is that of the first one: `/rankings` is `/rankings/default`, unless a [theme is selected for all the scoreboards](scoreboard-themes.md#make-a-theme), as **OWLCMS** is at the start. With `default` as its `folder`, a plugin that had no instances
   keeps its address and its saved settings.
 - The settings folder is created when something is saved.
 - The standard scoreboards also have one for each theme that the user makes, after these. See [Changing the theme of a scoreboard](scoreboard-themes.md).

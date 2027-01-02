@@ -67,8 +67,9 @@ export const usedTheme = (theme) => (isOwlcmsTheme(theme) || customThemes().incl
 
 const selectionFile = () => join(themesFolder(), 'settings.json5');
 
+/** What was selected on the home page. Until something is, all the scoreboards have the theme of OWLCMS. */
 function selection() {
-	if (!existsSync(selectionFile())) return {};
+	if (!existsSync(selectionFile())) return { theme: DEFAULT_THEME };
 	try {
 		return JSON5.parse(readFileSync(selectionFile(), 'utf8')) || {};
 	} catch (error) {
@@ -78,7 +79,7 @@ function selection() {
 }
 
 /**
- * The theme that all the scoreboards have at their address without a theme, such as /rankings. It is '' when none is selected, or
+ * The theme that all the scoreboards have at their address without a theme, such as /rankings. It is '' when the user selected none, or
  * when its folder was deleted: each scoreboard then has its first one there.
  */
 export function selectedTheme() {

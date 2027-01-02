@@ -56,7 +56,19 @@ describe('the instances that come with a plugin', () => {
 		expect(existsSync(settings)).toBe(false);
 	});
 
-	it('have the address of the plugin for the first one', async () => {
+	it('have the address of the plugin for the one of OWLCMS, until the user selects another theme or none', async () => {
+		const plugins = ['start-order', 'lifting-order', 'rankings', 'multi-age-groups'];
+		const at = (asked) => plugins.map((plugin) => registry.pageType(plugin, asked));
+		expect(at()).toEqual(plugins.map((plugin) => `${plugin}/owlcms`));
+		expect(at('responsive')).toEqual(plugins.map((plugin) => `${plugin}/default`));
+		// it is not written: only what the user selects is
+		expect(existsSync(join(tracker, 'settings/themes'))).toBe(false);
+		expect((await sendThemes({ action: 'select', theme: '' })).success).toBe(true);
+		expect(at()).toEqual(plugins.map((plugin) => `${plugin}/default`));
+	});
+
+	it('have the address of the plugin for the first one, when no theme is selected for all the scoreboards', async () => {
+		await sendThemes({ action: 'select', theme: '' });
 		expect(registry.pageType('rankings')).toBe('rankings/default');
 		expect(registry.pageType('rankings/owlcms')).toBe('rankings/owlcms');
 		expect(registry.pageType('celebrations')).toBe('celebrations');
@@ -325,7 +337,7 @@ describe('the themes of the scoreboards', () => {
 			const url = new URL('http://tracker.test/');
 			return load({ url, cookies: { get: () => undefined }, request: new Request(url), getClientAddress: () => '127.0.0.1' });
 		};
-		expect(await home()).toMatchObject({ selectedTheme: '', selectedStyle: '', styles: ['nogrid', 'grid', 'public', 'transparent'].map((value) => ({ value })) });
+		expect(await home()).toMatchObject({ selectedTheme: 'owlcms', selectedStyle: 'nogrid', styles: ['nogrid', 'grid', 'public', 'transparent'].map((value) => ({ value })) });
 		expect((await select({ theme: 'owlcms', style: 'grid' })).success).toBe(true);
 		const page = await home();
 		expect(page).toMatchObject({ selectedTheme: 'owlcms', selectedStyle: 'grid' });
@@ -389,8 +401,8 @@ describe('the themes of the scoreboards', () => {
 		expect(registry.getScoreboard('credentials/papublic')).toBeUndefined();
 		// with the same options as those of OWLCMS
 		expect(option('rankings/papublic', 'showCurrentAttempt')).toMatchObject({ type: 'select', default: 'auto' });
-		// the address of a plugin is still that of its first instance
-		expect(registry.pageType('rankings')).toBe('rankings/default');
+		// the address of a plugin does not change when a theme is made
+		expect(registry.pageType('rankings')).toBe('rankings/owlcms');
 		rmSync(join(folder, 'paPublic'), { recursive: true });
 		await registry.refreshDropins();
 		for (const plugin of plugins) expect(registry.getScoreboard(`${plugin}/papublic`)).toBeUndefined();
