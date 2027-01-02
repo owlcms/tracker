@@ -25,7 +25,7 @@
 - 4.1.0: Home page: what you choose in the settings of a scoreboard is used each time it is opened, from the dialog or from the card, without having to save it. It is forgotten when the home page is loaded again.
 - 4.1.0: **Copy As New** suggests a new name, such as *Copy of Grid*, then *Copy (2) of Grid*, instead of the name of the original.
 - 4.1.0: Fix: The settings saved for the leaders and the records of the Standard Scoreboard, Lifting Order and Rankings are used. Only those in the address of the page were.
-- 4.1.0-beta02: Updated SvelteKit and other libraries to fix vulnerabilities (as a matter of principle, none known to be applicable).
+- 4.1.0-beta02: Updated SvelteKit and other libraries to fix vulnerabilities.
 - For plugin authors: a plugin can come with instances that are ready to use (`standardInstances`). See [Instances and settings](https://github.com/owlcms/tracker/blob/main/docs/plugins/instances.md).
 - For plugin authors: a plugin that has its own control page can use the default Tracker configuration UI styles, with the light or dark preference of the home page. See [The default Tracker configuration UI styles](https://github.com/owlcms/tracker/blob/main/docs/plugins/architecture.md#the-default-tracker-configuration-ui-styles).
 
