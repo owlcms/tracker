@@ -6,6 +6,7 @@
 	import { page } from '$app/stores';
 	import { pageTranslator } from '$lib/page-texts.js';
 	import { isNoExpiryEnabled } from '$lib/sse-client.js';
+	import Celebration from './Celebration.svelte';
 	import { TEXTS } from './texts.js';
 	import { withoutExpiry } from './views.js';
 
@@ -26,6 +27,7 @@
 {#each Object.entries(addresses) as [view, address] (view)}
 	<iframe class:visible={view === data.view} class:video={data.video} src={address} title={view} aria-hidden={view !== data.view}></iframe>
 {/each}
+<Celebration celebration={data.celebration} muted={data.celebrationMuted} transparent={data.video} />
 {#if !addresses.scoreboard}
 	<div class="configuration-error">{t('NoScoreboard')}</div>
 {/if}

@@ -42,6 +42,20 @@ export default {
 			description: 'Shown during the medal ceremony. If this is empty, the scoreboard stays.'
 		},
 		{
+			key: 'celebrationVideos',
+			label: 'Celebration Videos',
+			type: 'boolean',
+			default: true,
+			description: 'Show the goodLift, noLift and newRecord videos or animations of the theme at each decision. Nothing is shown when the theme has none.'
+		},
+		{
+			key: 'videoMuted',
+			label: 'Mute Celebration Videos',
+			type: 'boolean',
+			default: true,
+			description: 'Browsers can refuse to start a video that has sound. Uncheck only if the browser allows it.'
+		},
+		{
 			key: 'language',
 			label: 'Language',
 			type: 'select',
