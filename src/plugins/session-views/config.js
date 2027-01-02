@@ -6,7 +6,7 @@ import { DEFAULT_INSTANCES, LOOK_OPTIONS } from '../../lib/scoreboard-themes.js'
 
 export default {
 	name: 'Scoreboard with Ceremonies',
-	description: 'Scoreboard that switches during introductions and medals.',
+	description: 'Scoreboard that switches during introductions and medals, and shows celebrations.',
 	category: 'standard',
 	order: 400,
 	requiresPictures: false,
