@@ -1236,7 +1236,7 @@
                     <button type="button" class="lumo-btn lumo-btn-secondary" on:click={() => callThemeAction('openFolder')}>{t('Tracker.Home.OpenThemes')}</button>
                   {/if}
                 </div>
-                <p id="for-all-help" class="lumo-helper">{t('Tracker.Home.ThemeForAll.help')} {t('Tracker.Home.ThemeForAll.phones')}</p>
+                <p id="for-all-help" class="lumo-helper">{t('Tracker.Home.ThemeForAll.help')}</p>
               </div>
               {#if data.themesToUpdate?.length > 0}
                 <div class="lumo-banner lumo-banner-warning" role="status">
